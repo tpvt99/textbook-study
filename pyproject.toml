@@ -1,0 +1,39 @@
+[project]
+name = "textbook-study"
+version = "0.1.0"
+description = "Evidence-based textbook study system: lessons, FSRS reviews, exercises, tutor"
+authors = [
+    { name = "Tran PHong" }
+]
+license = "MIT"
+requires-python = ">=3.12"
+dependencies = [
+    "claude-agent-sdk>=0.2.189",
+    "cvxpy>=1.9.4",
+    "fastapi>=0.165.0",
+    "fsrs>=6.3.4",
+    "numpy>=2.5.5",
+    "pydantic>=2.14.4",
+    "pyyaml>=6.0.4",
+    "uvicorn[standard]>=0.55.0",
+]
+
+[project.scripts]
+study = "studyengine.cli:main"
+
+[tool.uv.build-backend]
+module-name = "studyengine"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"
+
+[build-system]
+requires = ["uv_build>=0.12.14,<0.13.0"]
+build-backend = "uv_build"
+
+[dependency-groups]
+dev = [
+    "httpx>=0.29.0",
+    "pytest>=9.2.0",
+]

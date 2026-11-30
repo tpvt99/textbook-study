@@ -1,0 +1,297 @@
+topic: cs.hyperplanes
+title: Hyperplanes and halfspaces
+minutes: 50
+objectives:
+  - Read a hyperplane $\{x \mid a^T x = b\}$ geometrically, as a normal vector $a$ plus an offset.
+  - Write a hyperplane as $x_0 + a^\perp$ and a halfspace as $\{x \mid a^T(x - x_0) \le 0\}$.
+  - Compute distances to and between hyperplanes, and project points onto hyperplanes and halfspaces.
+  - Show that the points closer to $a$ than to $b$ form a halfspace (book exercise 2.7).
+
+steps:
+  # ------------------------------------------------------------------ 1. guess first
+  - id: pre
+    type: prequestion
+    title: Before we start, a guess
+    question:
+      id: hp-pre-normal
+      kind: mcq
+      prompt: The line $\{x \in \mathbf{R}^2 \mid x_1 + 2x_2 = 4\}$ is perpendicular to which vector?
+      options:
+        - {id: a, text: "$(1,\\ 2)$"}
+        - {id: b, text: "$(2,\\ -1)$"}
+        - {id: c, text: "$(4,\\ 0)$"}
+        - {id: d, text: "$(0,\\ 2)$"}
+      answer: a
+      hints:
+        - "Find two points on the line, e.g. where it crosses each axis, and take their difference: that's a direction along the line."
+        - "The line passes through $(4, 0)$ and $(0, 2)$. Which option has zero inner product with $(0,2) - (4,0) = (-4, 2)$?"
+      explanation: |
+        The line contains $(4,0)$ and $(0,2)$, so $(-4, 2)$ points along it. Only $(1,2)$ is orthogonal to it:
+        $(1,2)^T(-4,2) = -4 + 4 = 0$. Notice that $(1,2)$ is just the vector of coefficients in $x_1 + 2x_2 = 4$.
+        That's the key idea of this lesson.
+
+  # ------------------------------------------------------------------ 2. hyperplanes
+  - id: hyperplanes
+    type: read
+    title: Hyperplanes
+    pages: [27, 28]
+    body: |
+      A **hyperplane** is a set of the form
+
+      $$\{x \mid a^T x = b\}, \qquad a \in \mathbf{R}^n,\ a \neq 0,\ b \in \mathbf{R}.$$
+
+      Algebraically, it is the solution set of one nontrivial linear equation, so it is an **affine set**
+      (lesson 1: solution sets of $Ax = b$ are affine). In $\mathbf{R}^2$ it is a line; in $\mathbf{R}^3$, a plane.
+
+      Geometrically, $a$ is the **normal vector**: it is orthogonal to the hyperplane. To see why, pick any point
+      $x_0$ in the hyperplane ($a^T x_0 = b$). Then
+
+      $$\{x \mid a^T x = b\} = \{x \mid a^T (x - x_0) = 0\} = x_0 + a^{\perp},$$
+
+      where $a^{\perp} = \{v \mid a^T v = 0\}$ is the orthogonal complement of $a$. So the hyperplane is **an offset
+      $x_0$ plus every direction orthogonal to $a$**.
+
+      The number $b$ sets the **offset from the origin**. The point of the hyperplane closest to $0$ is
+      $x_0 = \dfrac{b}{\|a\|_2^2}\, a$: it is a multiple of $a$, and $a^T x_0 = b$. So the distance from the origin to the hyperplane
+      is $\|x_0\|_2 = \dfrac{|b|}{\|a\|_2}$.
+
+  - id: hp-widget
+    type: widget
+    title: Normal vector, offset, halfspace
+    widget: hyperplane
+    params: {a: [1, 0.5], b: 3, x: [-1, 3]}
+    task: |
+      Drag the tip of $a$ and move the slider for $b$. Watch the line $a^T x = b$ (always perpendicular to $a$) and the
+      shaded halfspace $a^T x \le b$. Drag the point $x$ across the line: what happens to the angle between
+      $x - x_0$ and $a$? What happens to the line when you double both $a$ and $b$?
+    question:
+      id: hp-distance-origin
+      kind: numeric
+      prompt: What is the distance from the origin to the hyperplane $\{x \in \mathbf{R}^2 \mid 3x_1 + 4x_2 = 10\}$?
+      answer: 2
+      tolerance: 0.000001
+      hints:
+        - "The distance is $|b| / \\|a\\|_2$. What are $a$ and $b$ here?"
+        - "$\\|(3,4)\\|_2 = 5$."
+      explanation: |
+        $a = (3, 4)$, $b = 10$, $\|a\|_2 = 5$, so the distance is $10/5 = 2$. The closest point is
+        $\tfrac{b}{\|a\|_2^2} a = \tfrac{10}{25}(3,4) = (1.2,\ 1.6)$. Check: $3(1.2) + 4(1.6) = 10$ ✓ and $\|(1.2, 1.6)\|_2 = 2$ ✓.
+
+  - id: hp-worked
+    type: worked_example
+    title: "Worked example: the hyperplane is x₀ + a⊥"
+    problem: |
+      Let $a \neq 0$ and let $x_0$ satisfy $a^T x_0 = b$. Show that $\{x \mid a^T x = b\} = x_0 + a^{\perp}$.
+    lines:
+      - text: For any $x$, $a^T x - b = a^T x - a^T x_0 = a^T (x - x_0)$.
+        why: Which fact about $x_0$ is used to replace $b$?
+      - text: So $a^T x = b$ holds exactly when $a^T (x - x_0) = 0$, i.e. when $v = x - x_0$ lies in $a^{\perp}$.
+      - text: Writing $x = x_0 + v$, the hyperplane is $\{x_0 + v \mid v \in a^{\perp}\} = x_0 + a^{\perp}$. ∎
+        why: In $\mathbf{R}^2$, what does $a^\perp$ look like, and why does this make the hyperplane a line?
+
+  # ------------------------------------------------------------------ 3. halfspaces
+  - id: halfspaces
+    type: read
+    title: Halfspaces
+    pages: [27, 29]
+    body: |
+      A hyperplane divides $\mathbf{R}^n$ into two **halfspaces**. A (closed) halfspace is
+
+      $$\{x \mid a^T x \le b\}, \qquad a \neq 0,$$
+
+      the solution set of one nontrivial linear inequality. You proved in lesson 1 that halfspaces are **convex**;
+      they are **not affine**.
+
+      - The halfspace $a^T x \le b$ extends in the direction $-a$; the other one, $a^T x \ge b$, extends in the
+        direction $a$. So $a$ is the **outward normal** of $\{x \mid a^T x \le b\}$.
+      - With any $x_0$ on the boundary ($a^T x_0 = b$), the same halfspace is
+
+        $$\{x \mid a^T (x - x_0) \le 0\}:$$
+
+        the points $x$ for which $x - x_0$ makes an **obtuse (or right) angle** with the outward normal $a$.
+      - Its **boundary** is the hyperplane $\{x \mid a^T x = b\}$. The set $\{x \mid a^T x < b\}$, its interior, is
+        called an **open halfspace**.
+
+  - id: hs-membership
+    type: question
+    title: Which side?
+    question:
+      id: hp-which-side
+      kind: multi
+      prompt: Let $H = \{x \in \mathbf{R}^2 \mid x_1 + x_2 \le 2\}$. Which points are in $H$? (Select all that apply.)
+      options:
+        - {id: origin, text: "$(0,\\ 0)$"}
+        - {id: inner, text: "$(1,\\ 0.5)$"}
+        - {id: boundary, text: "$(1,\\ 1)$"}
+        - {id: outer, text: "$(3,\\ 0)$"}
+        - {id: far, text: "$(-5,\\ 6)$"}
+      answer: [origin, inner, boundary, far]
+      hints:
+        - Just evaluate $x_1 + x_2$ for each point and compare with $2$.
+        - The halfspace is closed, so points on the boundary count.
+      explanation: |
+        $x_1 + x_2$ is $0,\ 1.5,\ 2,\ 3,\ 1$ respectively. Everything except $(3,0)$ satisfies $\le 2$. $(1,1)$ is on the
+        boundary hyperplane, which belongs to the closed halfspace. $(-5, 6)$ is far from the origin but still inside:
+        halfspaces are unbounded.
+
+  - id: voronoi-faded
+    type: faded_example
+    title: "Your turn, with scaffolding: closer to a than to b (book exercise 2.7)"
+    problem: |
+      Let $a \neq b$ be points in $\mathbf{R}^n$. Show that $\{x \mid \|x - a\|_2 \le \|x - b\|_2\}$, the points at least as close
+      to $a$ as to $b$, is a halfspace, and find it in the form $\{x \mid c^T x \le d\}$.
+    lines:
+      - text: Both sides are non-negative, so the inequality is equivalent to $\|x - a\|_2^2 \le \|x - b\|_2^2$.
+        why: Why is squaring safe here, but not for an inequality between numbers that may be negative?
+      - text: Expanding, $x^T x - 2a^T x + a^T a \le x^T x - 2 b^T x + b^T b$.
+      - text: $2(b - a)^T x \le \|b\|_2^2 - \|a\|_2^2$
+        question:
+          id: hp-voronoi-step
+          kind: mcq
+          prompt: How do we get from the expanded inequality to this line?
+          options:
+            - {id: a, text: "Cancel $x^T x$ from both sides and move the linear terms to the left."}
+            - {id: b, text: "Divide both sides by $\\|x\\|_2^2$."}
+            - {id: c, text: "Apply the triangle inequality."}
+          answer: a
+          hints:
+            - Which term appears on both sides?
+          explanation: |
+            The quadratic term $x^T x$ appears on both sides and cancels, leaving $-2a^T x + a^Ta \le -2b^T x + b^Tb$.
+            Adding $2b^T x - a^Ta$ to both sides gives $2b^T x - 2a^T x \le b^Tb - a^Ta$, i.e. $2(b-a)^T x \le \|b\|_2^2 - \|a\|_2^2$.
+            The cancellation of $x^T x$ is exactly why the set is a *half*space and not some curved region.
+      - text: So the set is $\{x \mid c^T x \le d\}$ with $c = b - a \neq 0$ and $d = \tfrac12 \left(\|b\|_2^2 - \|a\|_2^2\right)$, a halfspace. ∎
+        why: Why is $c \ne 0$ needed for this to be a halfspace? Where does the boundary hyperplane pass through?
+
+  - id: voronoi-check
+    type: question
+    title: Use it
+    question:
+      id: hp-voronoi-d
+      kind: numeric
+      prompt: |
+        With $a = (0, 0)$ and $b = (4, 2)$, the set $\{x \mid \|x - a\|_2 \le \|x - b\|_2\}$ equals $\{x \mid c^T x \le d\}$ with
+        $c = b - a = (4, 2)$. What is $d$?
+      answer: 10
+      tolerance: 0.000001
+      hints:
+        - "$d = \\tfrac12(\\|b\\|_2^2 - \\|a\\|_2^2)$."
+      explanation: |
+        $d = \tfrac12(16 + 4 - 0) = 10$. The boundary $4x_1 + 2x_2 = 10$ passes through the midpoint $(2, 1)$ of $a$ and $b$
+        ($8 + 2 = 10$ ✓) and is perpendicular to $b - a$: it is the perpendicular bisector of the segment from $a$ to $b$.
+
+  - id: parallel-proof
+    type: question
+    title: "Prove it yourself: distance between parallel hyperplanes (book exercise 2.5)"
+    question:
+      id: hp-parallel-proof
+      kind: proof
+      prompt: |
+        Let $a \neq 0$. Prove that the distance between the parallel hyperplanes $H_1 = \{x \mid a^T x = b_1\}$ and
+        $H_2 = \{x \mid a^T x = b_2\}$, i.e. $\inf\{\|x - y\|_2 \mid x \in H_1,\ y \in H_2\}$, equals $\dfrac{|b_1 - b_2|}{\|a\|_2}$.
+      rubric:
+        - "Exhibits a pair attaining the value, e.g. $x = \\tfrac{b_1}{\\|a\\|_2^2}a \\in H_1$ and $y = \\tfrac{b_2}{\\|a\\|_2^2}a \\in H_2$, with $\\|x - y\\|_2 = |b_1 - b_2| / \\|a\\|_2$."
+        - "Shows no pair is closer: for any $x \\in H_1$, $y \\in H_2$, $|b_1 - b_2| = |a^T(x - y)| \\le \\|a\\|_2 \\|x - y\\|_2$."
+        - "Names the inequality used in that bound (Cauchy–Schwarz)."
+        - "Combines both parts to conclude the distance is exactly $|b_1 - b_2| / \\|a\\|_2$."
+      model_answer: |
+        **Lower bound.** For any $x \in H_1$ and $y \in H_2$, $a^T(x - y) = b_1 - b_2$. By Cauchy–Schwarz,
+        $|b_1 - b_2| = |a^T(x - y)| \le \|a\|_2\,\|x - y\|_2$, so $\|x - y\|_2 \ge |b_1 - b_2| / \|a\|_2$.
+
+        **Attained.** Take $x = \tfrac{b_1}{\|a\|_2^2}a$ and $y = \tfrac{b_2}{\|a\|_2^2}a$. Then $a^T x = b_1$ and $a^T y = b_2$, and
+        $\|x - y\|_2 = \tfrac{|b_1 - b_2|}{\|a\|_2^2}\|a\|_2 = \tfrac{|b_1 - b_2|}{\|a\|_2}$.
+
+        So the distance is exactly $|b_1 - b_2| / \|a\|_2$. ∎
+      hints:
+        - A distance claim needs two halves. Show some pair achieves the value, and show no pair does better.
+        - "For the second half, look at $a^T(x - y)$ for $x \\in H_1$, $y \\in H_2$."
+      explanation: Check both halves. A common gap is showing only that one particular pair has this distance, which gives an upper bound but not the distance.
+
+  - id: parallel-check
+    type: question
+    title: Use it
+    question:
+      id: hp-parallel-distance
+      kind: numeric
+      prompt: What is the distance between $\{x \in \mathbf{R}^3 \mid x_1 + 2x_2 + 2x_3 = 1\}$ and $\{x \in \mathbf{R}^3 \mid x_1 + 2x_2 + 2x_3 = 7\}$?
+      answer: 2
+      tolerance: 0.000001
+      hints:
+        - "$\\|(1, 2, 2)\\|_2 = \\sqrt{1 + 4 + 4}$."
+      explanation: $|7 - 1| / \|(1,2,2)\|_2 = 6 / 3 = 2$.
+
+  # ------------------------------------------------------------------ 4. code
+  - id: code
+    type: code
+    title: "Code it: projections onto hyperplanes and halfspaces"
+    exercise: cs03-hyperplane-geometry
+    intro: |
+      No solver needed this time: hyperplanes and halfspaces have closed-form projections (book §8.1.1). You'll implement
+      them with NumPy and check them against the geometry from this lesson.
+
+  # ------------------------------------------------------------------ 5. exit quiz
+  - id: exit
+    type: exit_quiz
+    title: Exit quiz
+    questions:
+      - id: hp-exit-which-hyperplane
+        kind: mcq
+        prompt: Which of these subsets of $\mathbf{R}^3$ is a **hyperplane**?
+        options:
+          - {id: a, text: "$\\{x \\mid x_1 + x_2 = 0\\}$"}
+          - {id: b, text: "$\\{x \\mid x_1 x_2 = 0\\}$"}
+          - {id: c, text: "$\\{x \\mid 0^T x = 1\\}$"}
+          - {id: d, text: "$\\{x \\mid \\|x\\|_2 = 1\\}$"}
+        answer: a
+        hints:
+          - A hyperplane needs one linear equation with a nonzero coefficient vector.
+        explanation: |
+          (a) is $a^T x = 0$ with $a = (1, 1, 0) \ne 0$. (b) is not linear: it's the union of two planes. (c) has $a = 0$
+          (and is empty). (d) is a sphere.
+      - id: hp-exit-distance
+        kind: numeric
+        prompt: What is the distance from the origin to $\{x \in \mathbf{R}^2 \mid 6x_1 + 8x_2 = 5\}$?
+        answer: 0.5
+        tolerance: 0.000001
+        hints:
+          - "$|b| / \\|a\\|_2$."
+        explanation: $\|(6, 8)\|_2 = 10$, so the distance is $5 / 10 = 0.5$.
+      - id: hp-exit-direction
+        kind: mcq
+        prompt: The halfspace $\{x \mid a^T x \le b\}$ extends (is unbounded) in the direction of…
+        options:
+          - {id: a, text: "$-a$"}
+          - {id: b, text: "$a$"}
+          - {id: c, text: "only directions orthogonal to $a$"}
+          - {id: d, text: "it depends on the sign of $b$"}
+        answer: a
+        hints:
+          - What happens to $a^T(x_0 + t v)$ as $t \to \infty$ for $v = a$ versus $v = -a$?
+        explanation: |
+          $a^T(x_0 - t a) = a^T x_0 - t\|a\|_2^2$ decreases as $t$ grows, so the halfspace contains every point $x_0 - t a$, $t \ge 0$.
+          Moving along $+a$ increases $a^T x$ and eventually leaves. That's why $a$ is the *outward* normal.
+      - id: hp-exit-facts
+        kind: multi
+        prompt: Let $a \neq 0$, $b \in \mathbf{R}$ and $H = \{x \mid a^T x \le b\}$. Which statements are true for **every** such $a, b$?
+        options:
+          - {id: convex, text: "$H$ is convex."}
+          - {id: affine, text: "$H$ is affine."}
+          - {id: boundary, text: "The boundary of $H$ is the hyperplane $\\{x \\mid a^T x = b\\}$."}
+          - {id: interior, text: "The interior of $H$ is $\\{x \\mid a^T x < b\\}$."}
+          - {id: cone, text: "$H$ is a cone."}
+        answer: [convex, boundary, interior]
+        hints:
+          - For "cone", try $b = 1$ and scale a point that is inside but close to the boundary.
+        explanation: |
+          Convex, boundary and interior are true. $H$ is never affine (the line through two points can leave it). $H$ is a cone when
+          $b = 0$ but not in general: for $b = 1$, a point with $a^T x = 0.9$ is in $H$ but $2x$ has $a^T(2x) = 1.8 > 1$.
+      - id: hp-exit-voronoi
+        kind: numeric
+        prompt: |
+          With $a = (1, 0)$ and $b = (3, 0)$, the set $\{x \mid \|x - a\|_2 \le \|x - b\|_2\}$ equals $\{x \mid c^T x \le d\}$ with $c = b - a$.
+          What is $d$?
+        answer: 4
+        tolerance: 0.000001
+        hints:
+          - "$d = \\tfrac12(\\|b\\|_2^2 - \\|a\\|_2^2)$."
+        explanation: $d = \tfrac12(9 - 1) = 4$, so the set is $2x_1 \le 4$, i.e. $x_1 \le 2$, everything left of the midpoint $x_1 = 2$.

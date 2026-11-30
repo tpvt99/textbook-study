@@ -1,0 +1,15 @@
+# Python / uv
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# Textbook PDFs: large and copyrighted; keep them local
+books/*/source/
+
+# Personal data: your study history and backups, and your exercise solutions
+progress/
+workspace/
+
+# Calendar exports
+*.ics

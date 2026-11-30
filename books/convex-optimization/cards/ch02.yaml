@@ -1,0 +1,223 @@
+# Chapter 2 review cards. A card enters the FSRS schedule when its topic's lesson is completed.
+# kinds: recall (state it), why (explain it), proof (prove it on paper, then compare)
+cards:
+  - id: ac.line-segment
+    topic: cs.affine-convex
+    kind: recall
+    front: Write the line through $x_1 \neq x_2$, and the segment between them, using one parameter $\theta$.
+    back: |
+      Line: $\{\theta x_1 + (1-\theta)x_2 \mid \theta \in \mathbf{R}\}$. Segment: the same with $0 \le \theta \le 1$.
+      $\theta = 0$ gives $x_2$, $\theta = 1$ gives $x_1$.
+
+  - id: ac.def-affine
+    topic: cs.affine-convex
+    kind: recall
+    front: Define an **affine set**, and an **affine combination**.
+    back: |
+      $C$ is affine if $x_1, x_2 \in C$, $\theta \in \mathbf{R} \Rightarrow \theta x_1 + (1-\theta)x_2 \in C$.
+      An affine combination is $\sum_i \theta_i x_i$ with $\sum_i \theta_i = 1$ (no sign condition).
+
+  - id: ac.def-convex
+    topic: cs.affine-convex
+    kind: recall
+    front: Define a **convex set**, and a **convex combination**.
+    back: |
+      $C$ is convex if $x_1, x_2 \in C$, $0 \le \theta \le 1 \Rightarrow \theta x_1 + (1-\theta)x_2 \in C$.
+      A convex combination is $\sum_i \theta_i x_i$ with $\theta_i \ge 0$ and $\sum_i \theta_i = 1$.
+
+  - id: ac.def-hull
+    topic: cs.affine-convex
+    kind: recall
+    front: Define $\operatorname{conv} C$. In what sense is it the *smallest* convex set containing $C$?
+    back: |
+      $\operatorname{conv} C$ = all convex combinations of points of $C$.
+      If $B$ is convex and $C \subseteq B$, then $\operatorname{conv} C \subseteq B$.
+
+  - id: ac.affine-subspace
+    topic: cs.affine-convex
+    kind: why
+    front: If $C$ is affine and $x_0 \in C$, why is $C - x_0$ a subspace?
+    back: |
+      For $v_1, v_2 \in C - x_0$ and any $\alpha, \beta$:
+      $\alpha v_1 + \beta v_2 + x_0 = \alpha(v_1+x_0) + \beta(v_2+x_0) + (1-\alpha-\beta)x_0$
+      is an affine combination of points of $C$, so it lies in $C$. Hence $\alpha v_1 + \beta v_2 \in C - x_0$.
+
+  - id: ac.linear-eq-affine
+    topic: cs.affine-convex
+    kind: proof
+    front: Prove that $\{x \mid Ax = b\}$ is affine. What is its associated subspace?
+    back: |
+      $A(\theta x_1 + (1-\theta)x_2) = \theta b + (1-\theta)b = b$ for any $\theta \in \mathbf{R}$.
+      The subspace is the nullspace $\mathcal{N}(A)$.
+
+  - id: ac.affine-implies-convex
+    topic: cs.affine-convex
+    kind: why
+    front: Why is every affine set convex, but not every convex set affine? Give a counterexample.
+    back: |
+      Affine sets contain whole lines, and so in particular segments ($\theta \in [0,1] \subset \mathbf{R}$).
+      A segment, a disk or a halfspace is convex but not affine: each has two points whose whole line
+      is not contained in it (for a halfspace, take two points on a line that crosses its boundary).
+
+  - id: ac.union-not-convex
+    topic: cs.affine-convex
+    kind: why
+    front: Give two convex sets that overlap but whose union is **not** convex.
+    back: |
+      The $x_1$-axis and the $x_2$-axis in $\mathbf{R}^2$: both are lines and they meet at $0$, but the midpoint
+      $(\tfrac12, \tfrac12)$ of $(1,0)$ and $(0,1)$ is in neither.
+
+  - id: ac.halfspace-where-theta
+    topic: cs.affine-convex
+    kind: why
+    front: In the proof that $\{x \mid a^T x \le b\}$ is convex, exactly where is $\theta \in [0,1]$ used?
+    back: |
+      When multiplying $a^T x_1 \le b$ by $\theta$ and $a^T x_2 \le b$ by $1-\theta$: the inequalities are preserved only
+      because $\theta \ge 0$ and $1-\theta \ge 0$. That's why a halfspace is convex but not affine.
+
+  - id: ac.intersection-convex
+    topic: cs.affine-convex
+    kind: proof
+    front: Prove that the intersection of two convex sets is convex.
+    back: |
+      Take $x_1, x_2 \in C \cap D$ and $\theta \in [0,1]$. The point $\theta x_1 + (1-\theta)x_2$ is in $C$ (by convexity of $C$)
+      and in $D$ (by convexity of $D$), so it is in $C \cap D$. ∎
+
+  # ---------------------------------------------------------------- cs.cones
+  - id: co.def-cone
+    topic: cs.cones
+    kind: recall
+    front: Define a **cone** and a **convex cone**.
+    back: |
+      $C$ is a cone if $x \in C,\ \theta \ge 0 \Rightarrow \theta x \in C$.
+      A convex cone is convex and a cone; equivalently, $x_1, x_2 \in C,\ \theta_1, \theta_2 \ge 0 \Rightarrow \theta_1 x_1 + \theta_2 x_2 \in C$.
+
+  - id: co.contains-zero
+    topic: cs.cones
+    kind: why
+    front: Why does every nonempty cone contain $0$?
+    back: Take any $x \in C$ and $\theta = 0$ in the definition. Then $0 = 0 \cdot x \in C$.
+
+  - id: co.def-conic-hull
+    topic: cs.cones
+    kind: recall
+    front: What is a **conic combination**, and what is the **conic hull** of $C$?
+    back: |
+      A conic combination is $\sum_i \theta_i x_i$ with $\theta_i \ge 0$ (no sum condition). The conic hull is the set of all
+      conic combinations of points of $C$: the smallest convex cone containing $C$.
+
+  - id: co.cone-not-convex
+    topic: cs.cones
+    kind: why
+    front: Give a cone in $\mathbf{R}^2$ that is **not** convex, and show it.
+    back: |
+      $\{x \mid x_1 x_2 \ge 0\}$ (first and third quadrants). Scaling by $\theta \ge 0$ keeps the coordinate signs, so it's a cone.
+      But $(1,0)$ and $(0,-1)$ are in it and their midpoint $(\tfrac12, -\tfrac12)$ is not.
+
+  - id: co.characterization-proof
+    topic: cs.cones
+    kind: proof
+    front: Prove that a convex cone $C$ contains $\theta_1 x_1 + \theta_2 x_2$ for all $x_1, x_2 \in C$ and $\theta_1, \theta_2 \ge 0$.
+    back: |
+      Let $s = \theta_1 + \theta_2$. If $s = 0$, the combination is $0 \in C$. If $s > 0$, it equals
+      $s(\tfrac{\theta_1}{s}x_1 + \tfrac{\theta_2}{s}x_2)$: the bracket is in $C$ by convexity, and scaling by $s > 0$ keeps it in $C$
+      because $C$ is a cone.
+
+  - id: co.four-hulls
+    topic: cs.cones
+    kind: recall
+    front: For the points $(1,0)$ and $(0,1)$ in $\mathbf{R}^2$, give the convex, affine, conic and linear hulls.
+    back: |
+      Convex: the segment between them. Affine: the line $x_1 + x_2 = 1$. Conic: the quadrant $\mathbf{R}^2_+$. Linear: all of $\mathbf{R}^2$.
+
+  # ---------------------------------------------------------------- cs.hyperplanes
+  - id: hp.def
+    topic: cs.hyperplanes
+    kind: recall
+    front: Define a **hyperplane** and a (closed) **halfspace**. What condition is required of $a$?
+    back: |
+      Hyperplane: $\{x \mid a^T x = b\}$. Halfspace: $\{x \mid a^T x \le b\}$. In both, $a \ne 0$ and $b \in \mathbf{R}$.
+      Hyperplanes are affine; halfspaces are convex but not affine.
+
+  - id: hp.offset-form
+    topic: cs.hyperplanes
+    kind: why
+    front: Why is $\{x \mid a^T x = b\} = x_0 + a^\perp$ for any $x_0$ with $a^T x_0 = b$?
+    back: |
+      $a^T x - b = a^T(x - x_0)$, so $a^T x = b$ iff $x - x_0 \in a^\perp = \{v \mid a^T v = 0\}$.
+      The hyperplane is an offset plus every direction orthogonal to the normal $a$.
+
+  - id: hp.distance-origin
+    topic: cs.hyperplanes
+    kind: recall
+    front: What is the point of $\{x \mid a^T x = b\}$ closest to the origin, and the distance?
+    back: $x_0 = \dfrac{b}{\|a\|_2^2}\,a$, at distance $\dfrac{|b|}{\|a\|_2}$.
+
+  - id: hp.outward-normal
+    topic: cs.hyperplanes
+    kind: why
+    front: In which direction does $\{x \mid a^T x \le b\}$ extend, and what is its "obtuse angle" description?
+    back: |
+      It extends in the direction $-a$, so $a$ is the outward normal. With $a^T x_0 = b$ it equals $\{x \mid a^T(x - x_0) \le 0\}$:
+      the points $x$ where $x - x_0$ makes an obtuse (or right) angle with $a$.
+
+  - id: hp.voronoi
+    topic: cs.hyperplanes
+    kind: proof
+    front: Show $\{x \mid \|x - a\|_2 \le \|x - b\|_2\}$ ($a \ne b$) is a halfspace, and give it as $c^T x \le d$.
+    back: |
+      Square both (non-negative) sides and expand: $x^Tx$ cancels, leaving $2(b - a)^T x \le \|b\|_2^2 - \|a\|_2^2$.
+      So $c = b - a$, $d = \tfrac12(\|b\|_2^2 - \|a\|_2^2)$. The boundary is the perpendicular bisector of the segment from $a$ to $b$.
+
+  - id: hp.parallel-distance
+    topic: cs.hyperplanes
+    kind: proof
+    front: Prove that the distance between $\{a^T x = b_1\}$ and $\{a^T x = b_2\}$ is $|b_1 - b_2| / \|a\|_2$.
+    back: |
+      Lower bound: $|b_1 - b_2| = |a^T(x - y)| \le \|a\|_2 \|x - y\|_2$ (Cauchy–Schwarz). Attained by
+      $x = \tfrac{b_1}{\|a\|_2^2}a$, $y = \tfrac{b_2}{\|a\|_2^2}a$.
+
+  # ---------------------------------------------------------------- cs.affine-dimension
+  - id: ad.def-affdim
+    topic: cs.affine-dimension
+    kind: recall
+    front: Define the **affine dimension** of a set $C$. What is the affine dimension of the unit circle in $\mathbf{R}^2$?
+    back: |
+      $\dim(\operatorname{aff} C)$, the dimension of the affine hull. The circle's affine hull is $\mathbf{R}^2$, so its affine dimension is $2$
+      (even though it's a curve).
+
+  - id: ad.def-relint
+    topic: cs.affine-dimension
+    kind: recall
+    front: Define $\operatorname{relint} C$ and the **relative boundary** of $C$.
+    back: |
+      $\operatorname{relint} C = \{x \in C \mid B(x, r) \cap \operatorname{aff} C \subseteq C \text{ for some } r > 0\}$.
+      Relative boundary: $\operatorname{cl} C \setminus \operatorname{relint} C$.
+
+  - id: ad.dim-linear
+    topic: cs.affine-dimension
+    kind: recall
+    front: What is the affine dimension of a nonempty set $\{x \in \mathbf{R}^n \mid Ax = b\}$?
+    back: $n - \operatorname{rank} A$, the dimension of the nullspace of $A$ (its associated subspace).
+
+  - id: ad.segment
+    topic: cs.affine-dimension
+    kind: why
+    front: For the segment from $(0,0)$ to $(2,0)$ in $\mathbf{R}^2$, give $\operatorname{int}$, $\operatorname{relint}$, boundary and relative boundary.
+    back: |
+      $\operatorname{int} = \emptyset$ (every disk leaves the axis); $\operatorname{relint} = \{(t,0) \mid 0 < t < 2\}$; boundary $=$ the whole segment;
+      relative boundary $= \{(0,0), (2,0)\}$.
+
+  - id: ad.fulldim
+    topic: cs.affine-dimension
+    kind: why
+    front: Why is $\operatorname{relint} C = \operatorname{int} C$ whenever $\operatorname{aff} C = \mathbf{R}^n$?
+    back: Because $B(x, r) \cap \mathbf{R}^n = B(x, r)$, so the two definitions are literally the same.
+
+  - id: ad.square
+    topic: cs.affine-dimension
+    kind: why
+    front: The square $\{x \in \mathbf{R}^3 \mid |x_1| \le 1,\ |x_2| \le 1,\ x_3 = 0\}$. What are its interior, relative interior and relative boundary?
+    back: |
+      Interior: empty (balls leave the plane $x_3 = 0$). Relative interior: $|x_1| < 1,\ |x_2| < 1,\ x_3 = 0$.
+      Relative boundary: the outline $\max\{|x_1|, |x_2|\} = 1,\ x_3 = 0$.

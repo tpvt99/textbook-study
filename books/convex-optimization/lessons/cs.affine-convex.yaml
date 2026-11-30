@@ -1,0 +1,341 @@
+topic: cs.affine-convex
+title: Affine and convex sets
+minutes: 50
+objectives:
+  - Write the line and the segment through two points, and say what θ means geometrically.
+  - Tell linear, affine and convex combinations apart by their coefficient conditions.
+  - Prove that a set is affine or convex directly from the definition.
+  - Compute and reason about convex combinations and convex hulls.
+
+steps:
+  # ------------------------------------------------------------------ 1. pre-question (P7)
+  - id: pre
+    type: prequestion
+    title: Before we start, a guess
+    question:
+      id: ac-pre-union
+      kind: mcq
+      prompt: |
+        A set is *convex* if the straight segment between any two of its points stays inside the set.
+        You don't need anything else yet: **is the union of two convex sets always convex?**
+      options:
+        - {id: a, text: "Yes, always."}
+        - {id: b, text: "Only when the two sets overlap."}
+        - {id: c, text: "No, not in general, even when they overlap."}
+      answer: c
+      hints:
+        - Try two very simple convex sets in the plane, such as two lines.
+        - Take the $x_1$-axis and the $x_2$-axis. They overlap at the origin. Is the segment from $(1,0)$ to $(0,1)$ inside their union?
+      explanation: |
+        **No.** The $x_1$-axis and the $x_2$-axis are both convex (they are lines) and they overlap at $0$,
+        but the midpoint $(\tfrac12,\tfrac12)$ of the segment from $(1,0)$ to $(0,1)$ lies on neither axis.
+        Unions break convexity; we'll see that **intersections** preserve it.
+
+  # ------------------------------------------------------------------ 2. lines and segments
+  - id: lines
+    type: read
+    title: Lines and line segments
+    pages: [21, 22]
+    body: |
+      Take two distinct points $x_1 \neq x_2$ in $\mathbf{R}^n$. Every point of the form
+
+      $$y = \theta x_1 + (1-\theta)\, x_2, \qquad \theta \in \mathbf{R}$$
+
+      lies on the **line** through $x_1$ and $x_2$. At $\theta = 0$ we are at $x_2$; at $\theta = 1$ we are at $x_1$.
+      Restricting to $0 \le \theta \le 1$ gives the closed **line segment** between them.
+
+      Rewriting the same point as
+
+      $$y = x_2 + \theta\,(x_1 - x_2)$$
+
+      gives the picture to remember: start at the *base point* $x_2$ and move a fraction $\theta$ of the way along the
+      direction $x_1 - x_2$. For $\theta > 1$ you overshoot past $x_1$; for $\theta < 0$ you go backwards past $x_2$.
+
+  - id: segment-widget
+    type: widget
+    title: Explore θ
+    widget: segment
+    params: {x1: [3, 1], x2: [-2, -1]}
+    task: |
+      Drag $x_1$ and $x_2$ and move the slider. Find the values of $\theta$ where $y$ is
+      (a) exactly halfway, (b) beyond $x_1$, (c) behind $x_2$. Say out loud *why* before you check.
+    question:
+      id: ac-theta-value
+      kind: numeric
+      prompt: |
+        Let $x_1 = (2, 0)$ and $x_2 = (0, 2)$. For which $\theta$ is $\theta x_1 + (1-\theta) x_2 = (0.5,\ 1.5)$?
+      answer: 0.25
+      tolerance: 0.000001
+      hints:
+        - Write out the first coordinate only. $\theta x_1 + (1-\theta)x_2$ has first coordinate $2\theta + 0\cdot(1-\theta)$.
+        - Solve $2\theta = 0.5$, then check that the second coordinate $2(1-\theta)$ also matches.
+      explanation: |
+        First coordinate: $2\theta = 0.5 \Rightarrow \theta = 0.25$. Check the second: $2(1 - 0.25) = 1.5$. ✓
+        So $y$ is a quarter of the way from $x_2$ to $x_1$.
+
+  # ------------------------------------------------------------------ 3. affine sets
+  - id: affine
+    type: read
+    title: Affine sets
+    pages: [21, 23]
+    body: |
+      A set $C \subseteq \mathbf{R}^n$ is **affine** if the *whole line* through any two distinct points of $C$ lies in $C$:
+
+      $$x_1, x_2 \in C,\ \theta \in \mathbf{R} \;\Longrightarrow\; \theta x_1 + (1-\theta)x_2 \in C.$$
+
+      The coefficients $\theta$ and $1-\theta$ can be any reals **as long as they sum to one**. More generally,
+      $\theta_1 x_1 + \dots + \theta_k x_k$ with $\theta_1 + \dots + \theta_k = 1$ is an **affine combination**, and
+      (by induction) an affine set contains every affine combination of its points.
+
+      Three facts to own:
+
+      1. **Affine = subspace + offset.** If $C$ is affine and $x_0 \in C$, then $V = C - x_0$ is a subspace, and
+         $C = V + x_0$. The *dimension* of $C$ is $\dim V$ (it doesn't depend on which $x_0$ you pick).
+      2. **Solution sets of linear equations are affine**: $C = \{x \mid Ax = b\}$. Its subspace is the nullspace of $A$.
+         Conversely, every affine set can be written this way.
+      3. The **affine hull** $\operatorname{aff} C$ is the set of all affine combinations of points of $C$. It is the
+         *smallest* affine set containing $C$.
+
+  - id: affine-worked
+    type: worked_example
+    title: "Worked example: {x | Ax = b} is affine"
+    problem: |
+      Let $A \in \mathbf{R}^{m \times n}$, $b \in \mathbf{R}^m$, and $C = \{x \mid Ax = b\}$. Show that $C$ is affine.
+    lines:
+      - text: Take any $x_1, x_2 \in C$ and any $\theta \in \mathbf{R}$. So $Ax_1 = b$ and $Ax_2 = b$.
+        why: Why must the proof work for *any* $\theta \in \mathbf{R}$, and not only $\theta \in [0,1]$?
+      - text: $A(\theta x_1 + (1-\theta)x_2) = \theta A x_1 + (1-\theta) A x_2$
+        why: Which property of matrix multiplication is used here?
+      - text: $\phantom{A(\theta x_1 + (1-\theta)x_2)} = \theta b + (1-\theta) b = b.$
+      - text: Hence $\theta x_1 + (1-\theta)x_2 \in C$, so $C$ is affine. ∎
+        why: Where exactly did we use that the coefficients sum to one?
+
+  - id: affine-check
+    type: question
+    title: Quick check
+    question:
+      id: ac-affine-combo
+      kind: mcq
+      prompt: Which coefficient vector $(\theta_1, \theta_2, \theta_3)$ gives an **affine** combination $\theta_1 x_1 + \theta_2 x_2 + \theta_3 x_3$?
+      options:
+        - {id: a, text: "$(0.5,\\ 0.5,\\ 0.5)$"}
+        - {id: b, text: "$(2,\\ -1,\\ 0)$"}
+        - {id: c, text: "$(0.3,\\ 0.3,\\ 0.3)$"}
+        - {id: d, text: "$(1,\\ 1,\\ -2)$"}
+      answer: b
+      hints:
+        - Affine combinations have exactly one condition on the coefficients. Signs don't matter.
+        - Add up each vector's entries.
+      explanation: |
+        Affine combinations only need $\sum_i \theta_i = 1$; negative coefficients are fine.
+        $(2,-1,0)$ sums to $1$ ✓. The others sum to $1.5$, $0.9$ and $0$.
+
+  # ------------------------------------------------------------------ 4. convex sets
+  - id: convex
+    type: read
+    title: Convex sets, convex combinations, convex hulls
+    pages: [23, 25]
+    body: |
+      A set $C$ is **convex** if the *segment* between any two of its points lies in $C$:
+
+      $$x_1, x_2 \in C,\ 0 \le \theta \le 1 \;\Longrightarrow\; \theta x_1 + (1-\theta)x_2 \in C.$$
+
+      Informally: every point can *see* every other point along a straight path that stays in the set.
+      Since a line contains its segments, **every affine set is convex**. The converse fails: a segment is convex but not affine.
+
+      A **convex combination** of $x_1, \dots, x_k$ is $\theta_1 x_1 + \dots + \theta_k x_k$ with
+
+      $$\theta_i \ge 0, \qquad \theta_1 + \dots + \theta_k = 1.$$
+
+      Think of it as a *weighted average* or a *mixture*: $\theta_i$ is the fraction of $x_i$ in the mix.
+      A set is convex **iff** it contains every convex combination of its points.
+
+      The **convex hull** $\operatorname{conv} C$ is the set of all convex combinations of points in $C$. It is always
+      convex, and it is the **smallest** convex set containing $C$: if $B$ is convex and $C \subseteq B$, then
+      $\operatorname{conv} C \subseteq B$.
+
+      | combination | conditions on $\theta$ | sets closed under it |
+      |---|---|---|
+      | linear | none | subspaces |
+      | affine | $\sum \theta_i = 1$ | affine sets |
+      | convex | $\sum \theta_i = 1,\ \theta_i \ge 0$ | convex sets |
+
+      *(Conic combinations ($\theta_i \ge 0$ only) come in the next topic.)*
+
+  - id: convexity-widget
+    type: widget
+    title: Test convexity by hand
+    widget: convexity-tester
+    params: {sets: [disk, annulus, halfplane, kidney, square-partial]}
+    task: |
+      Pick a set, then click two points **inside** it. The segment is drawn in green where it stays in the set and in red where it
+      leaves. For each set, try to find a red segment. If you can't find one, *why* can't you?
+    question:
+      id: ac-which-convex
+      kind: multi
+      prompt: Which of these sets in $\mathbf{R}^2$ are convex? (Select all that apply.)
+      options:
+        - {id: disk, text: "The closed disk $\\{x \\mid \\|x\\|_2 \\le 1\\}$"}
+        - {id: annulus, text: "The annulus $\\{x \\mid 1 \\le \\|x\\|_2 \\le 2\\}$"}
+        - {id: halfplane, text: "The halfplane $\\{x \\mid x_1 + x_2 \\le 1\\}$"}
+        - {id: circle, text: "The circle $\\{x \\mid \\|x\\|_2 = 1\\}$"}
+      answer: [disk, halfplane]
+      hints:
+        - For each set, try to find two points whose midpoint leaves the set.
+        - "For the annulus and the circle, try $x_1 = (1.5, 0)$ and $x_2 = (-1.5, 0)$, or $(1,0)$ and $(-1,0)$."
+      explanation: |
+        **Disk** and **halfplane** are convex (you'll prove the halfplane case next). The **annulus** and the **circle**
+        are not: the midpoint of $(1,0)$ and $(-1,0)$ is the origin, which belongs to neither.
+
+  - id: halfspace-faded
+    type: faded_example
+    title: "Your turn, with scaffolding: halfspaces are convex"
+    problem: |
+      Let $a \neq 0$ and $H = \{x \mid a^T x \le b\}$. Show $H$ is convex.
+    lines:
+      - text: Take $x_1, x_2 \in H$ and $\theta \in [0, 1]$, and let $y = \theta x_1 + (1-\theta)x_2$.
+      - text: $a^T y = \theta\, a^T x_1 + (1-\theta)\, a^T x_2$
+        why: Same linearity step as in the worked example.
+      - text: $\phantom{a^T y} \le \theta b + (1-\theta) b$
+        question:
+          id: ac-halfspace-why
+          kind: mcq
+          prompt: Which facts are **all** needed to justify this inequality?
+          options:
+            - {id: a, text: "$a^T x_1 \\le b$ and $a^T x_2 \\le b$ only"}
+            - {id: b, text: "$a^T x_1 \\le b$, $a^T x_2 \\le b$, **and** $\\theta \\ge 0$, $1 - \\theta \\ge 0$"}
+            - {id: c, text: "$\\theta + (1-\\theta) = 1$ only"}
+          answer: b
+          hints:
+            - Multiplying both sides of an inequality by a number keeps its direction only when the number is…?
+            - What would go wrong if $\theta = 2$ (so $1-\theta = -1$)?
+          explanation: |
+            You multiply $a^T x_1 \le b$ by $\theta$ and $a^T x_2 \le b$ by $1-\theta$. That keeps the inequalities
+            only because both multipliers are **non-negative**. This is exactly where $\theta \in [0,1]$ is used,
+            and why halfspaces are convex but **not affine** (with $\theta = 2$ the argument and the claim both fail).
+      - text: $\phantom{a^T y} = b$, so $y \in H$. ∎
+
+  - id: hull-widget
+    type: widget
+    title: Convex combinations live in the hull
+    widget: hull
+    params: {points: [[-3, -1], [2, -2], [3, 2], [-1, 3], [0.5, 0.5]]}
+    task: |
+      Drag the points; the shaded region is their convex hull. Move the weight sliders: the black point is
+      $\sum_i \theta_i v_i$ with $\theta \ge 0$, $\sum\theta_i = 1$. Can you push it outside the hull? Which weights
+      put it exactly on a vertex? On an edge?
+    question:
+      id: ac-hull-coordinate
+      kind: numeric
+      prompt: |
+        Let $v_1 = (0,0)$, $v_2 = (4,0)$, $v_3 = (0,4)$ and $\theta = (0.5,\ 0.25,\ 0.25)$.
+        What is the **first coordinate** of $\theta_1 v_1 + \theta_2 v_2 + \theta_3 v_3$?
+      answer: 1
+      tolerance: 0.000001
+      hints:
+        - Only $v_2$ has a non-zero first coordinate.
+      explanation: $0.5\cdot 0 + 0.25 \cdot 4 + 0.25 \cdot 0 = 1$. The point is $(1, 1)$, inside the triangle.
+
+  - id: intersection-proof
+    type: question
+    title: Prove it yourself
+    question:
+      id: ac-intersection-proof
+      kind: proof
+      prompt: |
+        Prove: if $C$ and $D$ are convex subsets of $\mathbf{R}^n$, then $C \cap D$ is convex.
+        Write the proof in full. You'll grade it against a rubric afterwards.
+      rubric:
+        - "Starts from arbitrary $x_1, x_2 \\in C \\cap D$ and an arbitrary $\\theta \\in [0,1]$."
+        - "Uses $x_1, x_2 \\in C$ and convexity of $C$ to get $\\theta x_1 + (1-\\theta)x_2 \\in C$."
+        - "Does the same for $D$."
+        - "Concludes the point is in $C \\cap D$, so $C \\cap D$ is convex."
+      model_answer: |
+        Let $x_1, x_2 \in C \cap D$ and $\theta \in [0,1]$, and put $y = \theta x_1 + (1-\theta)x_2$.
+        Since $x_1, x_2 \in C$ and $C$ is convex, $y \in C$. Since $x_1, x_2 \in D$ and $D$ is convex, $y \in D$.
+        Hence $y \in C \cap D$, so $C \cap D$ is convex. ∎ (The same argument works for any number of sets, even infinitely many.)
+      hints:
+        - Start the way every convexity proof starts. What do you take arbitrary?
+        - A point is in $C \cap D$ exactly when it is in $C$ *and* in $D$. Check each separately.
+      explanation: Compare your proof with the model answer. The key move is checking membership in each set separately.
+
+  # ------------------------------------------------------------------ 5. code
+  - id: code
+    type: code
+    title: "Code it: project a point onto a convex hull"
+    exercise: cs01-hull-projection
+    intro: |
+      Turn the definition of a convex hull into an optimization problem. The variables are the weights $\theta$, and the
+      constraints are exactly the convex-combination conditions. You'll use CVXPY (`import cvxpy as cp`).
+
+  # ------------------------------------------------------------------ 6. exit quiz (no hints, no tutor: P8, P10)
+  - id: exit
+    type: exit_quiz
+    title: Exit quiz
+    questions:
+      - id: ac-exit-true
+        kind: mcq
+        prompt: Which statement is **true**?
+        options:
+          - {id: a, text: "Every convex set is affine."}
+          - {id: b, text: "Every affine set is convex."}
+          - {id: c, text: "A line segment between two distinct points is affine."}
+          - {id: d, text: "$\\operatorname{conv} C$ can be a proper subset of $C$."}
+        answer: b
+        hints:
+          - Compare the conditions on $\theta$ in the two definitions.
+        explanation: |
+          Affine sets contain whole lines, hence all segments, so they're convex. A segment is convex but not affine.
+          $C \subseteq \operatorname{conv} C$ always (take $\theta = 1$ on a single point).
+      - id: ac-exit-theta
+        kind: numeric
+        prompt: |
+          $(0.75, 0.75) = \theta_1 (1,0) + \theta_2 (0,1) + \theta_3 (1,1)$ with $\theta_3 = 0.5$ and $\sum_i \theta_i = 1$.
+          What is $\theta_1$?
+        answer: 0.25
+        tolerance: 0.000001
+        hints:
+          - Write the first coordinate equation.
+        explanation: First coordinate gives $\theta_1 + \theta_3 = 0.75$, so $\theta_1 = 0.25$. Similarly $\theta_2 = 0.25$, and the sum is $1$ ✓.
+      - id: ac-exit-convex-sets
+        kind: multi
+        prompt: Which sets are convex? (Select all that apply.)
+        options:
+          - {id: orthant, text: "$\\{x \\in \\mathbf{R}^2 \\mid x_1 \\ge 0,\\ x_2 \\ge 0\\}$"}
+          - {id: sphere, text: "$\\{x \\in \\mathbf{R}^3 \\mid \\|x\\|_2 = 1\\}$"}
+          - {id: linear, text: "$\\{x \\mid Ax = b\\}$ for some $A$, $b$"}
+          - {id: integers, text: "$\\mathbf{Z} \\subset \\mathbf{R}$, the integers"}
+          - {id: empty, text: "The empty set $\\emptyset$"}
+        answer: [orthant, linear, empty]
+        hints:
+          - The empty set satisfies "for all $x_1, x_2 \in C$…" vacuously.
+        explanation: |
+          The orthant is an intersection of two halfspaces; $\{x \mid Ax=b\}$ is affine; $\emptyset$ is convex vacuously.
+          The sphere fails (midpoint of antipodal points is $0$), and so do the integers ($\tfrac12$ is between $0$ and $1$).
+      - id: ac-exit-hull
+        kind: mcq
+        prompt: Which point is **not** in $\operatorname{conv}\{(0,0),\ (2,0),\ (0,2)\}$?
+        options:
+          - {id: a, text: "$(1, 1)$"}
+          - {id: b, text: "$(0.5, 0.5)$"}
+          - {id: c, text: "$(1.2, 1)$"}
+          - {id: d, text: "$(0, 2)$"}
+        answer: c
+        hints:
+          - The hull is the triangle $\{x \mid x_1 \ge 0,\ x_2 \ge 0,\ x_1 + x_2 \le 2\}$.
+        explanation: The hull is the triangle with $x_1 + x_2 \le 2$. $(1.2, 1)$ has $x_1 + x_2 = 2.2 > 2$. $(1,1)$ is on the edge, and $(0,2)$ is a vertex.
+      - id: ac-exit-subspace
+        kind: mcq
+        prompt: Let $C$ be affine and $x_0 \in C$. Then $C - x_0 = \{x - x_0 \mid x \in C\}$ is
+        options:
+          - {id: a, text: "a subspace"}
+          - {id: b, text: "convex, but not necessarily a subspace"}
+          - {id: c, text: "a cone, but not necessarily a subspace"}
+          - {id: d, text: "possibly empty"}
+        answer: a
+        hints:
+          - Is $0$ in $C - x_0$? Is it closed under linear combinations?
+        explanation: |
+          $C - x_0$ contains $0$ and is closed under sums and scalar multiples. For $v_1, v_2 \in V$:
+          $\alpha v_1 + \beta v_2 + x_0 = \alpha(v_1 + x_0) + \beta(v_2 + x_0) + (1-\alpha-\beta)x_0 \in C$,
+          an affine combination. So it's a subspace (book p. 22).

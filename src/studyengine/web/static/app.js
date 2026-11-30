@@ -1,0 +1,621 @@
+import { api, esc, md, node, pdfLink, ready, toast } from "./util.js";
+import { renderQuestion } from "./questions.js";
+import { mountWidget } from "./widgets.js";
+import { initTutor, resetContext, setContext } from "./tutor.js";
+import { initSyllabusToggle, renderSyllabus, showSyllabus } from "./syllabus.js";
+
+const BOOK = "convex-optimization";
+const main = document.getElementById("main");
+
+// ------------------------------------------------------------------ router
+const routes = [
+  [/^\/$/, viewToday, "today"],
+  [/^\/map\/([^/]+)$/, viewMap, "map"],
+  [/^\/lesson\/([^/]+)\/([^/]+)$/, viewLesson, "map"],
+  [/^\/review$/, viewReview, "review"],
+  [/^\/plan$/, viewPlan, "plan"],
+];
+
+async function route() {
+  const path = location.pathname;
+  for (const [re, view, nav] of routes) {
+    const m = path.match(re);
+    if (!m) continue;
+    document.querySelectorAll("[data-nav]").forEach((a) => a.removeAttribute("aria-current"));
+    document.querySelector(`[data-nav="${nav}"]`)?.setAttribute("aria-current", "page");
+    resetContext({ book: BOOK });
+    showSyllabus(nav === "today" || view === viewLesson);
+    document.body.classList.remove("tutor-open");
+    main.innerHTML = `<p class="meta">Loading…</p>`;
+    try { await view(...m.slice(1).map(decodeURIComponent)); }
+    catch (e) { main.innerHTML = `<div class="page"><h1>Something went wrong</h1><p class="error">${esc(e.message)}</p>
+      <p><a href="/" data-link>Back to today</a></p></div>`; }
+    main.focus({ preventScroll: true });
+    window.scrollTo(0, 0);
+    refreshBadge();
+    return;
+  }
+  main.innerHTML = `<div class="page"><h1>Page not found</h1><p><a href="/" data-link>Go to today</a></p></div>`;
+}
+
+export function go(path) { history.pushState({}, "", path); route(); }
+document.addEventListener("click", (e) => {
+  const a = e.target.closest("a[data-link]");
+  if (a && !e.metaKey && !e.ctrlKey && a.origin === location.origin) { e.preventDefault(); go(a.pathname); }
+});
+window.addEventListener("popstate", route);
+
+async function refreshBadge() {
+  try {
+    const s = await api("/api/stats");
+    const b = document.getElementById("due-badge");
+    b.hidden = !s.due_now; b.textContent = s.due_now;
+  } catch { /* offline */ }
+}
+
+const plural = (n, w) => `${n} ${w}${n === 1 ? "" : "s"}`;
+
+// ------------------------------------------------------------------ Today
+async function viewToday() {
+  const [stats, graph] = await Promise.all([api("/api/stats"), api(`/api/books/${BOOK}/graph`)]);
+  renderSyllabus(BOOK);
+  const topics = graph.topics;
+  const next = topics.find((t) => t.id === stats.next_topic[BOOK]);
+  const mastered = topics.filter((t) => t.status === "mastered").length;
+  const started = topics.filter((t) => ["learning", "practising", "mastered"].includes(t.status)).length;
+  const headline = stats.due_now
+    ? `${plural(stats.due_now, "card")} to review${next ? `, then ${esc(next.title.toLowerCase())}` : ""}.`
+    : next ? `Next up: ${esc(next.title.toLowerCase())}.` : "Nothing due. Lessons for the next topics are coming.";
+  const maxDay = Math.max(1, ...stats.reviews_per_day.map((d) => d.count));
+  const cal = stats.calibration.map((c) => `<tr><td>${{ low: "Guessing", medium: "Fairly sure", high: "Certain" }[c.confidence]}</td>
+      <td style="width:50%"><div class="bar"><i style="width:${c.accuracy === null ? 0 : Math.round(c.accuracy * 100)}%"></i></div></td>
+      <td>${c.accuracy === null ? "–" : Math.round(c.accuracy * 100) + "%"}</td><td class="meta">${c.total}</td></tr>`).join("");
+
+  main.innerHTML = `<div class="page">
+    <div class="today-head">
+      <div><p class="meta">${esc(graph.book.title)}</p><h1>${headline}</h1></div>
+      <div class="facts">
+        <div><strong>${stats.streak}</strong><span>day streak</span></div>
+        <div><strong>${stats.due_today}</strong><span>due today</span></div>
+        <div><strong>${mastered}/${topics.length}</strong><span>topics mastered</span></div>
+      </div>
+    </div>
+    <section class="sheet next">
+      <div>
+        ${stats.due_now
+          ? `<h2>Start with your reviews</h2><p>Spaced retrieval first, while your attention is fresh. It takes about ${Math.max(2, Math.round(stats.due_now * 0.5))} minutes.</p>`
+          : next ? `<h2>${esc(next.title)}</h2><p>${md(next.summary, { inline: true })}</p>
+             <p class="meta">§${next.sections.join(", §")} · book pp. ${next.pages?.join("–")} · about ${next.minutes} min</p>`
+          : `<h2>All caught up</h2><p>Come back when cards are due. Spacing is the point.</p>`}
+      </div>
+      <div class="row">
+        ${stats.due_now ? `<a class="btn" href="/review" data-link>Review ${plural(stats.due_now, "card")}</a>` : ""}
+        ${next ? `<a class="btn ${stats.due_now ? "secondary" : ""}" href="/lesson/${BOOK}/${next.id}" data-link>${next.status === "learning" ? "Continue lesson" : "Start lesson"}</a>` : ""}
+      </div>
+    </section>
+    <div class="two">
+      <section class="sheet">
+        <h3>Last 28 days</h3>
+        <div class="heat" role="img" aria-label="Reviews per day for the last 28 days">
+          ${stats.reviews_per_day.map((d) => `<i title="${d.date}: ${d.count}" data-l="${d.count ? Math.min(3, Math.ceil((d.count / maxDay) * 3)) : 0}"></i>`).join("")}
+        </div>
+        <p class="meta" style="margin-top:.75rem">${started ? `${started} of ${topics.length} topics started.` : "Your first lesson starts the map."}
+        <a href="/map/${BOOK}" data-link>Open the topic map</a></p>
+      </section>
+      <section class="sheet">
+        <h3>How sure vs. how right</h3>
+        ${stats.calibration.some((c) => c.total) ? `<table class="cal"><tbody>${cal}</tbody></table>
+          <p class="meta" style="margin-top:.6rem">Well calibrated means "Certain" is right nearly always and "Guessing" much less often.</p>`
+          : `<p class="meta">Every answer asks how sure you are. After a few questions this shows whether your confidence matches your accuracy.</p>`}
+      </section>
+    </div>
+  </div>`;
+}
+
+// ------------------------------------------------------------------ Map
+function wrapTitle(t, max = 20) {
+  const words = t.split(" "), lines = [""];
+  for (const w of words) {
+    if ((lines.at(-1) + " " + w).trim().length > max && lines.at(-1)) lines.push(w);
+    else lines[lines.length - 1] = (lines.at(-1) + " " + w).trim();
+  }
+  return lines.slice(0, 3);
+}
+
+async function viewMap(book) {
+  const g = await api(`/api/books/${encodeURIComponent(book)}/graph`);
+  // top-to-bottom layout: one row per prerequisite depth, rows centred
+  const rows = {};
+  g.topics.forEach((t) => (rows[t.depth] ||= []).push(t));
+  const nodeW = 196, nodeH = 64, gapX = 28, rowH = 118, pad = 28, top = 40;
+  const maxCols = Math.max(...Object.values(rows).map((r) => r.length));
+  const W = Math.max(pad * 2 + maxCols * nodeW + (maxCols - 1) * gapX, 560);
+  const H = top + pad + Object.keys(rows).length * rowH;
+  const pos = {};
+  Object.entries(rows).forEach(([d, list]) => {
+    const rowW = list.length * nodeW + (list.length - 1) * gapX;
+    list.forEach((t, i) => { pos[t.id] = { x: (W - rowW) / 2 + i * (nodeW + gapX), y: top + d * rowH }; });
+  });
+  // transitive reduction: skip r -> t when r is already reachable through another prerequisite of t
+  const req = Object.fromEntries(g.topics.map((t) => [t.id, t.requires]));
+  const anc = (id, seen = new Set()) => { for (const r of req[id]) if (!seen.has(r)) { seen.add(r); anc(r, seen); } return seen; };
+  const direct = (t) => t.requires.filter((r) => !t.requires.some((o) => o !== r && anc(o).has(r)));
+  const edges = g.topics.flatMap((t) => direct(t).map((r) => {
+    const a = pos[r], b = pos[t.id];
+    const x1 = a.x + nodeW / 2, y1 = a.y + nodeH, x2 = b.x + nodeW / 2, y2 = b.y - 6, my = (y1 + y2) / 2;
+    return `<path class="map-edge" d="M${x1},${y1} C${x1},${my} ${x2},${my} ${x2},${y2}" marker-end="url(#arrow)"/>`;
+  })).join("");
+  // nodes are slanted quadrilaterals: convex, but every one a little different
+  const shape = (i) => { const j = (i * 7) % 5; return `${6 + j},${nodeH} 0,${8 + j} ${nodeW - 10 - j},0 ${nodeW},${nodeH - 10 + j}`; };
+  const chapters = [...new Set(g.topics.map((t) => t.chapter))];
+  const nodes = g.topics.map((t, i) => {
+    const { x, y } = pos[t.id];
+    const lines = wrapTitle(t.title, 24);
+    const label = `${t.title}: ${t.status}${t.has_lesson ? "" : ", no lesson yet"}`;
+    const badge = t.status === "practising" || t.status === "mastered" ? `${t.pass_days}/${t.passes_needed} days`
+      : !t.has_lesson ? "lesson soon" : "";
+    return `<g class="map-node" data-status="${t.status}" data-id="${t.id}" transform="translate(${x},${y})" tabindex="0" role="button" aria-label="${esc(label)}">
+      <polygon class="shape" points="${shape(i)}"/>
+      ${lines.map((l, k) => `<text x="${nodeW / 2}" y="${nodeH / 2 + (k - (lines.length - 1) / 2) * 15 + 4}" text-anchor="middle" font-size="13">${esc(l)}</text>`).join("")}
+      ${badge ? `<text class="map-badge" x="${nodeW - 4}" y="-6" text-anchor="end">${badge}</text>` : ""}
+    </g>`;
+  }).join("");
+  const chapterLabel = chapters.map((c) => `Chapter ${c} · ${esc(g.book.chapters.find((x) => x.number === c)?.title || "")}`).join("  ");
+
+  main.innerHTML = `<div class="page map-page">
+    <h1>${esc(g.book.title)}</h1>
+    <p class="meta">Read top to bottom: arrows go from a topic to the topics it opens. A topic opens once you've passed its
+    prerequisites' exit quizzes without help, and it's mastered after unaided passes on two different days.</p>
+    <div class="map-wrap"><svg viewBox="0 0 ${W} ${H}" role="group" aria-label="Topic map" style="max-width:${W}px">
+      <defs><marker id="arrow" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L8,4 L0,8 Z" fill="#9aa6b4"/></marker></defs>
+      <text class="map-chapter" x="${W / 2}" y="18" text-anchor="middle">${chapterLabel}</text>
+      ${edges}${nodes}</svg></div>
+    <div class="legend"><span class="l-locked">Locked</span><span>Open</span><span class="l-learning">In progress</span>
+      <span class="l-practising">Passed once</span><span class="l-mastered">Mastered</span></div>
+    <section class="sheet topic-detail" id="detail" hidden></section>
+  </div>`;
+
+  const detail = main.querySelector("#detail");
+  const show = (id) => {
+    const t = g.topics.find((x) => x.id === id);
+    const req = t.requires.map((r) => g.topics.find((x) => x.id === r).title);
+    const link = pdfLink(book, t.pages, g.book.pdf_page_offset);
+    let action;
+    if (!t.has_lesson) action = `<p class="meta">The lesson for this topic isn't written yet. You can read §${t.sections.join(", §")} in the book meanwhile.</p>`;
+    else if (t.status === "locked") action = `<p class="meta">Opens after you pass: ${req.map(esc).join(", ")}.</p>`;
+    else action = `<a class="btn" href="/lesson/${book}/${t.id}" data-link>${{ available: "Start lesson", learning: "Continue lesson" }[t.status] || "Open lesson"}</a>`;
+    detail.hidden = false;
+    detail.innerHTML = `<h2>${esc(t.title)}</h2><p>${md(t.summary, { inline: true })}</p>
+      <p class="meta">§${t.sections.join(", §")}${t.pages ? `, book pp. ${t.pages.join("–")}` : ""}${link ? `: <a href="${link}" target="_blank" rel="noopener">open in the PDF</a>` : ""}
+      ${req.length ? `<br>Builds on: ${req.map(esc).join(", ")}` : ""}</p>${action}`;
+    detail.scrollIntoView({ behavior: "smooth", block: "nearest" });
+  };
+  main.querySelectorAll(".map-node").forEach((n) => {
+    n.addEventListener("click", () => show(n.dataset.id));
+    n.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); show(n.dataset.id); } });
+  });
+}
+
+// ------------------------------------------------------------------ Lesson
+function thetaRail(i, n) {
+  // progress as y = θx1 + (1-θ)x2: x2 = start, x1 = done
+  const theta = n <= 1 ? 1 : i / (n - 1);
+  const X2 = 10, X1 = 290, y = 22, cx = X2 + theta * (X1 - X2);
+  return `<div class="theta" aria-label="Step ${i + 1} of ${n}">
+    <svg viewBox="0 0 300 46" role="img" aria-hidden="true">
+      <line class="line" x1="0" y1="${y}" x2="300" y2="${y}"/>
+      <line class="seg-todo" x1="${X2}" y1="${y}" x2="${X1}" y2="${y}"/>
+      <line class="seg-done" x1="${X2}" y1="${y}" x2="${cx}" y2="${y}"/>
+      <circle class="end" cx="${X2}" cy="${y}" r="5"/><circle class="end" cx="${X1}" cy="${y}" r="5"/>
+      <circle class="y" cx="${cx}" cy="${y}" r="6"/>
+      <text x="${X2}" y="42" text-anchor="middle">x₂</text><text x="${X1}" y="42" text-anchor="middle">x₁</text>
+      <text x="${cx}" y="10" text-anchor="middle">θ = ${theta.toFixed(2)}</text>
+    </svg></div>`;
+}
+
+const STEP_LABEL = { prequestion: "Guess first", read: "Read", worked_example: "Worked example", faded_example: "Fill the gaps",
+  widget: "Explore", question: "Question", code: "Code", exit_quiz: "Exit quiz" };
+
+function stepQuestionIds(s) {
+  const ids = [];
+  if (s.question) ids.push(s.question.id);
+  (s.lines || []).forEach((l) => l.question && ids.push(l.question.id));
+  (s.questions || []).forEach((q) => ids.push(q.id));
+  return ids;
+}
+
+async function viewLesson(book, topic) {
+  const data = await api(`/api/books/${encodeURIComponent(book)}/lessons/${encodeURIComponent(topic)}`);
+  const L = data.lesson, steps = L.steps;
+  let idx = Math.min(data.progress.step_index, steps.length - 1);
+  let furthest = idx;
+  const context = { book, topic };
+  setContext(context);
+
+  const stepDone = (i) => {
+    const s = steps[i];
+    if (s.type === "exit_quiz") return data.progress.completed;
+    const ids = stepQuestionIds(s);
+    return ids.length ? ids.every((id) => data.attempts[id]) : i < furthest;
+  };
+
+  const reset = async () => {
+    if (!confirm("Start this topic over?\n\nThis erases your answers, hints, exit-quiz results and review cards for this topic. "
+      + "Your code in workspace/ is kept, and a backup of your progress is saved first.")) return;
+    try {
+      const r = await api(`/api/books/${book}/lessons/${topic}/reset`, { method: "POST" });
+      toast(`Topic reset. Backup saved to ${r.backup}`);
+      route();
+    } catch (e) { toast(e.message); }
+  };
+
+  const render = () => {
+    const s = steps[idx];
+    furthest = Math.max(furthest, idx);
+    setContext({ ...context, step_id: s.id, question_id: null });
+    const doneCount = steps.filter((_, i) => stepDone(i)).length;
+    main.innerHTML = `<div class="page lesson-page">
+      <div class="lesson-top">
+        <div>
+          <p class="meta crumbs"><button type="button" class="outline-btn" data-outline-toggle>Outline</button>
+            <a href="/map/${book}" data-link>Map</a> / §${data.topic.sections.join(", §")}</p>
+          <h1>${esc(L.title)}</h1>
+        </div>
+        ${thetaRail(idx, steps.length)}
+      </div>
+      <p class="step-kicker">Step ${idx + 1} of ${steps.length} · ${STEP_LABEL[s.type]}</p>
+      <article class="sheet" id="step"></article>
+      <nav class="step-nav" aria-label="Lesson steps">
+        <button class="btn secondary" data-prev ${idx === 0 ? "disabled" : ""}>Back</button>
+        <span class="meta">${doneCount} of ${steps.length} steps done</span>
+        ${idx < steps.length - 1 ? `<button class="btn" data-next>Next</button>` : `<span></span>`}
+      </nav></div>`;
+    const host = main.querySelector("#step");
+    const record = (q, res) => { data.attempts[q.id] = { ...res }; outline(); };
+    renderStep(host, s, { book, data, context: { ...context, step_id: s.id }, record });
+    main.querySelector("[data-prev]")?.addEventListener("click", () => { idx--; render(); window.scrollTo(0, 0); });
+    main.querySelector("[data-next]")?.addEventListener("click", async () => {
+      idx++;
+      try { await api(`/api/books/${book}/lessons/${topic}/progress`, { method: "POST", body: { step_index: idx } }); }
+      catch (e) { toast(e.message); }
+      render();
+      window.scrollTo(0, 0);
+    });
+    outline();
+  };
+  const outline = () => renderSyllabus(book, {
+    current: topic,
+    steps: {
+      index: idx,
+      items: steps.map((st, i) => ({ label: st.title || STEP_LABEL[st.type], done: stepDone(i), reachable: i <= furthest })),
+      onGoto: (i) => { idx = i; render(); window.scrollTo(0, 0); },
+      onReset: reset,
+    },
+  });
+  render();
+}
+
+function renderStep(host, s, { book, data, context, record }) {
+  const offset = data.pdf_page_offset;
+  const title = s.title ? `<p class="step-title">${esc(s.title)}</p>` : "";
+  const prev = (q) => data.attempts[q.id];
+  const ask = (h, q, extra = {}) => renderQuestion(h, q, {
+    book, previous: prev(q), context, ...extra,
+    onChecked: (res) => { record?.(q, res); extra.onChecked?.(res); },
+  });
+  switch (s.type) {
+    case "prequestion": {
+      host.innerHTML = `${title}<h2>Make a guess</h2><p class="meta">You aren't expected to know this yet. Guessing first makes the explanation stick (pretesting effect).</p>`;
+      ask(host, s.question);
+      break;
+    }
+    case "read": {
+      const link = pdfLink(book, s.pages, offset);
+      host.innerHTML = `<h2>${esc(s.title)}</h2><div class="prose">${md(s.body)}</div>
+        ${s.pages ? `<p class="pages">Book pp. ${s.pages.join("–")}${link ? `: <a href="${link}" target="_blank" rel="noopener">read it in the PDF</a>` : ""}</p>` : ""}`;
+      break;
+    }
+    case "worked_example": {
+      host.innerHTML = `<h2>${esc(s.title)}</h2><div class="prose">${md(s.problem)}</div><ol class="proof"></ol>
+        <div class="row"><button class="btn secondary" data-more>Show next line</button></div>
+        <p class="meta">Before each new line, predict it. Answer the "why" prompts in your head (or out loud).</p>`;
+      const ol = host.querySelector(".proof"), more = host.querySelector("[data-more]");
+      let shown = 0;
+      const step = () => {
+        const line = s.lines[shown++];
+        ol.appendChild(node(`<li>${md(line.text, { inline: true })}${line.why ? `<span class="why">Why? ${md(line.why, { inline: true })}</span>` : ""}</li>`));
+        if (shown >= s.lines.length) { more.remove(); }
+      };
+      more.addEventListener("click", step);
+      step();
+      break;
+    }
+    case "faded_example": {
+      host.innerHTML = `<h2>${esc(s.title)}</h2><div class="prose">${md(s.problem)}</div><ol class="proof"></ol>`;
+      const ol = host.querySelector(".proof");
+      let i = 0;
+      const next = () => {
+        while (i < s.lines.length) {
+          const line = s.lines[i++];
+          if (!line.question) {
+            ol.appendChild(node(`<li>${md(line.text, { inline: true })}${line.why ? `<span class="why">Why? ${md(line.why, { inline: true })}</span>` : ""}</li>`));
+            continue;
+          }
+          const li = node(`<li class="blank"><p class="meta">Fill in this step: what comes next, and why?</p></li>`);
+          ol.appendChild(li);
+          const qhost = node(`<div></div>`); li.appendChild(qhost);
+          const reveal = () => {
+            li.appendChild(node(`<div class="reveal-line">${md(line.text, { inline: true })}</div>`));
+            next();
+          };
+          ask(qhost, line.question, {
+            onChecked: () => { if (!li.dataset.revealed) { li.dataset.revealed = "1"; reveal(); } },
+          });
+          if (prev(line.question)) { li.dataset.revealed = "1"; reveal(); }
+          return;
+        }
+      };
+      next();
+      break;
+    }
+    case "widget": {
+      host.innerHTML = `<h2>${esc(s.title)}</h2><div class="task">${md(s.task)}</div><div data-w></div>`;
+      mountWidget(host.querySelector("[data-w]"), s.widget, s.params);
+      if (s.question) {
+        host.appendChild(node(`<h3 style="margin-top:1.5rem">Check yourself</h3>`));
+        ask(host, s.question);
+      }
+      break;
+    }
+    case "question": {
+      host.innerHTML = `${s.title ? `<h2>${esc(s.title)}</h2>` : ""}`;
+      ask(host, s.question);
+      break;
+    }
+    case "code": return renderExercise(host, s, book);
+    case "exit_quiz": return renderExit(host, s, { book, data, context, record });
+    default: host.textContent = `Unknown step type ${s.type}`;
+  }
+}
+
+async function renderExercise(host, s, book) {
+  const ex = await api(`/api/books/${book}/exercises/${s.exercise}`);
+  host.innerHTML = `<h2>${esc(s.title || ex.title)}</h2><div class="prose">${md(s.intro)}</div>
+    <details><summary>Task and how it's tested</summary><div class="prose">${md(ex.readme)}</div></details>
+    <div class="ex-layout" style="margin-top:1rem">
+      <label for="code" class="meta">solution.py (also on disk at <code>${esc(ex.solution_path)}</code>, so you can use your own editor)</label>
+      <textarea id="code" class="code" spellcheck="false"></textarea>
+      <div class="row">
+        <button class="btn" data-run>Run tests</button>
+        <button class="btn secondary" data-save>Save</button>
+        <a class="btn quiet" href="/api/books/${book}/exercises/${ex.id}/download">Download as zip</a>
+        <button class="btn quiet" data-reset>Reset to starter</button>
+      </div>
+      <div data-result>${ex.last_run ? `<p class="meta">Last run: ${ex.last_run.passed}/${ex.last_run.total} tests passed.</p>` : ""}</div>
+    </div>`;
+  const ta = host.querySelector("#code");
+  ta.value = ex.code;
+  ta.addEventListener("keydown", (e) => {
+    if (e.key === "Tab" && !e.shiftKey) {
+      e.preventDefault();
+      const { selectionStart: a, selectionEnd: b } = ta;
+      ta.setRangeText("    ", a, b, "end");
+    }
+  });
+  const result = host.querySelector("[data-result]");
+  host.querySelector("[data-save]").addEventListener("click", async () => {
+    try { await api(`/api/books/${book}/exercises/${ex.id}`, { method: "PUT", body: { code: ta.value } }); toast("Saved"); }
+    catch (e) { toast(e.message); }
+  });
+  host.querySelector("[data-reset]").addEventListener("click", () => {
+    if (confirm("Replace your code with the starter file? Your current code will be lost unless you copy it.")) ta.value = ex.starter;
+  });
+  host.querySelector("[data-run]").addEventListener("click", async (e) => {
+    const btn = e.currentTarget;
+    btn.disabled = true; btn.textContent = "Running…";
+    try {
+      const r = await api(`/api/books/${book}/exercises/${ex.id}/run`, { method: "POST", body: { code: ta.value } });
+      result.innerHTML = `<div class="feedback ${r.all_passed ? "ok" : "no"}"><h4>${r.timed_out ? "Timed out" : `${r.passed}/${r.total} tests passed`}</h4>
+        ${r.all_passed ? "<p>All tests pass. Now explain to yourself why the constraints are exactly the convex-combination conditions.</p>" : ""}
+        <ul class="tests">${r.tests.map((t) => `<li class="${t.passed ? "pass" : "fail"}">${esc(t.name)}${t.message ? `<small>${esc(t.message)}</small>` : ""}</li>`).join("")}</ul>
+        <details><summary>Full pytest output</summary><pre>${esc(r.output)}</pre></details></div>`;
+    } catch (err) { result.innerHTML = `<p class="error">${esc(err.message)}</p>`; }
+    btn.disabled = false; btn.textContent = "Run tests";
+  });
+}
+
+function renderExit(host, s, { book, data, context, record }) {
+  host.innerHTML = `<h2>${esc(s.title || "Exit quiz")}</h2>
+    <p>Answer everything, then submit. <b>No hints, no tutor, no notes:</b> this measures what you can do on your own.
+    A pass needs ${Math.round(0.8 * 100)}% or more. Pass on two different days to master the topic.</p>
+    <div data-qs></div><div class="row"><button class="btn" data-submit>Submit exit quiz</button></div><div data-out></div>`;
+  const qs = host.querySelector("[data-qs]");
+  const items = s.questions.map((q, i) => {
+    const wrap = node(`<section style="padding-top:1rem;border-top:1px solid var(--rule)"><p class="step-title">Question ${i + 1} of ${s.questions.length}</p></section>`);
+    qs.appendChild(wrap);
+    return [q, renderQuestion(wrap, q, { book, mode: "exit", context })];
+  });
+  const btn = host.querySelector("[data-submit]");
+  btn.addEventListener("click", async () => {
+    const answers = {};
+    for (const [q, comp] of items) {
+      const a = comp.getAnswer();
+      const empty = a.response === null || (q.kind === "proof" && !a.response.text?.trim()) || (q.kind === "mcq" && !a.response);
+      if (empty || !a.confidence) { toast(`Question ${items.findIndex(([x]) => x === q) + 1}: answer it and pick how sure you are.`); comp.el.scrollIntoView({ block: "center" }); return; }
+      answers[q.id] = a;
+    }
+    btn.disabled = true;
+    try {
+      const r = await api(`/api/books/${book}/lessons/${context.topic}/exit`, { method: "POST", body: { answers } });
+      for (const [q, comp] of items) { comp.showResult(r.results[q.id]); record?.(q, r.results[q.id]); }
+      data.progress.completed = true;
+      btn.remove();
+      const pct = Math.round(r.score * 100);
+      const msg = r.passed
+        ? (r.status === "mastered" ? `Mastered. Passed on ${r.pass_days} different days.`
+          : `Passed (${pct}%). Pass again on another day to master this topic.`)
+        : r.hints_used ? `${pct}%, but hints were used, so it doesn't count as a pass. Retake it tomorrow without help.`
+        : `${pct}%. You need ${Math.round(r.threshold * 100)}% to pass. Review the explanations above, then retake it on another day.`;
+      host.querySelector("[data-out]").innerHTML = `<div class="feedback ${r.passed ? "ok" : "no"}" style="margin-top:1.5rem"><h4>${msg}</h4>
+        ${r.cards_introduced ? `<p>${plural(r.cards_introduced, "review card")} from this topic are now in your schedule.</p>` : ""}
+        ${r.unlocked.length ? `<p>Now open: ${r.unlocked.map(esc).join(", ")}.</p>` : ""}
+        <div class="row"><a class="btn" href="/review" data-link>Go to reviews</a><a class="btn secondary" href="/map/${book}" data-link>Topic map</a></div></div>`;
+      refreshBadge();
+    } catch (e) { toast(e.message); btn.disabled = false; }
+  });
+}
+
+// ------------------------------------------------------------------ Review
+async function viewReview() {
+  const queue = await api("/api/review/queue");
+  if (!queue.length) {
+    main.innerHTML = `<div class="page"><div class="sheet empty"><h1>Nothing to review</h1>
+      <p>Cards come back just before you'd forget them. Finishing a lesson adds its cards.</p>
+      <a class="btn" href="/" data-link>Back to today</a></div></div>`;
+    return;
+  }
+  let i = 0, done = 0;
+  const show = () => {
+    if (i >= queue.length) {
+      main.innerHTML = `<div class="page"><div class="sheet empty"><h1>Done: ${plural(done, "card")} reviewed</h1>
+        <p>That's today's spacing. Go to the next lesson, or stop here; both are fine.</p>
+        <a class="btn" href="/" data-link>Back to today</a></div></div>`;
+      refreshBadge();
+      return;
+    }
+    const c = queue[i];
+    setContext({ book: c.book, topic: c.topic, question_id: null });
+    const t0 = performance.now();
+    main.innerHTML = `<div class="page">
+      <p class="meta">Card ${i + 1} of ${queue.length}: ${esc(c.topic_title)}${c.flag === "hypercorrect" ? ". You were certain and wrong on this last time." : ""}</p>
+      <article class="sheet">
+        <p class="step-title">${{ recall: "State it", why: "Explain why", proof: "Prove it (on paper is fine)" }[c.kind]}</p>
+        <div class="card-face prose">${md(c.front)}</div>
+        <label class="meta" for="attempt">Answer from memory first, here or on paper</label>
+        <textarea id="attempt" rows="4"></textarea>
+        <div data-conf></div>
+        <div class="row" style="margin-top:.75rem"><button class="btn" data-reveal>Show answer</button></div>
+        <div data-back></div>
+      </article></div>`;
+    const confHost = main.querySelector("[data-conf]");
+    const seg = node(`<div class="conf row"><span class="meta">How sure are you?</span><div class="seg">
+      <button type="button" data-c="low" aria-pressed="false">Guessing</button><button type="button" data-c="medium" aria-pressed="false">Fairly sure</button><button type="button" data-c="high" aria-pressed="false">Certain</button></div></div>`);
+    let conf = null;
+    seg.addEventListener("click", (e) => { const b = e.target.closest("[data-c]"); if (!b) return; conf = b.dataset.c;
+      seg.querySelectorAll("[data-c]").forEach((x) => x.setAttribute("aria-pressed", String(x === b))); });
+    confHost.appendChild(seg);
+    main.querySelector("#attempt").focus();
+    main.querySelector("[data-reveal]").addEventListener("click", async (e) => {
+      if (!conf) { toast("Pick how sure you are first."); return; }
+      const dur = (performance.now() - t0) / 1000;
+      try {
+        const { back } = await api(`/api/review/${encodeURIComponent(c.uid)}/reveal`, { method: "POST" });
+        e.target.remove();
+        const b = main.querySelector("[data-back]");
+        b.innerHTML = `<div class="card-back prose">${md(back)}</div>
+          <p class="meta">Compare honestly. How did it go?</p>
+          <div class="ratings">
+            <button class="btn again" data-r="1">Again<small>missed it</small></button>
+            <button class="btn secondary" data-r="2">Hard<small>got it, with effort</small></button>
+            <button class="btn secondary" data-r="3">Good<small>got it</small></button>
+            <button class="btn secondary" data-r="4">Easy<small>instantly</small></button>
+          </div><p class="meta">Keys 1–4 work too.</p>`;
+        const rate = async (r) => {
+          document.removeEventListener("keydown", keys);
+          try {
+            await api(`/api/review/${encodeURIComponent(c.uid)}`, { method: "POST", body: { rating: r, confidence: conf, duration_s: dur } });
+            done++; i++; show();
+          } catch (err) { toast(err.message); }
+        };
+        const keys = (ev) => { if (["1", "2", "3", "4"].includes(ev.key) && ev.target.tagName !== "TEXTAREA") rate(+ev.key); };
+        document.addEventListener("keydown", keys);
+        b.querySelectorAll("[data-r]").forEach((x) => x.addEventListener("click", () => rate(+x.dataset.r)));
+        b.querySelector("[data-r='3']").focus();
+      } catch (err) { toast(err.message); }
+    });
+  };
+  show();
+}
+
+// ------------------------------------------------------------------ Plan
+const DAYS = [["MO", "Mon"], ["TU", "Tue"], ["WE", "Wed"], ["TH", "Thu"], ["FR", "Fri"], ["SA", "Sat"], ["SU", "Sun"]];
+
+async function viewPlan() {
+  let view = await api("/api/plan");
+  const browserTz = Intl.DateTimeFormat().resolvedOptions().timeZone;
+  const render = () => {
+    const p = view.plan, pr = view.projection;
+    const tz = p.timezone === "UTC" && browserTz ? browserTz : p.timezone;
+    const fmt = new Intl.DateTimeFormat(undefined, { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: p.timezone });
+    main.innerHTML = `<div class="page">
+      <h1>Your study plan</h1>
+      <p class="meta">A fixed time is the strongest habit cue. Each session starts with about 15 minutes of reviews, then lessons.</p>
+      <form class="sheet" id="plan-form">
+        <div class="form-grid">
+          <div><span class="meta">Days</span><div class="days">${DAYS.map(([v, l]) => `<label><input type="checkbox" name="days" value="${v}" ${p.days.includes(v) ? "checked" : ""}> ${l}</label>`).join("")}</div></div>
+          <div><label for="start">Start time</label><input id="start" name="start" type="time" value="${p.start}" required></div>
+          <div><label for="len">Session length (minutes)</label><input id="len" name="session_minutes" type="number" min="20" max="240" step="5" value="${p.session_minutes}"></div>
+          <div><label for="tz">Time zone</label><input id="tz" name="timezone" type="text" value="${esc(tz)}" required></div>
+          <div><label for="target">Finish by (optional)</label><input id="target" name="target_date" type="date" value="${p.target_date || ""}"></div>
+          <div><label for="lim">Max reviews per day</label><input id="lim" name="daily_review_limit" type="number" min="5" max="500" value="${p.daily_review_limit}"></div>
+          <div><label for="ret">Target recall</label><select id="ret" name="desired_retention">
+            ${[0.85, 0.9, 0.95].map((r) => `<option value="${r}" ${Math.abs(p.desired_retention - r) < 1e-9 ? "selected" : ""}>${Math.round(r * 100)}% (${{ 0.85: "fewer reviews", 0.9: "recommended", 0.95: "more reviews" }[r]})</option>`).join("")}</select></div>
+        </div>
+        <div class="row" style="margin-top:1.25rem"><button class="btn" type="submit">Save plan</button>
+          ${p.timezone === "UTC" && browserTz && browserTz !== "UTC" ? `<span class="meta">Time zone filled in from your browser. Save to keep it.</span>` : ""}</div>
+      </form>
+      <div class="two">
+        <section class="sheet"><h3>Projection</h3>
+          ${pr.lessons_remaining ? `<p>${plural(pr.lessons_remaining, "written lesson")} left (about ${Math.round(pr.lesson_minutes_remaining / 60 * 10) / 10} h of lesson time) at ${pr.lesson_minutes_per_week} lesson-minutes a week:
+            <b>${pr.projected_finish ? `finished around ${new Date(pr.projected_finish).toLocaleDateString(undefined, { day: "numeric", month: "long" })}` : "add study time to get a projection"}</b>.</p>
+            ${pr.on_track === false ? `<p class="error">That's after your target date. You'd need about ${pr.required_minutes_per_week} minutes a week.</p>` : pr.on_track ? `<p>On track for your target date.</p>` : ""}`
+          : `<p>Every written lesson is done. New lessons will add to this.</p>`}
+          <p class="meta">Next sessions: ${view.next_sessions.map((d) => fmt.format(new Date(d))).join(", ")}</p>
+        </section>
+        <section class="sheet"><h3>Reminders</h3>
+          <p>Add the plan to your calendar as a repeating event with a ${p.alarm_minutes}-minute alert.</p>
+          <div class="row"><a class="btn" href="/api/plan.ics" download>Download .ics</a>
+            <a class="btn secondary" href="${esc(view.google_calendar_link)}" target="_blank" rel="noopener">Add to Google Calendar</a></div>
+          <p class="meta" style="margin-top:.75rem">TickTick and Apple Calendar can both import the .ics file. You can also ask Claude Code in the terminal to create the events in your connected TickTick or Google Calendar.</p>
+        </section>
+      </div>
+      <section class="sheet danger" style="margin-top:1.25rem">
+        <h3>Erase all progress</h3>
+        <p>Deletes every answer, review, exit-quiz result and test run, for all books. Your plan and your code in
+        <code>workspace/</code> are kept, and a backup is saved to <code>progress/backups/</code> first.</p>
+        <form class="row" id="erase-form"><label>Type ERASE to confirm <input type="text" name="confirm" autocomplete="off"></label>
+          <button class="btn secondary" type="submit">Erase all progress</button></form>
+      </section></div>`;
+    main.querySelector("#erase-form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      try {
+        const r = await api("/api/reset-all", { method: "POST", body: { confirm: new FormData(e.target).get("confirm") } });
+        toast(`All progress erased. Backup: ${r.backup}`);
+        refreshBadge();
+        e.target.reset();
+      } catch (err) { toast(err.message); }
+    });
+    main.querySelector("#plan-form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const f = new FormData(e.target);
+      const body = {
+        days: f.getAll("days"), start: f.get("start"), session_minutes: +f.get("session_minutes"),
+        timezone: f.get("timezone").trim(), target_date: f.get("target_date") || null,
+        daily_review_limit: +f.get("daily_review_limit"), desired_retention: +f.get("desired_retention"),
+        alarm_minutes: p.alarm_minutes,
+      };
+      if (!body.days.length) { toast("Pick at least one day."); return; }
+      try { view = await api("/api/plan", { method: "PUT", body }); toast("Plan saved"); render(); }
+      catch (err) { toast(err.message); }
+    });
+  };
+  render();
+}
+
+// ------------------------------------------------------------------ boot
+await ready();
+initTutor();
+initSyllabusToggle();
+document.querySelector("[data-scrim]").addEventListener("click", () => document.body.classList.remove("syllabus-open", "tutor-open"));
+document.addEventListener("keydown", (e) => { if (e.key === "Escape") document.body.classList.remove("syllabus-open", "tutor-open"); });
+route();

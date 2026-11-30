@@ -1,0 +1,275 @@
+topic: cs.affine-dimension
+title: Affine dimension and relative interior
+minutes: 45
+objectives:
+  - Recall interior, closure and boundary, and say why "flat" sets have empty interior.
+  - Compute the affine dimension of a set, including solution sets of linear equations.
+  - Use the relative interior and relative boundary, and compute them for segments, squares and circles.
+  - Compute affine hulls and dimensions of point sets numerically.
+
+steps:
+  # ------------------------------------------------------------------ 1. guess first
+  - id: pre
+    type: prequestion
+    title: Before we start, a guess
+    question:
+      id: ad-pre-segment
+      kind: mcq
+      prompt: |
+        Call $x \in C$ an *interior point* of $C$ if some small disk centred at $x$ lies entirely in $C$.
+        Let $C \subset \mathbf{R}^2$ be the segment from $(0, 0)$ to $(2, 0)$. Which points of $C$ are interior points?
+      options:
+        - {id: a, text: "All points except the two endpoints."}
+        - {id: b, text: "None."}
+        - {id: c, text: "Only the midpoint $(1, 0)$."}
+        - {id: d, text: "All points, including the endpoints."}
+      answer: b
+      hints:
+        - Take the midpoint $(1,0)$ and any disk around it, however small. Does the disk contain points with $x_2 \ne 0$?
+      explanation: |
+        **None.** Every disk around a point of the segment contains points slightly above it ($x_2 > 0$), which are not in $C$.
+        In $\mathbf{R}^2$ the segment is too thin to have interior points. Yet the points strictly between the ends clearly
+        *feel* like the inside of the segment. The **relative interior** in this lesson makes that intuition precise.
+
+  # ------------------------------------------------------------------ 2. topology recap (Appendix A.2.1)
+  - id: topology
+    type: read
+    title: Interior, closure and boundary
+    pages: [637, 638]
+    body: |
+      These definitions come from the book's appendix (§A.2.1). Write $B(x, r) = \{y \mid \|y - x\| \le r\}$ for the closed
+      ball of radius $r$ around $x$.
+
+      - $x \in C$ is an **interior point** of $C$ if $B(x, \epsilon) \subseteq C$ for some $\epsilon > 0$. The set of
+        interior points is the **interior**, $\operatorname{int} C$. (All norms on $\mathbf{R}^n$ give the same interior.)
+      - $C$ is **open** if $\operatorname{int} C = C$, and **closed** if its complement is open.
+      - $x$ is in the **closure** $\operatorname{cl} C$ if for every $\epsilon > 0$ some $y \in C$ has $\|x - y\|_2 \le \epsilon$.
+        Equivalently, $\operatorname{cl} C$ is the set of limits of convergent sequences in $C$.
+      - The **boundary** is $\operatorname{bd} C = \operatorname{cl} C \setminus \operatorname{int} C$: points with points of $C$
+        *and* points outside $C$ arbitrarily close by.
+
+      Examples in $\mathbf{R}^2$: the closed disk $\{x \mid \|x\|_2 \le 1\}$ has interior $\{x \mid \|x\|_2 < 1\}$ and boundary
+      the unit circle. The segment from the guess has empty interior, so its boundary is the whole segment.
+
+  # ------------------------------------------------------------------ 3. affine dimension
+  - id: affdim
+    type: read
+    title: Affine hull and affine dimension
+    pages: [22, 23]
+    body: |
+      Recall from lesson 1: the **affine hull** $\operatorname{aff} C$ is the set of all affine combinations of points of $C$,
+      the smallest affine set containing $C$. Every nonempty affine set is a subspace plus an offset, $V + x_0$, and its
+      dimension is $\dim V$.
+
+      The **affine dimension** of a set $C$ is the dimension of its affine hull:
+
+      $$\operatorname{affdim} C = \dim(\operatorname{aff} C).$$
+
+      - Two distinct points: the affine hull is the line through them, so the affine dimension is $1$.
+      - Three points that are not on one line (in $\mathbf{R}^3$, say): the affine hull is the plane through them, dimension $2$.
+      - A nonempty solution set $\{x \in \mathbf{R}^n \mid Ax = b\}$ is already affine. Its subspace is the nullspace of $A$, so
+        its dimension is $n - \operatorname{rank} A$.
+
+      Affine dimension can disagree with other notions of dimension. The **unit circle** $\{x \in \mathbf{R}^2 \mid x_1^2 + x_2^2 = 1\}$
+      is a curve, "one-dimensional" in most senses, but its affine hull is all of $\mathbf{R}^2$, so its affine dimension is $2$.
+
+  - id: affdim-check
+    type: question
+    title: Compute one
+    question:
+      id: ad-dim-linear
+      kind: numeric
+      prompt: |
+        What is the affine dimension of $C = \{x \in \mathbf{R}^4 \mid x_1 + x_2 + x_3 + x_4 = 1,\ x_1 - x_2 = 0\}$?
+      answer: 2
+      tolerance: 0.000001
+      hints:
+        - "$C$ is the solution set of $Ax = b$ with two equations. Is it nonempty? What is $\\operatorname{rank} A$?"
+        - "The rows $(1,1,1,1)$ and $(1,-1,0,0)$ are not multiples of each other, so $\\operatorname{rank} A = 2$."
+      explanation: |
+        $C$ is nonempty (it contains $(\tfrac12, \tfrac12, 0, 0)$) and affine, with $\operatorname{rank} A = 2$. So
+        $\operatorname{affdim} C = 4 - 2 = 2$.
+
+  # ------------------------------------------------------------------ 4. relative interior
+  - id: relint
+    type: read
+    title: Relative interior and relative boundary
+    pages: [23, 23]
+    body: |
+      If $\operatorname{affdim} C < n$, then $C$ lies inside a lower-dimensional affine set and has **no interior points**:
+      every ball sticks out of $\operatorname{aff} C$. The fix is to measure "inside" *relative to* $\operatorname{aff} C$.
+
+      The **relative interior** of $C$ is
+
+      $$\operatorname{relint} C = \{x \in C \mid B(x, r) \cap \operatorname{aff} C \subseteq C \text{ for some } r > 0\}.$$
+
+      Only the part of the ball that lies in the affine hull has to fit inside $C$. (Here $\|\cdot\|$ can be any norm; all give
+      the same relative interior.) The **relative boundary** is $\operatorname{cl} C \setminus \operatorname{relint} C$.
+
+      For the segment from $(0,0)$ to $(2,0)$: $\operatorname{aff} C$ is the $x_1$-axis, and a ball around $(t, 0)$ meets that axis
+      in a small interval around $t$. That interval fits inside $C$ exactly when $0 < t < 2$. So
+      $\operatorname{relint} C = \{(t, 0) \mid 0 < t < 2\}$ and the relative boundary is the two endpoints. The intuition from the
+      guess was right; it just needed the right definition.
+
+  - id: relint-widget
+    type: widget
+    title: Interior versus relative interior
+    widget: relint
+    params: {}
+    task: |
+      Pick a set and drag the point $x$ (it stays in $C$). Grow the radius $r$. The disk is $B(x, r)$; its part inside
+      $\operatorname{aff} C$ is drawn thick. Watch the two readouts: "$B(x,r) \subseteq C$" tests the **interior**, and
+      "$B(x,r) \cap \operatorname{aff} C \subseteq C$" tests the **relative interior**. For the segment, can the first ever be true?
+      For the triangle, do the two tests ever disagree?
+    question:
+      id: ad-relint-segment
+      kind: multi
+      prompt: Let $C \subset \mathbf{R}^2$ be the segment from $(0,0)$ to $(2,0)$. Which points are in $\operatorname{relint} C$? (Select all that apply.)
+      options:
+        - {id: start, text: "$(0,\\ 0)$"}
+        - {id: mid, text: "$(1,\\ 0)$"}
+        - {id: near, text: "$(1.99,\\ 0)$"}
+        - {id: end, text: "$(2,\\ 0)$"}
+      answer: [mid, near]
+      hints:
+        - "$\\operatorname{relint} C = \\{(t, 0) \\mid 0 < t < 2\\}$. How small must $r$ be for $(1.99, 0)$?"
+      explanation: |
+        $(1, 0)$ works with any $r \le 1$, and $(1.99, 0)$ with any $r \le 0.01$. Small, but positive is enough. At the endpoints
+        every ball reaches past the end of the segment along the axis, so they are not in the relative interior.
+
+  - id: square-worked
+    type: worked_example
+    title: "Worked example: a square floating in R³ (book example 2.2)"
+    problem: |
+      Let $C = \{x \in \mathbf{R}^3 \mid -1 \le x_1 \le 1,\ -1 \le x_2 \le 1,\ x_3 = 0\}$, a square in the $(x_1, x_2)$-plane.
+      Find $\operatorname{aff} C$, $\operatorname{int} C$, $\operatorname{relint} C$, the boundary and the relative boundary.
+    lines:
+      - text: $C$ lies in the plane $\{x \mid x_3 = 0\}$, and it contains three points not on one line, e.g. $(0,0,0)$, $(1,0,0)$, $(0,1,0)$. So $\operatorname{aff} C = \{x \in \mathbf{R}^3 \mid x_3 = 0\}$, of dimension $2$.
+        why: Why is "contained in the plane" not enough on its own to conclude the affine hull is the whole plane?
+      - text: Every ball in $\mathbf{R}^3$ around a point of $C$ contains points with $x_3 \neq 0$, so $\operatorname{int} C = \emptyset$.
+      - text: Inside the plane, a ball around $x \in C$ is a disk, and some disk of positive radius fits in the square exactly when $|x_1| < 1$ and $|x_2| < 1$. So $\operatorname{relint} C = \{x \mid -1 < x_1 < 1,\ -1 < x_2 < 1,\ x_3 = 0\}$.
+      - text: $C$ is closed, so $\operatorname{cl} C = C$. The boundary in $\mathbf{R}^3$ is $\operatorname{cl} C \setminus \operatorname{int} C = C$, the whole square.
+      - text: The relative boundary is $\operatorname{cl} C \setminus \operatorname{relint} C = \{x \mid \max\{|x_1|, |x_2|\} = 1,\ x_3 = 0\}$, the square's wire-frame outline. ∎
+        why: Which of the two notions, boundary or relative boundary, matches your picture of a square's "edge"?
+
+  - id: full-dim-faded
+    type: faded_example
+    title: "Your turn, with scaffolding: full-dimensional sets"
+    problem: |
+      Show that if $\operatorname{aff} C = \mathbf{R}^n$, then $\operatorname{relint} C = \operatorname{int} C$.
+    lines:
+      - text: By definition, $\operatorname{relint} C = \{x \in C \mid B(x, r) \cap \operatorname{aff} C \subseteq C \text{ for some } r > 0\}$.
+      - text: $B(x, r) \cap \operatorname{aff} C = B(x, r)$
+        question:
+          id: ad-fulldim-why
+          kind: mcq
+          prompt: Why does $B(x, r) \cap \operatorname{aff} C = B(x, r)$ hold here?
+          options:
+            - {id: a, text: "Because $B(x, r) \\subseteq C$."}
+            - {id: b, text: "Because $\\operatorname{aff} C = \\mathbf{R}^n$, and every subset $S$ of $\\mathbf{R}^n$ satisfies $S \\cap \\mathbf{R}^n = S$."}
+            - {id: c, text: "Because balls are convex."}
+          answer: b
+          hints:
+            - What is $\operatorname{aff} C$ in this problem?
+          explanation: |
+            Intersecting with the whole space changes nothing. (Option a assumes what we're trying to understand.)
+      - text: So $\operatorname{relint} C = \{x \in C \mid B(x, r) \subseteq C \text{ for some } r > 0\} = \operatorname{int} C$. ∎
+        why: This is why the relative interior only matters for "flat" sets.
+
+  - id: singleton-proof
+    type: question
+    title: Prove it yourself
+    question:
+      id: ad-singleton-proof
+      kind: proof
+      prompt: |
+        Let $C = \{x_0\} \subset \mathbf{R}^n$ be a single point. Prove that $\operatorname{relint} C = \{x_0\}$ and that the relative
+        boundary of $C$ is empty. (Contrast: for $n \ge 1$, $\operatorname{int} C = \emptyset$.)
+      rubric:
+        - "Identifies $\\operatorname{aff} C = \\{x_0\\}$ (the only affine combination of $x_0$ with itself is $x_0$)."
+        - "Shows $x_0 \\in \\operatorname{relint} C$: for any $r > 0$, $B(x_0, r) \\cap \\{x_0\\} = \\{x_0\\} \\subseteq C$."
+        - "Uses $\\operatorname{cl} C = C$ (a single point is closed, or: the only limit of a sequence in $C$ is $x_0$)."
+        - "Concludes the relative boundary $\\operatorname{cl} C \\setminus \\operatorname{relint} C = \\{x_0\\} \\setminus \\{x_0\\} = \\emptyset$."
+      model_answer: |
+        Any affine combination $\theta x_0$ with $\theta = 1$ is $x_0$, so $\operatorname{aff} C = \{x_0\}$. For any $r > 0$,
+        $B(x_0, r) \cap \operatorname{aff} C = \{x_0\} \subseteq C$, so $x_0 \in \operatorname{relint} C$; since $\operatorname{relint} C \subseteq C$,
+        $\operatorname{relint} C = \{x_0\}$. Every sequence in $C$ is constant at $x_0$, so $\operatorname{cl} C = \{x_0\}$, and the relative boundary
+        is $\{x_0\} \setminus \{x_0\} = \emptyset$. ∎
+      hints:
+        - Start by finding $\operatorname{aff} C$. Everything else follows from the definitions.
+      explanation: A point has affine dimension $0$, and relative to its own affine hull it is "all interior".
+
+  # ------------------------------------------------------------------ 5. code
+  - id: code
+    type: code
+    title: "Code it: affine hulls and dimensions of point sets"
+    exercise: cs04-affine-hull
+    intro: |
+      For finitely many points, $\operatorname{aff}\{v_1, \dots, v_k\} = v_1 + \operatorname{span}\{v_2 - v_1, \dots, v_k - v_1\}$. So the affine
+      dimension is a matrix rank, and the affine hull can be written as $\{x \mid Ax = b\}$ using the orthogonal complement of that span.
+
+  # ------------------------------------------------------------------ 6. exit quiz
+  - id: exit
+    type: exit_quiz
+    title: Exit quiz
+    questions:
+      - id: ad-exit-dim-points
+        kind: numeric
+        prompt: What is the affine dimension of $\{(1,0,0),\ (0,1,0),\ (0,0,1)\} \subset \mathbf{R}^3$?
+        answer: 2
+        tolerance: 0.000001
+        hints:
+          - Look at the differences from the first point.
+        explanation: |
+          The differences $(-1, 1, 0)$ and $(-1, 0, 1)$ are linearly independent, so the affine hull is a plane (it is
+          $\{x \mid x_1 + x_2 + x_3 = 1\}$): dimension $2$.
+      - id: ad-exit-circle
+        kind: mcq
+        prompt: What is the relative interior of the unit circle $\{x \in \mathbf{R}^2 \mid \|x\|_2 = 1\}$?
+        options:
+          - {id: a, text: "the empty set"}
+          - {id: b, text: "the circle itself"}
+          - {id: c, text: "the open disk $\\{x \\mid \\|x\\|_2 < 1\\}$"}
+          - {id: d, text: "the origin"}
+        answer: a
+        hints:
+          - What is the affine hull of the circle? Then relint is just the interior.
+        explanation: |
+          $\operatorname{aff} = \mathbf{R}^2$, so $\operatorname{relint} = \operatorname{int}$, and every disk around a point of the circle contains points
+          off the circle. The relative interior is empty, and the relative boundary is the whole circle. (The open disk is not even a subset of $C$.)
+      - id: ad-exit-segment
+        kind: multi
+        prompt: Let $C \subset \mathbf{R}^2$ be the segment from $(0,0)$ to $(2,0)$. Which statements are true? (Select all that apply.)
+        options:
+          - {id: int, text: "$\\operatorname{int} C = \\emptyset$"}
+          - {id: relint, text: "$\\operatorname{relint} C = \\{(t, 0) \\mid 0 < t < 2\\}$"}
+          - {id: bd, text: "$\\operatorname{bd} C = C$"}
+          - {id: relbd, text: "The relative boundary is $\\{(0,0),\\ (2,0)\\}$."}
+          - {id: dim, text: "The affine dimension of $C$ is $2$."}
+        answer: [int, relint, bd, relbd]
+        hints:
+          - The affine hull is the $x_1$-axis.
+        explanation: |
+          The affine hull is the $x_1$-axis, so the affine dimension is $1$. All other statements hold: no disk fits in the segment,
+          and $C$ is closed with empty interior, so $\operatorname{bd} C = \operatorname{cl} C \setminus \operatorname{int} C = C$.
+      - id: ad-exit-fulldim
+        kind: mcq
+        prompt: If $\operatorname{aff} C = \mathbf{R}^n$, then…
+        options:
+          - {id: a, text: "$\\operatorname{relint} C = \\operatorname{int} C$"}
+          - {id: b, text: "$\\operatorname{relint} C = \\emptyset$"}
+          - {id: c, text: "$\\operatorname{relint} C = \\operatorname{cl} C$"}
+          - {id: d, text: "$\\operatorname{int} C = \\emptyset$"}
+        answer: a
+        hints:
+          - Intersecting a ball with $\mathbf{R}^n$ does nothing.
+        explanation: With $\operatorname{aff} C = \mathbf{R}^n$ the two definitions coincide. (b) and (d) fail for a disk; (c) fails for any closed disk (its boundary circle is in the closure, not the interior).
+      - id: ad-exit-dim-equations
+        kind: numeric
+        prompt: |
+          $A \in \mathbf{R}^{2 \times 5}$ has rank $2$, and $Ax = b$ has at least one solution. What is the affine dimension of $\{x \in \mathbf{R}^5 \mid Ax = b\}$?
+        answer: 3
+        tolerance: 0.000001
+        hints:
+          - The set is affine with subspace $\mathcal{N}(A)$.
+        explanation: $\dim \mathcal{N}(A) = 5 - \operatorname{rank} A = 3$.

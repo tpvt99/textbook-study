@@ -1,0 +1,80 @@
+# Topic graph for Convex Optimization (Boyd & Vandenberghe).
+# `pages` are book page numbers. A topic unlocks when every `requires` topic has one unaided pass.
+topics:
+  # ---------------------------------------------------------------- Chapter 2: Convex sets
+  - id: cs.affine-convex
+    title: Affine and convex sets
+    chapter: 2
+    sections: ["2.1.1", "2.1.2", "2.1.4"]
+    pages: [21, 25]
+    summary: Lines and segments; affine, convex and the hulls they generate.
+  - id: cs.affine-dimension
+    title: Affine dimension and relative interior
+    chapter: 2
+    sections: ["2.1.3"]
+    pages: [23, 23]
+    requires: [cs.affine-convex]
+    summary: Affine hull, affine dimension, relint and relative boundary.
+  - id: cs.cones
+    title: Cones and conic combinations
+    chapter: 2
+    sections: ["2.1.5"]
+    pages: [25, 26]
+    requires: [cs.affine-convex]
+    summary: Cones, convex cones, conic combinations and conic hulls.
+  - id: cs.hyperplanes
+    title: Hyperplanes and halfspaces
+    chapter: 2
+    sections: ["2.2.1"]
+    pages: [27, 29]
+    requires: [cs.affine-convex]
+    summary: "{x | a^T x = b} and {x | a^T x <= b}: geometry and convexity."
+  - id: cs.balls-norm-cones
+    title: Balls, ellipsoids, norm balls and norm cones
+    chapter: 2
+    sections: ["2.2.2", "2.2.3"]
+    pages: [29, 31]
+    requires: [cs.affine-convex, cs.cones]
+    summary: Euclidean balls, ellipsoids, norm balls, the second-order cone.
+  - id: cs.polyhedra
+    title: Polyhedra and simplexes
+    chapter: 2
+    sections: ["2.2.4"]
+    pages: [31, 34]
+    requires: [cs.hyperplanes, cs.cones]
+    summary: Intersections of halfspaces and hyperplanes; simplexes.
+  - id: cs.psd-cone
+    title: The positive semidefinite cone
+    chapter: 2
+    sections: ["2.2.5"]
+    pages: [34, 35]
+    requires: [cs.cones]
+    summary: S^n_+, a convex cone of matrices.
+  - id: cs.operations
+    title: Operations that preserve convexity
+    chapter: 2
+    sections: ["2.3"]
+    pages: [35, 43]
+    requires: [cs.polyhedra, cs.balls-norm-cones, cs.psd-cone]
+    summary: Intersection, affine maps, perspective and linear-fractional functions.
+  - id: cs.generalized-inequalities
+    title: Proper cones and generalized inequalities
+    chapter: 2
+    sections: ["2.4"]
+    pages: [43, 46]
+    requires: [cs.cones, cs.psd-cone]
+    summary: Proper cones, partial orders, minimum and minimal elements.
+  - id: cs.separating-hyperplanes
+    title: Separating and supporting hyperplanes
+    chapter: 2
+    sections: ["2.5"]
+    pages: [46, 51]
+    requires: [cs.hyperplanes, cs.operations]
+    summary: Separating hyperplane theorem and supporting hyperplanes.
+  - id: cs.dual-cones
+    title: Dual cones and generalized inequalities
+    chapter: 2
+    sections: ["2.6"]
+    pages: [51, 59]
+    requires: [cs.generalized-inequalities, cs.separating-hyperplanes]
+    summary: Dual cones, dual generalized inequalities, minimum via duality.

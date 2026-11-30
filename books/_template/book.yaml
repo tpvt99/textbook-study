@@ -1,0 +1,10 @@
+# Copy this folder to books/<your-book-slug>/ and fill it in. The slug must equal the folder name.
+slug: _template
+title: Book title
+authors: [Author One]
+pdf: source/book.pdf            # put the PDF in source/ (git-ignored)
+pdf_page_offset: 0              # PDF page = book page + offset
+code_language: python
+gate: {passes: 2, threshold: 0.8}
+chapters:
+  - {number: 1, title: First chapter, pages: [1, 30]}

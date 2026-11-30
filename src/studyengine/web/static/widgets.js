@@ -1,0 +1,447 @@
+// Interactive figures for lessons. Each widget: mount(el, params) -> cleanup().
+// Coordinates are mathematical (y up) in [-5, 5]²; toPx/toXY convert to the SVG.
+
+const NS = "http://www.w3.org/2000/svg";
+const SIZE = 440, LIM = 5;
+const toPx = ([x, y]) => [((x + LIM) / (2 * LIM)) * SIZE, ((LIM - y) / (2 * LIM)) * SIZE];
+const toXY = (px, py) => [(px / SIZE) * 2 * LIM - LIM, LIM - (py / SIZE) * 2 * LIM];
+const r2 = (v) => Math.round(v * 100) / 100;
+const fmt = (p) => `(${r2(p[0]).toFixed(2)}, ${r2(p[1]).toFixed(2)})`;
+
+function el(tag, attrs = {}, parent) {
+  const n = document.createElementNS(NS, tag);
+  for (const [k, v] of Object.entries(attrs)) n.setAttribute(k, v);
+  if (parent) parent.appendChild(n);
+  return n;
+}
+
+function board(container, label) {
+  const svg = el("svg", { viewBox: `0 0 ${SIZE} ${SIZE}`, role: "img", "aria-label": label });
+  const g = el("g", { class: "grid" }, svg);
+  for (let i = -LIM; i <= LIM; i++) {
+    const [x] = toPx([i, 0]), [, y] = toPx([0, i]);
+    el("line", { x1: x, y1: 0, x2: x, y2: SIZE }, g);
+    el("line", { x1: 0, y1: y, x2: SIZE, y2: y }, g);
+  }
+  const [ox, oy] = toPx([0, 0]);
+  el("line", { class: "axis", x1: ox, y1: 0, x2: ox, y2: SIZE }, svg);
+  el("line", { class: "axis", x1: 0, y1: oy, x2: SIZE, y2: oy }, svg);
+  container.appendChild(svg);
+  return svg;
+}
+
+function svgPoint(svg, evt) {
+  const pt = svg.createSVGPoint();
+  pt.x = evt.clientX; pt.y = evt.clientY;
+  const p = pt.matrixTransform(svg.getScreenCTM().inverse());
+  return toXY(p.x, p.y);
+}
+
+const clamp = (v) => Math.max(-LIM + 0.2, Math.min(LIM - 0.2, v));
+
+// A draggable, keyboard-movable point. onMove(newXY).
+function handle(svg, layer, getXY, onMove, name) {
+  const c = el("circle", { r: 9, class: "handle", tabindex: 0, role: "slider", "aria-label": `${name}: drag or use arrow keys` }, layer);
+  const place = () => { const [x, y] = toPx(getXY()); c.setAttribute("cx", x); c.setAttribute("cy", y);
+    c.setAttribute("aria-valuetext", `${name} ${fmt(getXY())}`); };
+  let dragging = false;
+  c.addEventListener("pointerdown", (e) => { dragging = true; c.setPointerCapture(e.pointerId); e.preventDefault(); });
+  c.addEventListener("pointermove", (e) => { if (dragging) { const [x, y] = svgPoint(svg, e); onMove([clamp(x), clamp(y)]); } });
+  c.addEventListener("pointerup", () => { dragging = false; });
+  c.addEventListener("keydown", (e) => {
+    const d = e.shiftKey ? 0.5 : 0.1, [x, y] = getXY();
+    const mv = { ArrowLeft: [-d, 0], ArrowRight: [d, 0], ArrowUp: [0, d], ArrowDown: [0, -d] }[e.key];
+    if (mv) { e.preventDefault(); onMove([clamp(x + mv[0]), clamp(y + mv[1])]); }
+  });
+  return place;
+}
+
+function controls(container) {
+  const div = document.createElement("div");
+  div.className = "widget-controls";
+  container.appendChild(div);
+  return div;
+}
+
+function readout(container) {
+  const p = document.createElement("p");
+  p.className = "readout"; p.setAttribute("aria-live", "polite");
+  container.appendChild(p);
+  return p;
+}
+
+// ---------------------------------------------------------------- segment: y = θx1 + (1-θ)x2
+function segment(container, params) {
+  let x1 = params.x1 || [3, 1], x2 = params.x2 || [-2, -1], theta = 0.6;
+  const svg = board(container, "Line through x1 and x2 with the point y = θx1 + (1−θ)x2");
+  const line = el("line", { stroke: "#9aa6b4", "stroke-dasharray": "4 5" }, svg);
+  const seg = el("line", { class: "in" }, svg);
+  const y = el("circle", { r: 6, class: "mix" }, svg);
+  const yl = el("text", { class: "lbl" }, svg);
+  const l1 = el("text", { class: "lbl" }, svg), l2 = el("text", { class: "lbl" }, svg);
+  const layer = el("g", {}, svg);
+  const ctl = controls(container);
+  ctl.innerHTML = `<label>θ = <output>0.60</output><input type="range" min="-0.5" max="1.5" step="0.01" value="0.6"></label>`;
+  const range = ctl.querySelector("input"), out = ctl.querySelector("output");
+  const ro = readout(container);
+  let p1, p2;
+  const draw = () => {
+    const yy = [theta * x1[0] + (1 - theta) * x2[0], theta * x1[1] + (1 - theta) * x2[1]];
+    const d = [x1[0] - x2[0], x1[1] - x2[1]];
+    const a = toPx([x2[0] - 10 * d[0], x2[1] - 10 * d[1]]), b = toPx([x2[0] + 10 * d[0], x2[1] + 10 * d[1]]);
+    line.setAttribute("x1", a[0]); line.setAttribute("y1", a[1]); line.setAttribute("x2", b[0]); line.setAttribute("y2", b[1]);
+    const P1 = toPx(x1), P2 = toPx(x2), Y = toPx(yy);
+    seg.setAttribute("x1", P1[0]); seg.setAttribute("y1", P1[1]); seg.setAttribute("x2", P2[0]); seg.setAttribute("y2", P2[1]);
+    y.setAttribute("cx", Y[0]); y.setAttribute("cy", Y[1]);
+    y.setAttribute("class", theta >= 0 && theta <= 1 ? "mix" : "out");
+    y.style.fill = theta >= 0 && theta <= 1 ? "" : "var(--outside)";
+    yl.setAttribute("x", Y[0] + 10); yl.setAttribute("y", Y[1] - 10); yl.textContent = "y";
+    l1.setAttribute("x", P1[0] + 12); l1.setAttribute("y", P1[1] + 18); l1.textContent = "x₁";
+    l2.setAttribute("x", P2[0] + 12); l2.setAttribute("y", P2[1] + 18); l2.textContent = "x₂";
+    p1(); p2();
+    out.textContent = theta.toFixed(2);
+    const where = theta === 0.5 ? "exactly halfway" : theta > 1 ? "beyond x₁ (θ > 1)" : theta < 0 ? "behind x₂ (θ < 0)"
+      : theta === 1 ? "at x₁" : theta === 0 ? "at x₂" : "on the segment";
+    ro.textContent = `y = ${fmt(yy)}: ${where}`;
+  };
+  p1 = handle(svg, layer, () => x1, (v) => { x1 = v; draw(); }, "x1");
+  p2 = handle(svg, layer, () => x2, (v) => { x2 = v; draw(); }, "x2");
+  range.addEventListener("input", () => { theta = parseFloat(range.value); draw(); });
+  draw();
+}
+
+// ---------------------------------------------------------------- convexity tester
+const SETS = {
+  disk: { name: "Disk ‖x‖ ≤ 3", convex: true, inside: ([x, y]) => x * x + y * y <= 9,
+    path: () => circlePath([0, 0], 3) },
+  annulus: { name: "Annulus 1.5 ≤ ‖x‖ ≤ 3", convex: false,
+    inside: ([x, y]) => { const r = x * x + y * y; return r <= 9 && r >= 2.25; },
+    path: () => circlePath([0, 0], 3) + circlePath([0, 0], 1.5) },
+  halfplane: { name: "Halfplane x₁ + x₂ ≤ 1", convex: true, inside: ([x, y]) => x + y <= 1,
+    path: () => polyPath([[-5, -5], [-5, 5], [-4, 5], [5, -4], [5, -5]]) },
+  kidney: { name: "Kidney (disk minus a bite)", convex: false,
+    inside: ([x, y]) => x * x + y * y <= 9 && (x - 2.6) ** 2 + y * y > 2.6,
+    path: () => circlePath([0, 0], 3), bite: { c: [2.6, 0], r: Math.sqrt(2.6) } },
+  hexagon: { name: "Hexagon", convex: true,
+    inside: (p) => HEX.every((a, i) => cross(a, HEX[(i + 1) % 6], p) >= 0),
+    path: () => polyPath(HEX) },
+};
+const HEX = Array.from({ length: 6 }, (_, k) => [3 * Math.cos((Math.PI / 3) * k), 3 * Math.sin((Math.PI / 3) * k)]);
+const cross = (a, b, p) => (b[0] - a[0]) * (p[1] - a[1]) - (b[1] - a[1]) * (p[0] - a[0]);
+
+function circlePath(c, r) {
+  const [cx, cy] = toPx(c), R = (r / (2 * LIM)) * SIZE;
+  return `M${cx - R},${cy} a${R},${R} 0 1,0 ${2 * R},0 a${R},${R} 0 1,0 ${-2 * R},0 Z `;
+}
+function polyPath(pts) { return "M" + pts.map((p) => toPx(p).join(",")).join(" L") + " Z "; }
+
+function convexityTester(container, params) {
+  const keys = (params.sets || Object.keys(SETS)).filter((k) => SETS[k]);
+  let key = keys[0], pts = [], found = {};
+  const ctl = controls(container);
+  ctl.innerHTML = `<label>Set <select>${keys.map((k) => `<option value="${k}">${SETS[k].name}</option>`).join("")}</select></label>`;
+  container.insertBefore(ctl, container.firstChild);
+  const svg = board(container, "Click two points inside the set to draw the segment between them");
+  const uid = Math.random().toString(36).slice(2);
+  const defs = el("defs", {}, svg);
+  const mask = el("mask", { id: `bite-${uid}` }, defs);
+  el("rect", { x: 0, y: 0, width: SIZE, height: SIZE, fill: "#fff" }, mask);
+  const maskBite = el("path", { fill: "#000" }, mask);
+  const clip = el("clipPath", { id: `clip-${uid}` }, defs);
+  const clipShape = el("path", {}, clip);
+  const shape = el("path", { class: "set", "fill-rule": "evenodd" }, svg);
+  const biteEdge = el("path", { fill: "none", stroke: "var(--ink)", "stroke-width": 1.5, "clip-path": `url(#clip-${uid})` }, svg);
+  const segs = el("g", {}, svg), dots = el("g", {}, svg);
+  const ro = readout(container);
+  const select = ctl.querySelector("select");
+
+  const draw = () => {
+    const S = SETS[key];
+    shape.setAttribute("d", S.path());
+    if (S.bite) {
+      const b = circlePath(S.bite.c, S.bite.r);
+      maskBite.setAttribute("d", b); clipShape.setAttribute("d", S.path()); biteEdge.setAttribute("d", b);
+      shape.setAttribute("mask", `url(#bite-${uid})`);
+    } else {
+      shape.removeAttribute("mask"); biteEdge.setAttribute("d", "");
+    }
+    segs.innerHTML = ""; dots.innerHTML = "";
+    pts.forEach((p) => { const [x, y] = toPx(p); el("circle", { cx: x, cy: y, r: 5, class: "mix" }, dots); });
+    if (pts.length === 2) {
+      const N = 240; let runStart = 0, prev = null, leaves = false;
+      const at = (t) => [pts[0][0] + t * (pts[1][0] - pts[0][0]), pts[0][1] + t * (pts[1][1] - pts[0][1])];
+      for (let i = 0; i <= N; i++) {
+        const inside = SETS[key].inside(at(i / N));
+        if (!inside) leaves = true;
+        if (prev !== null && (inside !== prev || i === N)) {
+          const a = toPx(at(runStart / N)), b = toPx(at(i / N));
+          el("line", { x1: a[0], y1: a[1], x2: b[0], y2: b[1], class: prev ? "in" : "out" }, segs);
+          runStart = i;
+        }
+        prev = inside;
+      }
+      if (leaves) found[key] = true;
+      ro.innerHTML = leaves
+        ? `<span style="color:var(--outside)">The segment leaves the set, so this set is <b>not convex</b>.</span>`
+        : `The segment stays inside. That's one pair; convexity needs <i>every</i> pair.`;
+    } else {
+      ro.textContent = pts.length ? "Now click a second point inside the set." : "Click a point inside the set.";
+    }
+  };
+  svg.addEventListener("click", (e) => {
+    const p = svgPoint(svg, e);
+    if (!SETS[key].inside(p)) { ro.textContent = "That point isn't in the set. Pick points inside the shaded region."; return; }
+    pts = pts.length >= 2 ? [p] : [...pts, p];
+    draw();
+  });
+  select.addEventListener("change", () => { key = select.value; pts = []; draw(); });
+  draw();
+}
+
+// ---------------------------------------------------------------- hull + convex combination
+function hullOf(points) {
+  const P = points.map((p, i) => [...p, i]).sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+  if (P.length < 3) return P;
+  const lower = [], upper = [];
+  for (const p of P) { while (lower.length >= 2 && cross(lower.at(-2), lower.at(-1), p) <= 0) lower.pop(); lower.push(p); }
+  for (const p of [...P].reverse()) { while (upper.length >= 2 && cross(upper.at(-2), upper.at(-1), p) <= 0) upper.pop(); upper.push(p); }
+  return lower.slice(0, -1).concat(upper.slice(0, -1));
+}
+
+function hull(container, params) {
+  let pts = (params.points || [[-3, -1], [2, -2], [3, 2], [-1, 3]]).map((p) => [...p]);
+  let w = pts.map(() => 1);
+  const svg = board(container, "Points, their convex hull, and a convex combination of them");
+  const poly = el("polygon", { class: "hull" }, svg);
+  const mix = el("circle", { r: 7, class: "mix" }, svg);
+  const labels = el("g", {}, svg), layer = el("g", {}, svg);
+  const ctl = controls(container);
+  ctl.innerHTML = pts.map((_, i) => `<label>weight on v${i + 1}: <output>0</output>
+      <input type="range" min="0" max="1" step="0.01" value="1" data-i="${i}"></label>`).join("");
+  const ro = readout(container);
+  const places = [];
+  const draw = () => {
+    const H = hullOf(pts);
+    poly.setAttribute("points", H.map((p) => toPx(p).join(",")).join(" "));
+    const s = w.reduce((a, b) => a + b, 0) || 1;
+    const theta = w.map((v) => v / s);
+    const m = pts.reduce((acc, p, i) => [acc[0] + theta[i] * p[0], acc[1] + theta[i] * p[1]], [0, 0]);
+    const [mx, my] = toPx(m); mix.setAttribute("cx", mx); mix.setAttribute("cy", my);
+    labels.innerHTML = "";
+    pts.forEach((p, i) => { const [x, y] = toPx(p); const t = el("text", { x: x + 12, y: y - 10, class: "lbl" }, labels); t.textContent = `v${i + 1}`; });
+    ctl.querySelectorAll("output").forEach((o, i) => { o.textContent = `θ${i + 1} = ${theta[i].toFixed(2)}`; });
+    places.forEach((f) => f());
+    const vertices = new Set(H.map((h) => h[2]));
+    const interior = pts.map((_, i) => i).filter((i) => !vertices.has(i)).map((i) => `v${i + 1}`);
+    ro.textContent = `Σθᵢvᵢ = ${fmt(m)}` + (interior.length ? `. Not a vertex of the hull: ${interior.join(", ")}` : "");
+  };
+  pts.forEach((_, i) => places.push(handle(svg, layer, () => pts[i], (v) => { pts[i] = v; draw(); }, `v${i + 1}`)));
+  ctl.addEventListener("input", (e) => { const i = +e.target.dataset.i; if (!Number.isNaN(i)) { w[i] = parseFloat(e.target.value); draw(); } });
+  draw();
+}
+
+// ---------------------------------------------------------------- cone: θ1x1 + θ2x2 with θ ≥ 0
+function cone(container, params) {
+  let x1 = params.x1 || [3, 1], x2 = params.x2 || [1, 3], t1 = 1, t2 = 0.5;
+  const svg = board(container, "The cone of points θ1·x1 + θ2·x2 with θ1, θ2 ≥ 0");
+  const slice = el("polygon", { class: "hull" }, svg);
+  const r1 = el("line", { class: "in" }, svg), r2 = el("line", { class: "in" }, svg);
+  const a1 = el("line", { stroke: "var(--graphite)", "stroke-dasharray": "3 4" }, svg);
+  const a2 = el("line", { stroke: "var(--graphite)", "stroke-dasharray": "3 4" }, svg);
+  const pt = el("circle", { r: 7, class: "mix" }, svg);
+  const labels = el("g", {}, svg), layer = el("g", {}, svg);
+  const ctl = controls(container);
+  ctl.innerHTML = `<label>θ₁ = <output>1.00</output><input type="range" min="0" max="2.5" step="0.01" value="1" data-k="1"></label>
+    <label>θ₂ = <output>0.50</output><input type="range" min="0" max="2.5" step="0.01" value="0.5" data-k="2"></label>`;
+  const ro = readout(container);
+  const places = [];
+  const R = 400; // far enough that the clipped parallelogram covers the whole slice in view, even near 180°
+  const norm = (v) => Math.hypot(v[0], v[1]) || 1;
+  const draw = () => {
+    const u1 = [x1[0] / norm(x1), x1[1] / norm(x1)], u2 = [x2[0] / norm(x2), x2[1] / norm(x2)];
+    const crossv = u1[0] * u2[1] - u1[1] * u2[0], dot = u1[0] * u2[0] + u1[1] * u2[1];
+    let kind;
+    if (Math.abs(crossv) < 0.02 && dot < 0) {  // opposite: a line through 0
+      kind = "a line through 0";
+      slice.setAttribute("points", "");
+    } else if (Math.abs(crossv) < 0.02) {
+      kind = "a ray from 0";
+      slice.setAttribute("points", "");
+    } else {
+      kind = "a pie slice";
+      const far = (u) => toPx([R * u[0], R * u[1]]);
+      const mid = toPx([R * (u1[0] + u2[0]), R * (u1[1] + u2[1])]);
+      slice.setAttribute("points", [toPx([0, 0]), far(u1), mid, far(u2)].map((p) => p.join(",")).join(" "));
+    }
+    const O = toPx([0, 0]);
+    [[r1, u1], [r2, u2]].forEach(([ln, u]) => { const F = toPx([R * u[0], R * u[1]]);
+      ln.setAttribute("x1", O[0]); ln.setAttribute("y1", O[1]); ln.setAttribute("x2", F[0]); ln.setAttribute("y2", F[1]); });
+    const m = [t1 * x1[0] + t2 * x2[0], t1 * x1[1] + t2 * x2[1]];
+    const A = toPx([t1 * x1[0], t1 * x1[1]]), M = toPx(m);
+    a1.setAttribute("x1", A[0]); a1.setAttribute("y1", A[1]); a1.setAttribute("x2", M[0]); a1.setAttribute("y2", M[1]);
+    a2.setAttribute("x1", O[0]); a2.setAttribute("y1", O[1]); a2.setAttribute("x2", A[0]); a2.setAttribute("y2", A[1]);
+    pt.setAttribute("cx", M[0]); pt.setAttribute("cy", M[1]);
+    labels.innerHTML = "";
+    [[x1, "x₁"], [x2, "x₂"], [[0, 0], "0"]].forEach(([p, t]) => { const [x, y] = toPx(p);
+      const n = el("text", { x: x + 12, y: y + 18, class: "lbl" }, labels); n.textContent = t; });
+    ctl.querySelectorAll("output").forEach((o, i) => { o.textContent = (i ? t2 : t1).toFixed(2); });
+    places.forEach((f) => f());
+    const inView = Math.abs(m[0]) <= LIM && Math.abs(m[1]) <= LIM;
+    ro.textContent = `θ₁x₁ + θ₂x₂ = ${fmt(m)}${inView ? "" : " (outside the view)"}. The set of all such points is ${kind}.`;
+  };
+  places.push(handle(svg, layer, () => x1, (v) => { x1 = v; draw(); }, "x1"));
+  places.push(handle(svg, layer, () => x2, (v) => { x2 = v; draw(); }, "x2"));
+  ctl.addEventListener("input", (e) => { const k = e.target.dataset.k; if (k === "1") t1 = +e.target.value; if (k === "2") t2 = +e.target.value; draw(); });
+  draw();
+}
+
+// ---------------------------------------------------------------- hyperplane a^T x = b, halfspace a^T x <= b
+function clipHalfplane(poly, a, b) {  // Sutherland–Hodgman against a^T x <= b
+  const out = [], f = (p) => a[0] * p[0] + a[1] * p[1] - b;
+  poly.forEach((P, i) => {
+    const Q = poly[(i + 1) % poly.length], fp = f(P), fq = f(Q);
+    if (fp <= 0) out.push(P);
+    if ((fp < 0 && fq > 0) || (fp > 0 && fq < 0)) {
+      const t = fp / (fp - fq);
+      out.push([P[0] + t * (Q[0] - P[0]), P[1] + t * (Q[1] - P[1])]);
+    }
+  });
+  return out;
+}
+
+function hyperplane(container, params) {
+  let a = params.a || [2, 1], b = params.b ?? 3, x = params.x || [-1, 3];
+  const svg = board(container, "Hyperplane a^T x = b with normal vector a, and the halfspace a^T x <= b");
+  const defs = el("defs", {}, svg);
+  const mk = el("marker", { id: "hp-arrow", viewBox: "0 0 10 10", refX: 9, refY: 5, markerWidth: 7, markerHeight: 7, orient: "auto" }, defs);
+  el("path", { d: "M0,0 L10,5 L0,10 Z", fill: "var(--ink)" }, mk);
+  const half = el("polygon", { class: "hull" }, svg);
+  const line = el("line", { stroke: "var(--inside)", "stroke-width": 2.5 }, svg);
+  const avec = el("line", { stroke: "var(--ink)", "stroke-width": 2, "marker-end": "url(#hp-arrow)" }, svg);
+  const diff = el("line", { stroke: "var(--graphite)", "stroke-width": 1.5, "stroke-dasharray": "5 4" }, svg);
+  const x0dot = el("circle", { r: 5, fill: "var(--ink)" }, svg);
+  const labels = el("g", {}, svg), layer = el("g", {}, svg);
+  const ctl = controls(container);
+  ctl.innerHTML = `<label>b = <output>${b.toFixed(1)}</output><input type="range" min="-8" max="8" step="0.1" value="${b}"></label>`;
+  const ro = readout(container);
+  const places = [];
+  const SQ = [[-LIM, -LIM], [LIM, -LIM], [LIM, LIM], [-LIM, LIM]];
+  const draw = () => {
+    const aa = a[0] * a[0] + a[1] * a[1];
+    const x0 = [b * a[0] / aa, b * a[1] / aa];
+    half.setAttribute("points", clipHalfplane(SQ, a, b).map((p) => toPx(p).join(",")).join(" "));
+    const d = [-a[1], a[0]];  // direction along the line
+    const P = toPx([x0[0] - 50 * d[0], x0[1] - 50 * d[1]]), Q = toPx([x0[0] + 50 * d[0], x0[1] + 50 * d[1]]);
+    line.setAttribute("x1", P[0]); line.setAttribute("y1", P[1]); line.setAttribute("x2", Q[0]); line.setAttribute("y2", Q[1]);
+    const O = toPx([0, 0]), A = toPx(a);
+    avec.setAttribute("x1", O[0]); avec.setAttribute("y1", O[1]); avec.setAttribute("x2", A[0]); avec.setAttribute("y2", A[1]);
+    const X0 = toPx(x0), X = toPx(x);
+    x0dot.setAttribute("cx", X0[0]); x0dot.setAttribute("cy", X0[1]);
+    diff.setAttribute("x1", X0[0]); diff.setAttribute("y1", X0[1]); diff.setAttribute("x2", X[0]); diff.setAttribute("y2", X[1]);
+    labels.innerHTML = "";
+    [[a, "a", 12, -10], [x0, "x₀", -26, 20], [x, "x", 12, -10]].forEach(([p, t, dx, dy]) => { const [u, v] = toPx(p);
+      const n = el("text", { x: u + dx, y: v + dy, class: "lbl" }, labels); n.textContent = t; });
+    places.forEach((f) => f());
+    out.textContent = b.toFixed(1);
+    const ax = a[0] * x[0] + a[1] * x[1];
+    const v = [x[0] - x0[0], x[1] - x0[1]], nv = Math.hypot(...v);
+    const ang = nv < 1e-9 ? null : Math.acos(Math.max(-1, Math.min(1, (a[0] * v[0] + a[1] * v[1]) / (Math.sqrt(aa) * nv)))) * 180 / Math.PI;
+    const side = Math.abs(ax - b) < 0.05 ? "on the hyperplane" : ax < b ? "inside the halfspace (aᵀx < b)" : "outside (aᵀx > b)";
+    ro.textContent = `aᵀx = ${ax.toFixed(2)}, b = ${b.toFixed(1)}: x is ${side}.` +
+      (ang === null ? "" : ` Angle between x − x₀ and a: ${ang.toFixed(0)}° (${ang > 90.5 ? "obtuse" : ang < 89.5 ? "acute" : "right"}).`) +
+      ` Distance from 0 to the line: ${(Math.abs(b) / Math.sqrt(aa)).toFixed(2)}.`;
+  };
+  const out = ctl.querySelector("output");
+  places.push(handle(svg, layer, () => a, (v) => { if (Math.hypot(...v) > 0.3) { a = v; draw(); } }, "a"));
+  places.push(handle(svg, layer, () => x, (v) => { x = v; draw(); }, "x"));
+  ctl.querySelector("input").addEventListener("input", (e) => { b = +e.target.value; draw(); });
+  draw();
+}
+
+// ---------------------------------------------------------------- interior vs relative interior
+function relint(container) {
+  const SEG = [[-3, -1], [3, 2]], TRI = [[-3, -2], [3, -2], [0, 3]], PT = [1, 1];
+  const sets = {
+    segment: { name: "Segment in R² (affine dimension 1)" },
+    triangle: { name: "Triangle in R² (affine dimension 2)" },
+    point: { name: "Single point (affine dimension 0)" },
+  };
+  let key = "segment", x = [0, 0.5], r = 0.8;
+  const ctl = controls(container);
+  ctl.innerHTML = `<label>Set <select>${Object.entries(sets).map(([k, v]) => `<option value="${k}">${v.name}</option>`).join("")}</select></label>`;
+  container.insertBefore(ctl, container.firstChild);
+  const svg = board(container, "A set C, a point x in C, the ball B(x, r) and its intersection with the affine hull of C");
+  const affLine = el("line", { stroke: "#9aa6b4", "stroke-dasharray": "4 5" }, svg);
+  const shape = el("path", { class: "set" }, svg);
+  const ball = el("circle", { fill: "rgba(22,33,58,.05)", stroke: "var(--ink)", "stroke-dasharray": "3 3" }, svg);
+  const chord = el("line", { "stroke-width": 5, "stroke-linecap": "round" }, svg);
+  const dot = el("circle", { r: 5, class: "mix" }, svg);
+  const layer = el("g", {}, svg);
+  const ctl2 = controls(container);
+  ctl2.innerHTML = `<label>r = <output>0.80</output><input type="range" min="0.05" max="3" step="0.01" value="0.8"></label>`;
+  const ro = readout(container);
+  const u = (() => { const d = [SEG[1][0] - SEG[0][0], SEG[1][1] - SEG[0][1]], n = Math.hypot(...d); return [d[0] / n, d[1] / n]; })();
+  const segLen = Math.hypot(SEG[1][0] - SEG[0][0], SEG[1][1] - SEG[0][1]);
+  const along = (p) => (p[0] - SEG[0][0]) * u[0] + (p[1] - SEG[0][1]) * u[1];
+  const edgeDist = (p) => Math.min(...TRI.map((a, i) => { const b = TRI[(i + 1) % 3];
+    return cross(a, b, p) / Math.hypot(b[0] - a[0], b[1] - a[1]); }));  // >0 inside (counter-clockwise)
+  const constrain = (p) => {
+    if (key === "segment") { const t = Math.max(0, Math.min(segLen, along(p))); return [SEG[0][0] + t * u[0], SEG[0][1] + t * u[1]]; }
+    if (key === "point") return [...PT];
+    return edgeDist(p) >= 0 ? p : x;  // triangle: refuse moves outside C
+  };
+  const yn = (b) => b ? `<b style="color:var(--inside)">yes</b>` : `<b style="color:var(--outside)">no</b>`;
+  let place;
+  const draw = () => {
+    const [px, py] = toPx(x), R = (r / (2 * LIM)) * SIZE;
+    ball.setAttribute("cx", px); ball.setAttribute("cy", py); ball.setAttribute("r", R);
+    dot.setAttribute("cx", px); dot.setAttribute("cy", py);
+    let inC, relC, inRelint, affText;
+    if (key === "segment") {
+      const a = toPx([SEG[0][0] - 20 * u[0], SEG[0][1] - 20 * u[1]]), b = toPx([SEG[0][0] + 20 * u[0], SEG[0][1] + 20 * u[1]]);
+      affLine.setAttribute("x1", a[0]); affLine.setAttribute("y1", a[1]); affLine.setAttribute("x2", b[0]); affLine.setAttribute("y2", b[1]);
+      shape.setAttribute("d", `M${toPx(SEG[0]).join(",")} L${toPx(SEG[1]).join(",")}`);
+      shape.setAttribute("style", "stroke-width:4");
+      const t = along(x);
+      relC = t - r >= -1e-9 && t + r <= segLen + 1e-9;
+      inC = false;
+      inRelint = t > 1e-6 && t < segLen - 1e-6;
+      const c1 = toPx([x[0] - r * u[0], x[1] - r * u[1]]), c2 = toPx([x[0] + r * u[0], x[1] + r * u[1]]);
+      chord.setAttribute("x1", c1[0]); chord.setAttribute("y1", c1[1]); chord.setAttribute("x2", c2[0]); chord.setAttribute("y2", c2[1]);
+      chord.setAttribute("stroke", relC ? "var(--inside)" : "var(--outside)"); chord.style.display = "";
+      affText = "aff C is the dashed line";
+    } else if (key === "triangle") {
+      affLine.setAttribute("x1", 0); affLine.setAttribute("x2", 0); affLine.setAttribute("y1", 0); affLine.setAttribute("y2", 0);
+      shape.setAttribute("d", polyPath(TRI)); shape.setAttribute("style", "");
+      inC = relC = edgeDist(x) >= r - 1e-9;
+      inRelint = edgeDist(x) > 1e-6;
+      chord.style.display = "none";
+      ball.setAttribute("fill", inC ? "rgba(14,124,107,.18)" : "rgba(194,65,12,.15)");
+      affText = "aff C is all of R², so B(x,r) ∩ aff C = B(x,r)";
+    } else {
+      affLine.setAttribute("x1", 0); affLine.setAttribute("x2", 0); affLine.setAttribute("y1", 0); affLine.setAttribute("y2", 0);
+      shape.setAttribute("d", ""); inC = false; relC = true; inRelint = true;
+      chord.style.display = "none";
+      affText = "aff C = {x}, so B(x,r) ∩ aff C = {x}";
+    }
+    if (key !== "triangle") ball.setAttribute("fill", "rgba(22,33,58,.05)");
+    place();
+    ctl2.querySelector("output").textContent = r.toFixed(2);
+    ro.innerHTML = `${affText}. &nbsp;B(x,r) ⊆ C: ${yn(inC)} &nbsp;·&nbsp; B(x,r) ∩ aff C ⊆ C: ${yn(relC)}
+      <br>x is ${inRelint ? "" : "<b>not</b> "}in relint C${key === "triangle" ? (inRelint ? " (and in int C)" : "") : " · int C is empty"}.`;
+  };
+  place = handle(svg, layer, () => x, (v) => { x = constrain(v); draw(); }, "x");
+  ctl.querySelector("select").addEventListener("change", (e) => {
+    key = e.target.value; x = key === "segment" ? [0, 0.5] : key === "triangle" ? [0, 0] : [...PT]; draw(); });
+  ctl2.querySelector("input").addEventListener("input", (e) => { r = +e.target.value; draw(); });
+  draw();
+}
+
+const WIDGETS = { segment, "convexity-tester": convexityTester, hull, cone, hyperplane, relint };
+
+export function mountWidget(container, name, params = {}) {
+  const fn = WIDGETS[name];
+  container.classList.add("widget");
+  if (!fn) { container.textContent = `Unknown widget “${name}”.`; return; }
+  fn(container, params);
+}

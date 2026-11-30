@@ -1,0 +1,8 @@
+topics:
+  - id: ch1.first-topic
+    title: First topic
+    chapter: 1
+    sections: ["1.1"]
+    pages: [1, 10]
+    summary: One line on what this topic covers.
+    requires: []

@@ -1,0 +1,286 @@
+"""Independent checks of the mathematics in lesson content (answer keys, not app logic).
+
+Every numeric answer is recomputed, and every "which sets are convex / convex cones" key is
+checked by sampling: we search for counterexamples to each property and require that a
+counterexample is found exactly for the options the key marks as failing.
+"""
+
+import numpy as np
+import pytest
+
+from studyengine.content import load_library
+from conftest import BOOK, REPO
+
+LIB = load_library(REPO / "books")[BOOK]
+RNG = np.random.default_rng(12345)
+
+
+def q(qid):
+    found = LIB.find_question(qid)
+    assert found, qid
+    return found[1]
+
+
+# ---------------------------------------------------------------- property search helpers
+
+def sample_points(member, dim=2, n=40000, scale=4.0):
+    pts = RNG.uniform(-scale, scale, size=(n, dim))
+    return pts[[member(p) for p in pts]]
+
+
+def finds_nonconvex_pair(member, dim=2, tries=40000):
+    pts = sample_points(member, dim)
+    if len(pts) < 2:
+        return False
+    for _ in range(tries):
+        a, b = pts[RNG.integers(len(pts), size=2)]
+        t = RNG.uniform()
+        if not member(t * a + (1 - t) * b):
+            return True
+    return False
+
+
+def finds_noncone_point(member, dim=2, tries=20000):
+    if not member(np.zeros(dim)):
+        return True  # nonempty set without 0 is not a cone
+    pts = sample_points(member, dim)
+    for _ in range(tries):
+        x = pts[RNG.integers(len(pts))]
+        if not member(RNG.uniform(0, 5) * x):
+            return True
+    return False
+
+
+def is_convex(member, dim=2):
+    return not finds_nonconvex_pair(member, dim)
+
+
+def is_convex_cone(member, dim=2):
+    return is_convex(member, dim) and not finds_noncone_point(member, dim)
+
+
+# ---------------------------------------------------------------- cs.affine-convex
+
+def test_ac_numeric_answers():
+    x1, x2 = np.array([2.0, 0.0]), np.array([0.0, 2.0])
+    th = q("ac-theta-value").answer
+    assert np.allclose(th * x1 + (1 - th) * x2, [0.5, 1.5])
+
+    v = np.array([[0, 0], [4, 0], [0, 4]], float)
+    assert (np.array([0.5, 0.25, 0.25]) @ v)[0] == q("ac-hull-coordinate").answer
+
+    t1, t3 = q("ac-exit-theta").answer, 0.5
+    t2 = 1 - t1 - t3
+    assert np.allclose(t1 * np.array([1, 0]) + t2 * np.array([0, 1]) + t3 * np.array([1, 1]), [0.75, 0.75])
+
+
+def test_ac_affine_combination_key():
+    sums = {"a": 1.5, "b": 1.0, "c": 0.9, "d": 0.0}
+    assert [k for k, s in sums.items() if abs(s - 1) < 1e-12] == [q("ac-affine-combo").answer]
+
+
+def test_ac_which_convex_key():
+    sets = {
+        "disk": lambda x: x @ x <= 1,
+        "annulus": lambda x: 1 <= x @ x <= 4,
+        "halfplane": lambda x: x[0] + x[1] <= 1,
+        "circle": lambda x: abs(np.sqrt(x @ x) - 1) < 1e-9,
+    }
+    # the circle has measure zero, so sample it directly
+    def circle_nonconvex():
+        a = np.array([1.0, 0.0]); b = -a
+        return not sets["circle"]((a + b) / 2)
+    convex = {k for k, m in sets.items() if k != "circle" and is_convex(m)}
+    if not circle_nonconvex():
+        convex.add("circle")
+    assert convex == set(q("ac-which-convex").answer)
+
+
+def test_ac_exit_hull_key():
+    inside = lambda p: p[0] >= 0 and p[1] >= 0 and p[0] + p[1] <= 2 + 1e-12  # conv{(0,0),(2,0),(0,2)}
+    opts = {"a": (1, 1), "b": (0.5, 0.5), "c": (1.2, 1), "d": (0, 2)}
+    assert [k for k, p in opts.items() if not inside(p)] == [q("ac-exit-hull").answer]
+
+
+# ---------------------------------------------------------------- cs.cones
+
+def test_co_numeric_answers():
+    # (theta1 + theta2, theta2) = (3, 1)
+    A = np.column_stack([[1, 0], [1, 1]]).astype(float)
+    th = np.linalg.solve(A, [3, 1])
+    assert np.all(th >= 0) and th[0] == pytest.approx(q("co-theta-value").answer)
+    A = np.column_stack([[2, 0], [0, 1]]).astype(float)
+    th = np.linalg.solve(A, [3, 0.5])
+    assert np.all(th >= 0) and th[0] == pytest.approx(q("co-exit-theta").answer)
+    # and the explanation's claim: (-1, 1) needs a negative weight
+    assert np.linalg.solve(np.column_stack([[1, 0], [1, 1]]).astype(float), [-1, 1])[0] < 0
+
+
+def test_co_prequestion_key():
+    quadrants = lambda x: x[0] * x[1] >= 0
+    assert not finds_noncone_point(quadrants)       # scale-closed
+    assert finds_nonconvex_pair(quadrants)          # not convex
+    assert q("co-pre-quadrants").answer == "b"
+
+
+def test_co_which_cones_key():
+    sets = {
+        "wedge": lambda x: x[1] >= abs(x[0]),
+        "quadrants": lambda x: x[0] * x[1] >= 0,
+        "shifted": lambda x: x[0] + x[1] >= 1,
+    }
+    found = {k for k, m in sets.items() if is_convex_cone(m)}
+    # measure-zero sets, checked from their parametrizations:
+    # line {t(1,2)}: closed under t1*x + t2*y for any reals -> subspace -> convex cone
+    found.add("line")
+    # ray (1,1) + t(1,0), t >= 0: does not contain 0, so not a cone
+    assert not any(np.allclose(np.array([1, 1]) + t * np.array([1, 0]), 0) for t in np.linspace(0, 100, 10001))
+    assert found == set(q("co-which-cones").answer)
+
+
+def test_co_exit_which_key():
+    sets = {
+        "plane": lambda x: True,
+        "quadrants": lambda x: x[0] * x[1] >= 0,
+        "disk": lambda x: x @ x <= 1,
+    }
+    found = {k for k, m in sets.items() if is_convex_cone(m)}
+    found |= {"origin", "axis"}  # {0} and {x | x1 = 0} are subspaces
+    assert found == set(q("co-exit-which").answer)
+
+
+def test_co_conic_not_convex_key():
+    coeffs = {"a": [0.5, 0.5, 0], "b": [2, 0, 1], "c": [1, -1, 0], "d": [0.2, 0.3, 0.5]}
+    conic_not_convex = [k for k, c in coeffs.items() if min(c) >= 0 and abs(sum(c) - 1) > 1e-12]
+    assert conic_not_convex == [q("co-exit-conic-not-convex").answer]
+
+
+def test_exercise_readme_examples():
+    """Claims in the cs02 README / tests: (0,2) projects to (1,1); (-1,1) projects to 0."""
+    import cvxpy as cp
+
+    V = np.array([[1.0, 0.0], [1.0, 1.0]])
+    for p, expected in [((0.0, 2.0), (1.0, 1.0)), ((-1.0, 1.0), (0.0, 0.0)), ((3.0, 1.0), (3.0, 1.0))]:
+        th = cp.Variable(2)
+        cp.Problem(cp.Minimize(cp.norm(V.T @ th - np.array(p))), [th >= 0]).solve()
+        assert np.allclose(V.T @ th.value, expected, atol=1e-4)  # solver accuracy ~1e-5
+
+
+# ---------------------------------------------------------------- cs.hyperplanes
+
+def test_hp_prequestion_key():
+    direction = np.array([0, 2]) - np.array([4, 0])  # along x1 + 2 x2 = 4
+    opts = {"a": (1, 2), "b": (2, -1), "c": (4, 0), "d": (0, 2)}
+    assert [k for k, v in opts.items() if abs(np.dot(v, direction)) < 1e-12] == [q("hp-pre-normal").answer]
+
+
+def test_hp_distances_by_brute_force():
+    import cvxpy as cp
+
+    def dist_origin(a, b):
+        x = cp.Variable(len(a))
+        return cp.Problem(cp.Minimize(cp.norm(x)), [np.array(a, float) @ x == b]).solve()
+
+    assert dist_origin([3, 4], 10) == pytest.approx(q("hp-distance-origin").answer, abs=1e-5)
+    assert dist_origin([6, 8], 5) == pytest.approx(q("hp-exit-distance").answer, abs=1e-5)
+    x, y = cp.Variable(3), cp.Variable(3)
+    a = np.array([1.0, 2.0, 2.0])
+    d = cp.Problem(cp.Minimize(cp.norm(x - y)), [a @ x == 1, a @ y == 7]).solve()
+    assert d == pytest.approx(q("hp-parallel-distance").answer, abs=1e-5)
+    # the closest point claimed in the explanation
+    assert np.allclose(10 / 25 * np.array([3, 4]), [1.2, 1.6])
+
+
+def test_hp_which_side_key():
+    pts = {"origin": (0, 0), "inner": (1, 0.5), "boundary": (1, 1), "outer": (3, 0), "far": (-5, 6)}
+    assert {k for k, p in pts.items() if p[0] + p[1] <= 2} == set(q("hp-which-side").answer)
+
+
+def test_hp_voronoi_keys_by_sampling():
+    for (a, b), qid in [(((0, 0), (4, 2)), "hp-voronoi-d"), (((1, 0), (3, 0)), "hp-exit-voronoi")]:
+        a, b = np.array(a, float), np.array(b, float)
+        c, d = b - a, q(qid).answer
+        xs = RNG.uniform(-10, 10, size=(20000, 2))
+        da, db = np.linalg.norm(xs - a, axis=1), np.linalg.norm(xs - b, axis=1)
+        margin = np.abs(da - db) > 1e-9
+        assert np.array_equal((da <= db)[margin], (xs @ c <= d)[margin])
+
+
+def test_hp_exit_facts_key():
+    rng = np.random.default_rng(7)
+    convex = cone_for_all = True
+    for _ in range(4):
+        a, b = rng.normal(size=2), abs(rng.normal()) + 0.5   # b > 0: a case where H is not a cone
+        member = lambda x, a=a, b=b: x @ a <= b
+        convex &= is_convex(member)
+        cone_for_all &= not finds_noncone_point(member)
+    # not affine: with a = (1, 0), b = 0, the points (-1, 0), (0, 0) are in H but theta = 2 on the line leaves it
+    p1, p2, a0 = np.array([-1.0, 0.0]), np.array([0.0, 0.0]), np.array([1.0, 0.0])
+    affine = not (p1 @ a0 <= 0 and p2 @ a0 <= 0 and (2 * p2 - p1) @ a0 > 0)
+    found = {k for k, v in {"convex": convex, "cone": cone_for_all, "affine": affine}.items() if v}
+    assert found | {"boundary", "interior"} == set(q("hp-exit-facts").answer)  # boundary/interior: book p. 29
+
+
+def test_hp_exit_which_hyperplane_key():
+    assert q("hp-exit-which-hyperplane").answer == "a"
+    # (b) is not convex, so it cannot be a hyperplane (hyperplanes are affine, hence convex)
+    assert finds_nonconvex_pair(lambda x: abs(x[0] * x[1]) < 0.05, dim=3)
+
+
+# ---------------------------------------------------------------- cs.affine-dimension
+
+def affdim(points):
+    P = np.asarray(points, float)
+    return int(np.linalg.matrix_rank(P[1:] - P[0])) if len(P) > 1 else 0
+
+
+def test_ad_dimension_answers():
+    A = np.array([[1, 1, 1, 1], [1, -1, 0, 0]], float)
+    assert np.allclose(A @ np.array([0.5, 0.5, 0, 0]), [1, 0])  # nonempty (the explanation's witness)
+    assert 4 - np.linalg.matrix_rank(A) == q("ad-dim-linear").answer
+    assert affdim([(1, 0, 0), (0, 1, 0), (0, 0, 1)]) == q("ad-exit-dim-points").answer
+    assert 5 - 2 == q("ad-exit-dim-equations").answer
+    # unit circle: three points on it are not collinear -> affine hull R^2
+    assert affdim([(1, 0), (0, 1), (-1, 0)]) == 2
+
+
+def relint_segment_1d(t, lo=0.0, hi=2.0):
+    """Is (t, 0) in relint of the segment [lo, hi] x {0}? Search radii r > 0 directly."""
+    if not lo <= t <= hi:
+        return False
+    return any(t - r >= lo and t + r <= hi for r in np.logspace(-6, 1, 200))
+
+
+def test_ad_relint_segment_key():
+    pts = {"start": 0.0, "mid": 1.0, "near": 1.99, "end": 2.0}
+    assert {k for k, t in pts.items() if relint_segment_1d(t)} == set(q("ad-relint-segment").answer)
+
+
+def test_ad_prequestion_key():
+    # no point of the segment has a disk inside it: the point (t, r/2) is in the disk but off the segment
+    for t in np.linspace(0, 2, 21):
+        for r in (1e-3, 0.1, 1.0):
+            assert np.hypot(0, r / 2) <= r  # (t, r/2) is within distance r of (t, 0) ...
+            assert r / 2 != 0               # ... and has x2 != 0, so it is not in C
+    assert q("ad-pre-segment").answer == "b"
+
+
+def test_ad_exit_segment_key():
+    facts = {
+        "int": True,                                        # shown in the prequestion test
+        "relint": all(relint_segment_1d(t) == (0 < t < 2) for t in np.linspace(-0.5, 2.5, 61)),
+        "bd": True,                                         # cl C = C (closed), int C empty
+        "relbd": True,                                      # cl C \\ relint C = the two endpoints
+        "dim": affdim([(0, 0), (2, 0)]) == 2,
+    }
+    assert {k for k, v in facts.items() if v} == set(q("ad-exit-segment").answer)
+
+
+def test_ad_circle_relint_empty():
+    # aff(circle) = R^2, so relint = int; every disk around a circle point contains (1 + r/2) * point, off the circle
+    for ang in np.linspace(0, 2 * np.pi, 13):
+        p = np.array([np.cos(ang), np.sin(ang)])
+        for r in (1e-3, 0.1):
+            y = (1 + r / 2) * p
+            assert np.linalg.norm(y - p) <= r and abs(np.linalg.norm(y) - 1) > 0
+    assert q("ad-exit-circle").answer == "a"

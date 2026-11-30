@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Study</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><polygon points='6,24 12,6 26,10 24,26' fill='%230E7C6B'/></svg>">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Literata:ital,opsz,wght@0,7..72,400;0,7..72,600;1,7..72,400&family=Schibsted+Grotesk:wght@400;500;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css" crossorigin="anonymous">
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js" crossorigin="anonymous"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/marked@12.0.2/marked.min.js" crossorigin="anonymous"></script>
+  <link rel="stylesheet" href="/static/styles.css">
+  <script type="module" src="/static/app.js"></script>
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+  <div class="shell">
+    <nav class="rail" aria-label="Main">
+      <a class="brand" href="/" data-link aria-label="Today">
+        <svg viewBox="0 0 32 32" aria-hidden="true"><polygon points="6,24 12,6 26,10 24,26"/></svg>
+      </a>
+      <a href="/" data-link data-nav="today">Today</a>
+      <a href="/map/convex-optimization" data-link data-nav="map">Map</a>
+      <a href="/review" data-link data-nav="review">Review <span class="badge" id="due-badge" hidden></span></a>
+      <a href="/plan" data-link data-nav="plan">Plan</a>
+      <button class="tutor-toggle" id="tutor-toggle" aria-expanded="false" aria-controls="tutor">Tutor</button>
+    </nav>
+    <aside id="syllabus" class="syllabus" aria-label="Course outline"></aside>
+    <main id="main" tabindex="-1"></main>
+    <aside id="tutor" class="tutor" aria-label="Tutor"></aside>
+  </div>
+  <div class="scrim" data-scrim aria-hidden="true"></div>
+  <div id="toast" role="status" aria-live="polite"></div>
+</body>
+</html>

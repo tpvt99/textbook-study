@@ -1,0 +1,304 @@
+topic: cs.cones
+title: Cones and conic combinations
+minutes: 40
+objectives:
+  - State the definitions of a cone, a convex cone, a conic combination and a conic hull.
+  - Prove that a set is a convex cone using the two-point characterization.
+  - Tell apart cones that are convex from cones that are not.
+  - Decide whether a point is a conic combination of given vectors, by hand and with CVXPY.
+
+steps:
+  # ------------------------------------------------------------------ 1. guess first (P7)
+  - id: pre
+    type: prequestion
+    title: Before we start, a guess
+    question:
+      id: co-pre-quadrants
+      kind: mcq
+      prompt: |
+        Let $S \subseteq \mathbf{R}^2$ be the union of the first and third quadrants:
+        $S = \{x \mid x_1 \ge 0,\ x_2 \ge 0\} \cup \{x \mid x_1 \le 0,\ x_2 \le 0\}$.
+
+        Call $S$ *scale-closed* if $x \in S$ and $\theta \ge 0$ imply $\theta x \in S$. Which is true?
+      options:
+        - {id: a, text: "$S$ is scale-closed and convex."}
+        - {id: b, text: "$S$ is scale-closed but not convex."}
+        - {id: c, text: "$S$ is convex but not scale-closed."}
+        - {id: d, text: "$S$ is neither."}
+      answer: b
+      hints:
+        - Multiplying a point by $\theta \ge 0$ never changes the signs of its coordinates.
+        - For convexity, try one point from each quadrant, say $(1, 0)$ and $(0, -1)$, and look at their midpoint.
+      explanation: |
+        Scaling by $\theta \ge 0$ keeps the signs of both coordinates, so each quadrant (and so $S$) is scale-closed.
+        But $(1,0)$ and $(0,-1)$ are in $S$ while their midpoint $(\tfrac12, -\tfrac12)$ is in neither quadrant,
+        so $S$ is **not convex**. Scale-closed sets are exactly what the book calls **cones**, and this lesson is about
+        the ones that are also convex.
+
+  # ------------------------------------------------------------------ 2. definitions
+  - id: cones
+    type: read
+    title: Cones and convex cones
+    pages: [25, 26]
+    body: |
+      A set $C$ is a **cone** (or *nonnegative homogeneous*) if
+
+      $$x \in C,\ \theta \ge 0 \;\Longrightarrow\; \theta x \in C.$$
+
+      Taking $\theta = 0$ shows that **every nonempty cone contains $0$**. Geometrically, a cone is a union of rays
+      starting at the origin.
+
+      A **convex cone** is a set that is both convex and a cone. The book's working characterization is
+
+      $$x_1, x_2 \in C,\ \theta_1, \theta_2 \ge 0 \;\Longrightarrow\; \theta_1 x_1 + \theta_2 x_2 \in C.$$
+
+      For two vectors $x_1, x_2$ that are not parallel, the points $\theta_1 x_1 + \theta_2 x_2$ with
+      $\theta_1, \theta_2 \ge 0$ form a two-dimensional *pie slice* with its apex at $0$ and edges through $x_1$ and $x_2$.
+      (If they point the same way you get a ray; if they point in opposite directions, a line through $0$.)
+      You'll prove that the two descriptions of a convex cone agree in a moment.
+
+      As the guess showed, a cone need not be convex: two quadrants glued at the origin form a cone with a
+      "dent" in it.
+
+  - id: cone-widget
+    type: widget
+    title: The pie slice
+    widget: cone
+    params: {x1: [3, 1], x2: [1, 3]}
+    task: |
+      Drag $x_1$ and $x_2$. The shaded slice is every point $\theta_1 x_1 + \theta_2 x_2$ with $\theta_1, \theta_2 \ge 0$.
+      Move the sliders: can you reach a point outside the slice? What happens to the slice when $x_1$ and $x_2$
+      point in *opposite* directions?
+    question:
+      id: co-theta-value
+      kind: numeric
+      prompt: |
+        Let $x_1 = (1, 0)$ and $x_2 = (1, 1)$. Find $\theta_1$ such that $\theta_1 x_1 + \theta_2 x_2 = (3, 1)$ for some $\theta_2$.
+      answer: 2
+      tolerance: 0.000001
+      hints:
+        - The second coordinate involves only $\theta_2$.
+        - "$\\theta_1 x_1 + \\theta_2 x_2 = (\\theta_1 + \\theta_2,\\ \\theta_2)$. Match both coordinates."
+      explanation: |
+        $\theta_1 x_1 + \theta_2 x_2 = (\theta_1 + \theta_2,\ \theta_2)$. The second coordinate gives $\theta_2 = 1$,
+        then the first gives $\theta_1 = 2$. Both are $\ge 0$, so $(3,1)$ is a conic combination of $x_1$ and $x_2$.
+        By contrast, $(-1, 1)$ would need $\theta_1 = -2 < 0$: it is outside the slice.
+
+  # ------------------------------------------------------------------ 3. the characterization, proved
+  - id: char-worked
+    type: worked_example
+    title: "Worked example: convex cone ⇔ closed under θ₁x₁ + θ₂x₂"
+    problem: |
+      Show that a nonempty set $C$ is a convex cone (convex **and** a cone) if and only if
+      $x_1, x_2 \in C$ and $\theta_1, \theta_2 \ge 0$ imply $\theta_1 x_1 + \theta_2 x_2 \in C$.
+    lines:
+      - text: "($\\Leftarrow$) Taking $\\theta_2 = 0$ gives $\\theta_1 x_1 \\in C$ for all $\\theta_1 \\ge 0$, so $C$ is a cone."
+        why: Why is it fine to choose $x_2 = x_1$ here (or any other point of $C$)?
+      - text: Taking $\theta_1 = \theta$, $\theta_2 = 1 - \theta$ with $\theta \in [0, 1]$ gives $\theta x_1 + (1-\theta)x_2 \in C$, so $C$ is convex.
+        why: Why are both coefficients non-negative here?
+      - text: "($\\Rightarrow$) Let $C$ be a convex cone, $x_1, x_2 \\in C$, $\\theta_1, \\theta_2 \\ge 0$, and put $s = \\theta_1 + \\theta_2$."
+      - text: If $s = 0$ then $\theta_1 = \theta_2 = 0$ and the combination is $0$, which is in $C$ because $C$ is a nonempty cone.
+        why: Why must both coefficients be zero when their sum is zero?
+      - text: If $s > 0$, write $\theta_1 x_1 + \theta_2 x_2 = s\left(\tfrac{\theta_1}{s} x_1 + \tfrac{\theta_2}{s} x_2\right)$.
+      - text: The bracket is a convex combination ($\tfrac{\theta_1}{s}, \tfrac{\theta_2}{s} \ge 0$, sum $1$), so it lies in $C$ by convexity. Scaling by $s > 0$ keeps it in $C$ because $C$ is a cone. ∎
+        why: Which half of "convex cone" did each of the two steps use?
+
+  - id: combos-check
+    type: question
+    title: Quick check
+    question:
+      id: co-conic-def
+      kind: mcq
+      prompt: A point $\theta_1 x_1 + \dots + \theta_k x_k$ is a **conic combination** of $x_1, \dots, x_k$ when the coefficients satisfy…
+      options:
+        - {id: a, text: "$\\theta_i \\ge 0$ for all $i$ (nothing else)"}
+        - {id: b, text: "$\\theta_1 + \\dots + \\theta_k = 1$ (nothing else)"}
+        - {id: c, text: "$\\theta_i \\ge 0$ and $\\theta_1 + \\dots + \\theta_k = 1$"}
+        - {id: d, text: "no conditions"}
+      answer: a
+      hints:
+        - Each kind of combination has its own coefficient conditions. Which one drops the "sum to one" condition but keeps signs?
+      explanation: |
+        Conic (or *nonnegative linear*) combinations need only $\theta_i \ge 0$. Adding $\sum_i \theta_i = 1$ gives
+        convex combinations (option c); $\sum_i \theta_i = 1$ alone gives affine combinations (option b); no
+        conditions gives linear combinations (option d).
+
+  # ------------------------------------------------------------------ 4. hulls and examples
+  - id: hulls
+    type: read
+    title: Conic hulls, and a family portrait
+    pages: [25, 27]
+    body: |
+      If $x_1, \dots, x_k$ lie in a convex cone $C$, every conic combination of them is in $C$. Conversely, a set is
+      a convex cone **if and only if** it contains all conic combinations of its elements.
+
+      The **conic hull** of a set $C$ is the set of all conic combinations of points of $C$:
+
+      $$\{\theta_1 x_1 + \dots + \theta_k x_k \mid x_i \in C,\ \theta_i \ge 0,\ i = 1, \dots, k\}.$$
+
+      It is the **smallest convex cone that contains $C$**.
+
+      Some examples from the start of §2.2:
+
+      - Any **subspace** is a convex cone (and affine). A **line through $0$** is a subspace, so it is a convex cone too.
+      - A **ray** $\{x_0 + \theta v \mid \theta \ge 0\}$ with $v \ne 0$ is convex. It is a convex cone when its
+        base is $x_0 = 0$.
+      - The **nonnegative orthant** $\mathbf{R}^n_+ = \{x \mid x_i \ge 0,\ i = 1,\dots,n\}$ is a convex cone
+        (you'll prove this next).
+
+      | combination | conditions on $\theta$ | the hull of $C$ is the smallest… containing $C$ |
+      |---|---|---|
+      | linear | none | subspace |
+      | affine | $\sum \theta_i = 1$ | affine set |
+      | convex | $\sum \theta_i = 1,\ \theta_i \ge 0$ | convex set |
+      | conic | $\theta_i \ge 0$ | convex cone |
+
+  - id: orthant-faded
+    type: faded_example
+    title: "Your turn, with scaffolding: the orthant is a convex cone"
+    problem: |
+      Show that $\mathbf{R}^n_+ = \{x \mid x_i \ge 0,\ i = 1, \dots, n\}$ is a convex cone.
+    lines:
+      - text: By the characterization, take $x, y \in \mathbf{R}^n_+$ and $\theta_1, \theta_2 \ge 0$, and let $z = \theta_1 x + \theta_2 y$.
+      - text: For each $i$, $z_i = \theta_1 x_i + \theta_2 y_i$.
+        why: Vector addition and scaling act coordinate by coordinate.
+      - text: $z_i \ge 0$ for every $i$
+        question:
+          id: co-orthant-why
+          kind: mcq
+          prompt: Why is $z_i = \theta_1 x_i + \theta_2 y_i \ge 0$?
+          options:
+            - {id: a, text: "Because $\\theta_1 + \\theta_2 = 1$."}
+            - {id: b, text: "Each product of two non-negative numbers is non-negative, and a sum of non-negative numbers is non-negative."}
+            - {id: c, text: "Because $x_i \\ge y_i$."}
+          answer: b
+          hints:
+            - Which numbers in $\theta_1 x_i + \theta_2 y_i$ do you know the sign of?
+          explanation: |
+            $\theta_1, \theta_2, x_i, y_i$ are all $\ge 0$, so $\theta_1 x_i \ge 0$ and $\theta_2 y_i \ge 0$, and their sum is $\ge 0$.
+            No "sum to one" condition is needed, which is exactly why the orthant is a *cone* and not just convex.
+      - text: Hence $z \in \mathbf{R}^n_+$, so $\mathbf{R}^n_+$ is a convex cone. ∎
+
+  - id: which-cones
+    type: question
+    title: Sort them
+    question:
+      id: co-which-cones
+      kind: multi
+      prompt: Which of these subsets of $\mathbf{R}^2$ are **convex cones**? (Select all that apply.)
+      options:
+        - {id: wedge, text: "$\\{x \\mid x_2 \\ge |x_1|\\}$"}
+        - {id: quadrants, text: "$\\{x \\mid x_1 x_2 \\ge 0\\}$ (first and third quadrants)"}
+        - {id: shifted, text: "$\\{x \\mid x_1 + x_2 \\ge 1\\}$"}
+        - {id: line, text: "$\\{\\theta (1, 2) \\mid \\theta \\in \\mathbf{R}\\}$"}
+        - {id: ray, text: "$\\{(1, 1) + \\theta (1, 0) \\mid \\theta \\ge 0\\}$"}
+      answer: [wedge, line]
+      hints:
+        - A nonempty cone must contain $0$. That rules some out immediately.
+        - "For the wedge: $x_2 \\ge |x_1|$ means $x_2 \\ge x_1$ and $x_2 \\ge -x_1$."
+      explanation: |
+        **Wedge:** $x_2 \ge |x_1|$ is the same as $x_2 - x_1 \ge 0$ and $x_2 + x_1 \ge 0$. Both are preserved by
+        $\theta_1 x + \theta_2 y$ with $\theta_i \ge 0$ (same argument as the orthant), so it's a convex cone.
+        **Line through 0:** a subspace, so a convex cone.
+        **Quadrants:** a cone, but not convex (the guess at the start).
+        **Shifted halfplane** and the **ray based at $(1,1)$**: neither contains $0$, so neither is a cone.
+
+  - id: intersection-proof
+    type: question
+    title: Prove it yourself
+    question:
+      id: co-intersection-proof
+      kind: proof
+      prompt: |
+        Prove: if $C$ and $D$ are convex cones in $\mathbf{R}^n$, then $C \cap D$ is a convex cone.
+        Use the two-point characterization.
+      rubric:
+        - "Starts from arbitrary $x_1, x_2 \\in C \\cap D$ and arbitrary $\\theta_1, \\theta_2 \\ge 0$."
+        - "Uses that $C$ is a convex cone to get $\\theta_1 x_1 + \\theta_2 x_2 \\in C$."
+        - "Does the same for $D$."
+        - "Concludes the combination is in $C \\cap D$, so $C \\cap D$ is a convex cone."
+      model_answer: |
+        Let $x_1, x_2 \in C \cap D$ and $\theta_1, \theta_2 \ge 0$, and put $z = \theta_1 x_1 + \theta_2 x_2$.
+        Since $x_1, x_2 \in C$ and $C$ is a convex cone, $z \in C$. Likewise $z \in D$. So $z \in C \cap D$,
+        and by the characterization $C \cap D$ is a convex cone. ∎
+        (If $C \cap D$ is empty the statement holds trivially, since the characterization is then vacuous.)
+      hints:
+        - It's the same shape as the intersection proof for convex sets, with a different combination.
+      explanation: Compare with the model answer. The structure is identical to the convex-set case; only the coefficient conditions change.
+
+  # ------------------------------------------------------------------ 5. code
+  - id: code
+    type: code
+    title: "Code it: is a point in the cone generated by some vectors?"
+    exercise: cs02-cone-membership
+    intro: |
+      The conic hull of finitely many vectors is a convex cone. Deciding whether $p$ lies in it, and finding the
+      closest point if not, is again a small convex problem. Only the constraints change from the hull exercise:
+      which one do you drop?
+
+  # ------------------------------------------------------------------ 6. exit quiz
+  - id: exit
+    type: exit_quiz
+    title: Exit quiz
+    questions:
+      - id: co-exit-zero
+        kind: mcq
+        prompt: Every **nonempty** cone $C$ must contain…
+        options:
+          - {id: a, text: "the origin $0$"}
+          - {id: b, text: "a whole line through $0$"}
+          - {id: c, text: "the nonnegative orthant"}
+          - {id: d, text: "nothing in particular"}
+        answer: a
+        hints:
+          - Use the definition with a particular value of $\theta$.
+        explanation: Take any $x \in C$ and $\theta = 0$; then $0 = 0 \cdot x \in C$. A ray from the origin is a cone containing no whole line, so (b) fails.
+      - id: co-exit-theta
+        kind: numeric
+        prompt: Let $x_1 = (2, 0)$ and $x_2 = (0, 1)$. If $\theta_1 x_1 + \theta_2 x_2 = (3,\ 0.5)$, what is $\theta_1$?
+        answer: 1.5
+        tolerance: 0.000001
+        hints:
+          - Only $x_1$ contributes to the first coordinate.
+        explanation: First coordinate $2\theta_1 = 3$ gives $\theta_1 = 1.5$ (and $\theta_2 = 0.5$). Both are $\ge 0$, so the point is a conic combination.
+      - id: co-exit-which
+        kind: multi
+        prompt: Which of these are **convex cones** in $\mathbf{R}^2$? (Select all that apply.)
+        options:
+          - {id: origin, text: "$\\{0\\}$"}
+          - {id: plane, text: "$\\mathbf{R}^2$"}
+          - {id: axis, text: "$\\{x \\mid x_1 = 0\\}$"}
+          - {id: quadrants, text: "$\\{x \\mid x_1 x_2 \\ge 0\\}$"}
+          - {id: disk, text: "$\\{x \\mid \\|x\\|_2 \\le 1\\}$"}
+        answer: [origin, plane, axis]
+        hints:
+          - Check "contains $0$", then "closed under scaling", then convexity.
+        explanation: |
+          $\{0\}$, $\mathbf{R}^2$ and the $x_2$-axis are subspaces, hence convex cones. The two quadrants form a cone that
+          is not convex. The disk is convex but not a cone: $(1,0)$ is in it but $2 \cdot (1,0)$ is not.
+      - id: co-exit-conic-not-convex
+        kind: mcq
+        prompt: Which is a **conic** combination of $x_1, x_2, x_3$ but **not** a convex combination?
+        options:
+          - {id: a, text: "$0.5 x_1 + 0.5 x_2$"}
+          - {id: b, text: "$2 x_1 + 0 x_2 + x_3$"}
+          - {id: c, text: "$x_1 - x_2$"}
+          - {id: d, text: "$0.2 x_1 + 0.3 x_2 + 0.5 x_3$"}
+        answer: b
+        hints:
+          - Check the signs first, then the sum.
+        explanation: "(b) has non-negative coefficients summing to $3 \\ne 1$: conic, not convex. (a) and (d) are convex (so also conic); (c) has a negative coefficient, so it is neither."
+      - id: co-exit-hull
+        kind: mcq
+        prompt: The **conic hull** of $\{(1, 0),\ (0, 1)\}$ in $\mathbf{R}^2$ is…
+        options:
+          - {id: a, text: "the segment between $(1,0)$ and $(0,1)$"}
+          - {id: b, text: "the nonnegative quadrant $\\mathbf{R}^2_+$"}
+          - {id: c, text: "the line $x_1 + x_2 = 1$"}
+          - {id: d, text: "all of $\\mathbf{R}^2$"}
+        answer: b
+        hints:
+          - "$\\theta_1 (1,0) + \\theta_2 (0,1) = (\\theta_1, \\theta_2)$ with $\\theta_1, \\theta_2 \\ge 0$."
+        explanation: |
+          Conic combinations are $(\theta_1, \theta_2)$ with $\theta_i \ge 0$: the quadrant. For comparison, (a) is the
+          convex hull, (c) the affine hull, and (d) the linear span of the same two points.

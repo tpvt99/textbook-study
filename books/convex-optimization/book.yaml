@@ -1,0 +1,15 @@
+slug: convex-optimization
+title: Convex Optimization
+authors: [Stephen Boyd, Lieven Vandenberghe]
+pdf: source/convex-optimization-boyd-vandenberghe.pdf
+pdf_page_offset: 14          # PDF page = book page + 14 (book p. 21 = PDF p. 35)
+homepage: https://web.stanford.edu/~boyd/cvxbook/
+code_language: python
+gate:
+  passes: 2                  # unaided exit-quiz passes on different days to master a topic
+  threshold: 0.8
+chapters:
+  - {number: 2, title: Convex sets, pages: [21, 66]}
+  - {number: 3, title: Convex functions, pages: [67, 126]}
+  - {number: 4, title: Convex optimization problems, pages: [127, 214]}
+  - {number: 5, title: Duality, pages: [215, 290]}
