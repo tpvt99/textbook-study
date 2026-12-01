@@ -33,8 +33,8 @@ export async function renderSyllabus(book, opts = {}) {
   el.innerHTML = `
     <div class="syl-head">
       <a href="/map/${esc(book)}" data-link class="syl-book">${esc(g.book.title)}</a>
-      <div class="syl-progress" role="img" aria-label="${passed} of ${g.topics.length} topics passed">
-        <span style="width:${(100 * passed) / g.topics.length}%"></span></div>
+      <div class="syl-elev" role="img" aria-label="${passed} of ${g.topics.length} topics passed">
+        ${g.topics.map((t) => `<i data-status="${t.status}"></i>`).join("")}</div>
       <p class="meta">${passed} of ${g.topics.length} topics passed</p>
     </div>
     ${Object.entries(byChapter).map(([ch, list]) => `

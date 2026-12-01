@@ -1,36 +1,38 @@
-/* Tokens ------------------------------------------------------------------ */
+/* Tokens: "Atlas". One visual language: the elevation ramp. A topic's status is its elevation,
+   and the same five colours mark progress everywhere (outline, map, step bar, heat-map). */
 :root {
-  --vellum: #eef2f5;      /* page: drafting vellum */
-  --sheet: #ffffff;       /* the working surface */
-  --ink: #16213a;         /* text, strokes */
-  --graphite: #5a6577;    /* secondary text */
-  --rule: #d3dbe3;        /* hairlines, grid */
-  --inside: #0e7c6b;      /* in the set / correct */
-  --inside-wash: #e3f3ef;
-  --outside: #c2410c;     /* leaves the set / wrong */
-  --outside-wash: #fbebe3;
-  --serif: "Literata", "Iowan Old Style", Georgia, serif;
-  --sans: "Schibsted Grotesk", system-ui, sans-serif;
+  --vellum: #f7f9fc;      /* panels, quiet fills */
+  --sheet: #ffffff;       /* pages */
+  --ink: #0e1726;         /* text, strokes */
+  --graphite: #5a6578;    /* secondary text (passes 4.5:1 on white) */
+  --rule: #e5e9f0;        /* hairlines */
+  --e1: #1e2a78;          /* elevation 1: deep */
+  --e2: #1f6fb2;          /* elevation 2 */
+  --e3: #12a3a0;          /* elevation 3 */
+  --e4: #5cc98a;          /* elevation 4 */
+  --e5: #c8e26a;          /* elevation 5: summit */
+  --inside: #0e7e7b;      /* in the set / correct (teal, darkened for text contrast) */
+  --inside-wash: #e3f5f4;
+  --outside: #d2491d;     /* leaves the set / wrong */
+  --outside-wash: #fcece5;
+  --display: "Fraunces", "Iowan Old Style", Georgia, serif;
+  --serif: "Fraunces", "Iowan Old Style", Georgia, serif;   /* kept for older rules: headings only */
+  --sans: "Figtree", system-ui, -apple-system, "Segoe UI", sans-serif;
   --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
   --measure: 68ch;
-  --r: 6px;
+  --r: 8px;
   --step-0: 1.0625rem;  /* body 17px */
-  --step-1: 1.25rem;
-  --step-2: 1.6rem;
-  --step-3: 2.3rem;
+  --step-1: 1.3125rem;  /* 21px */
+  --step-2: 1.75rem;    /* 28px */
+  --step-3: 2.625rem;   /* 42px */
 }
 
 *, *::before, *::after { box-sizing: border-box; }
 [hidden] { display: none !important; }
 html { -webkit-text-size-adjust: 100%; }
 body {
-  margin: 0; background: var(--vellum); color: var(--ink);
-  font: 400 var(--step-0)/1.6 var(--serif);
-  background-image:
-    linear-gradient(var(--rule) 1px, transparent 1px),
-    linear-gradient(90deg, var(--rule) 1px, transparent 1px);
-  background-size: 32px 32px;
-  background-attachment: fixed;
+  margin: 0; background: var(--sheet); color: var(--ink);
+  font: 400 var(--step-0)/1.65 var(--sans);
 }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
 
@@ -38,8 +40,8 @@ a { color: var(--ink); text-decoration-thickness: 1px; text-underline-offset: 3p
 :focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; border-radius: 2px; }
 .skip { position: absolute; left: -999px; }
 .skip:focus { left: 1rem; top: 1rem; background: var(--sheet); padding: .5rem 1rem; z-index: 10; }
-h1, h2, h3 { font-family: var(--serif); font-weight: 600; line-height: 1.2; margin: 0 0 .5em; }
-h1 { font-size: var(--step-3); letter-spacing: -0.01em; }
+h1, h2, h3 { font-family: var(--display); font-weight: 650; line-height: 1.15; margin: 0 0 .5em; font-optical-sizing: auto; }
+h1 { font-size: var(--step-3); letter-spacing: -0.015em; }
 h2 { font-size: var(--step-2); }
 h3 { font-size: var(--step-1); }
 p { margin: 0 0 1em; }
@@ -378,3 +380,84 @@ body.tutor-collapsed .tutor-strip { display: flex; }
     padding: .75rem 1.15rem !important; box-shadow: 0 6px 18px rgba(22, 33, 58, .25); }
   body.tutor-open .tutor-toggle { display: none; }
 }
+
+
+/* ======================================================================= Atlas */
+.rail { background: linear-gradient(180deg, var(--e1) 0%, var(--e2) 40%, var(--e3) 70%, var(--e4) 92%, var(--e5) 100%); }
+.rail a, .rail button { color: rgba(255,255,255,.82); }
+.rail a:hover, .rail button:hover { color: #fff; }
+.rail a[aria-current="page"] { color: #fff; background: rgba(255,255,255,.18); }
+.rail .brand svg { width: 38px; height: 38px; fill: none; stroke: none; }
+.badge { background: #fff; color: var(--e1); font-weight: 700; }
+main { background: var(--sheet); }
+.sheet { border-color: var(--rule); border-radius: 12px; }
+.lesson-page .sheet { border: 0; padding-inline: 0; background: transparent; }
+.btn { border-radius: 8px; font-weight: 600; }
+.btn:hover { background: #1d2a40; }
+.seg button[aria-pressed="true"] { background: var(--e1); color: #fff; }
+.opt { border-color: #d3dae5; border-radius: 10px; }
+.opt.is-right { border-color: var(--e3); background: var(--inside-wash); }
+.feedback.ok { border-color: var(--e3); }
+.feedback.ok h4 { color: var(--inside); }
+.prose, .q-prompt, .card-face, .card-back, .proof, .task, .msg { font-family: var(--sans); }
+.task { border-left-color: var(--e2); }
+.proof .why { font-family: var(--sans); font-style: italic; }
+.step-kicker { color: var(--graphite); font-weight: 500; }
+
+/* status = elevation: the same scale in the outline glyphs and the map */
+.glyph polygon { stroke: var(--ink); stroke-width: 1.6; fill: #fff; }
+.glyph[data-status="locked"] polygon { stroke: #aeb7c6; stroke-dasharray: 2.5 2.5; fill: none; }
+.glyph[data-status="available"] polygon { stroke: var(--e1); fill: #fff; }
+.glyph[data-status="learning"] polygon { fill: var(--e2); stroke: var(--e2); }
+.glyph[data-status="practising"] polygon { fill: var(--e3); stroke: var(--e3); }
+.glyph[data-status="mastered"] polygon { fill: var(--e4); stroke: var(--e4); }
+.map-node .shape { stroke: var(--e1); }
+.map-node[data-status="locked"] .shape { stroke: #aeb7c6; fill: #fff; }
+.map-node[data-status="learning"] .shape { fill: #e8f1fa; stroke: var(--e2); }
+.map-node[data-status="practising"] .shape { fill: var(--e3); stroke: var(--e3); }
+.map-node[data-status="practising"] text { fill: #fff; }
+.map-node[data-status="mastered"] .shape { fill: var(--e4); stroke: var(--e4); }
+.map-node[data-status="mastered"] text { fill: var(--ink); }
+.legend .l-learning::before { background: #e8f1fa; border-color: var(--e2); }
+.legend .l-practising::before { background: var(--e3); border-color: var(--e3); }
+.legend .l-mastered::before { background: var(--e4); border-color: var(--e4); }
+.map-wrap { background: var(--vellum); border: 0; border-radius: 14px; }
+
+/* outline: one segment per topic, coloured by that topic's elevation */
+.syllabus { background: var(--vellum); }
+.syl-book { font-family: var(--display); font-weight: 650; }
+.syl-chapter h2 { font-family: var(--display); }
+.syl-current > a, .syl-topic > a:hover { background: #fff; box-shadow: 0 1px 0 var(--rule); }
+.syl-steps .current button { background: #e8f1fa; }
+.syl-steps .done .n { background: var(--e3); border-color: var(--e3); }
+.syl-elev { display: flex; gap: 3px; }
+.syl-elev i { flex: 1; height: 8px; border-radius: 2px; background: var(--rule); }
+.syl-elev i[data-status="learning"] { background: var(--e2); }
+.syl-elev i[data-status="practising"] { background: var(--e3); }
+.syl-elev i[data-status="mastered"] { background: var(--e4); }
+
+/* lesson step bar: done steps climb the ramp */
+.stepbar { display: flex; gap: 3px; max-width: 460px; margin-top: .4rem; }
+.stepbar i { flex: 1; height: 6px; border-radius: 2px; background: var(--rule); }
+.stepbar i.cur { background: #fff; box-shadow: inset 0 0 0 1.5px var(--e1); }
+.lesson-top { grid-template-columns: 1fr; }
+
+/* Today: faint contour lines behind the headline (the only decoration on the page) */
+.today-head { position: relative; isolation: isolate; }
+.today-head .contours { position: absolute; right: 0; top: -50px; max-width: 100%; width: 520px; height: 300px; z-index: -1; pointer-events: none; }
+.today-head .contours ellipse { fill: none; stroke: var(--rule); stroke-width: 1.2; }
+.facts { border-radius: 12px; }
+.facts strong { font-family: var(--display); }
+.heat i[data-l="1"] { background: var(--e5); } .heat i[data-l="2"] { background: var(--e3); } .heat i[data-l="3"] { background: var(--e1); }
+.bar > i { background: linear-gradient(90deg, var(--e1), var(--e3)); }
+
+/* widgets and tutor in the Atlas palette */
+.widget { background: var(--vellum); border: 0; border-radius: 12px; }
+.widget .hull { fill: rgba(18,163,160,.12); stroke: var(--e3); }
+.widget .mix { fill: var(--e1); }
+.tutor.offline, .tutor.offline .tutor-strip { background: #f2f4f7; }
+.tutor-title h3 { font-family: var(--display); }
+@media (max-width: 900px) {
+  .rail { background: linear-gradient(90deg, var(--e1) 0%, var(--e2) 45%, var(--e3) 75%, var(--e4) 100%); }
+}
+.sync-key { font: 600 1.05rem/1 var(--mono); letter-spacing: .04em; background: var(--vellum); padding: .6rem .8rem; border-radius: 8px; }

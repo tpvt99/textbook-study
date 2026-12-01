@@ -13,3 +13,4 @@ workspace/
 
 # Calendar exports
 *.ics
+dist/

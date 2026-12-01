@@ -1,4 +1,5 @@
-import { api, esc, md, node, pdfLink, ready, toast } from "./util.js";
+import { api, detectLocal, downloadText, engine, esc, isLocal, localStatus, md, node, pdfLink, ready, toast } from "./util.js";
+import { createSync, formatKey, makeKey } from "./sync.js";
 import { renderQuestion } from "./questions.js";
 import { mountWidget } from "./widgets.js";
 import { initTutor, resetContext, setContext } from "./tutor.js";
@@ -41,7 +42,7 @@ async function route() {
 export function go(path) { history.pushState({}, "", path); route(); }
 document.addEventListener("click", (e) => {
   const a = e.target.closest("a[data-link]");
-  if (a && !e.metaKey && !e.ctrlKey && a.origin === location.origin) { e.preventDefault(); go(a.pathname); }
+  if (a && !e.metaKey && !e.ctrlKey && a.origin === location.origin) { e.preventDefault(); go(a.pathname + a.hash); }
 });
 window.addEventListener("popstate", route);
 
@@ -73,12 +74,17 @@ async function viewToday() {
 
   main.innerHTML = `<div class="page">
     <div class="today-head">
+      <svg class="contours" viewBox="0 0 520 300" aria-hidden="true">
+        ${[230, 175, 120, 68].map((rx, k) => `<ellipse cx="300" cy="150" rx="${rx}" ry="${rx * 0.55}" transform="rotate(-12 300 150)"/>`).join("")}
+      </svg>
       <div><p class="meta">${esc(graph.book.title)}</p><h1>${headline}</h1></div>
       <div class="facts">
         <div><strong>${stats.streak}</strong><span>day streak</span></div>
         <div><strong>${stats.due_today}</strong><span>due today</span></div>
         <div><strong>${mastered}/${topics.length}</strong><span>topics mastered</span></div>
       </div>
+      <p class="meta sync-line">${SYNC?.key ? esc(syncStatusText(SYNC.status))
+        : `Studying on more than one device? <a href="/plan#sync" data-link>Turn on sync</a> to share your progress.`}</p>
     </div>
     <section class="sheet next">
       <div>
@@ -197,20 +203,12 @@ async function viewMap(book) {
 }
 
 // ------------------------------------------------------------------ Lesson
-function thetaRail(i, n) {
-  // progress as y = θx1 + (1-θ)x2: x2 = start, x1 = done
-  const theta = n <= 1 ? 1 : i / (n - 1);
-  const X2 = 10, X1 = 290, y = 22, cx = X2 + theta * (X1 - X2);
-  return `<div class="theta" aria-label="Step ${i + 1} of ${n}">
-    <svg viewBox="0 0 300 46" role="img" aria-hidden="true">
-      <line class="line" x1="0" y1="${y}" x2="300" y2="${y}"/>
-      <line class="seg-todo" x1="${X2}" y1="${y}" x2="${X1}" y2="${y}"/>
-      <line class="seg-done" x1="${X2}" y1="${y}" x2="${cx}" y2="${y}"/>
-      <circle class="end" cx="${X2}" cy="${y}" r="5"/><circle class="end" cx="${X1}" cy="${y}" r="5"/>
-      <circle class="y" cx="${cx}" cy="${y}" r="6"/>
-      <text x="${X2}" y="42" text-anchor="middle">x₂</text><text x="${X1}" y="42" text-anchor="middle">x₁</text>
-      <text x="${cx}" y="10" text-anchor="middle">θ = ${theta.toFixed(2)}</text>
-    </svg></div>`;
+const RAMP = ["var(--e1)", "var(--e2)", "var(--e3)", "var(--e4)", "var(--e5)"];
+function stepBar(idx, n, done) {
+  // one segment per step; finished steps climb the elevation ramp, the current one is outlined
+  return `<div class="stepbar" role="img" aria-label="Step ${idx + 1} of ${n}">${Array.from({ length: n }, (_, i) =>
+    done(i) ? `<i style="background:${RAMP[Math.min(4, Math.floor((i / n) * 5))]}"></i>`
+      : `<i class="${i === idx ? "cur" : ""}"></i>`).join("")}</div>`;
 }
 
 const STEP_LABEL = { prequestion: "Guess first", read: "Read", worked_example: "Worked example", faded_example: "Fill the gaps",
@@ -260,8 +258,8 @@ async function viewLesson(book, topic) {
           <p class="meta crumbs"><button type="button" class="outline-btn" data-outline-toggle>Outline</button>
             <a href="/map/${book}" data-link>Map</a> / §${data.topic.sections.join(", §")}</p>
           <h1>${esc(L.title)}</h1>
+          ${stepBar(idx, steps.length, stepDone)}
         </div>
-        ${thetaRail(idx, steps.length)}
       </div>
       <p class="step-kicker">Step ${idx + 1} of ${steps.length} · ${STEP_LABEL[s.type]}</p>
       <article class="sheet" id="step"></article>
@@ -380,21 +378,28 @@ function renderStep(host, s, { book, data, context, record }) {
 
 async function renderExercise(host, s, book) {
   const ex = await api(`/api/books/${book}/exercises/${s.exercise}`);
+  const local = isLocal();
+  const base = `/api/local/books/${book}/exercises/${ex.id}`;
+  let code = ex.code, solutionPath = null;
+  if (local) {
+    try { const c = await api(`${base}/code`); code = c.code; solutionPath = c.solution_path; } catch { /* fall back to the browser copy */ }
+  }
   host.innerHTML = `<h2>${esc(s.title || ex.title)}</h2><div class="prose">${md(s.intro)}</div>
     <details><summary>Task and how it's tested</summary><div class="prose">${md(ex.readme)}</div></details>
     <div class="ex-layout" style="margin-top:1rem">
-      <label for="code" class="meta">solution.py (also on disk at <code>${esc(ex.solution_path)}</code>, so you can use your own editor)</label>
+      <label for="code" class="meta">${solutionPath ? `solution.py (also on disk at <code>${esc(solutionPath)}</code>, so you can use your own editor)`
+        : "solution.py (saved in this browser). To run the tests, download the zip and run <code>pytest</code> in the folder."}</label>
       <textarea id="code" class="code" spellcheck="false"></textarea>
       <div class="row">
-        <button class="btn" data-run>Run tests</button>
-        <button class="btn secondary" data-save>Save</button>
-        <a class="btn quiet" href="/api/books/${book}/exercises/${ex.id}/download">Download as zip</a>
+        ${local ? `<button class="btn" data-run>Run tests</button>` : ""}
+        <button class="btn ${local ? "secondary" : ""}" data-save>Save</button>
+        <a class="btn ${local ? "quiet" : "secondary"}" href="${esc(ex.download_url)}" download>Download as zip</a>
         <button class="btn quiet" data-reset>Reset to starter</button>
       </div>
-      <div data-result>${ex.last_run ? `<p class="meta">Last run: ${ex.last_run.passed}/${ex.last_run.total} tests passed.</p>` : ""}</div>
+      <div data-result></div>
     </div>`;
   const ta = host.querySelector("#code");
-  ta.value = ex.code;
+  ta.value = code;
   ta.addEventListener("keydown", (e) => {
     if (e.key === "Tab" && !e.shiftKey) {
       e.preventDefault();
@@ -403,18 +408,22 @@ async function renderExercise(host, s, book) {
     }
   });
   const result = host.querySelector("[data-result]");
+  const saveCode = async () => {
+    await api(`/api/books/${book}/exercises/${ex.id}`, { method: "PUT", body: { code: ta.value } });  // browser copy (synced)
+    if (local) await api(`${base}/code`, { method: "PUT", body: { code: ta.value } });                // workspace file
+  };
   host.querySelector("[data-save]").addEventListener("click", async () => {
-    try { await api(`/api/books/${book}/exercises/${ex.id}`, { method: "PUT", body: { code: ta.value } }); toast("Saved"); }
-    catch (e) { toast(e.message); }
+    try { await saveCode(); toast("Saved"); } catch (e) { toast(e.message); }
   });
   host.querySelector("[data-reset]").addEventListener("click", () => {
     if (confirm("Replace your code with the starter file? Your current code will be lost unless you copy it.")) ta.value = ex.starter;
   });
-  host.querySelector("[data-run]").addEventListener("click", async (e) => {
+  host.querySelector("[data-run]")?.addEventListener("click", async (e) => {
     const btn = e.currentTarget;
     btn.disabled = true; btn.textContent = "Running…";
     try {
-      const r = await api(`/api/books/${book}/exercises/${ex.id}/run`, { method: "POST", body: { code: ta.value } });
+      await api(`/api/books/${book}/exercises/${ex.id}`, { method: "PUT", body: { code: ta.value } });
+      const r = await api(`${base}/run`, { method: "POST", body: { code: ta.value } });
       result.innerHTML = `<div class="feedback ${r.all_passed ? "ok" : "no"}"><h4>${r.timed_out ? "Timed out" : `${r.passed}/${r.total} tests passed`}</h4>
         ${r.all_passed ? "<p>All tests pass. Now explain to yourself why the constraints are exactly the convex-combination conditions.</p>" : ""}
         <ul class="tests">${r.tests.map((t) => `<li class="${t.passed ? "pass" : "fail"}">${esc(t.name)}${t.message ? `<small>${esc(t.message)}</small>` : ""}</li>`).join("")}</ul>
@@ -574,15 +583,23 @@ async function viewPlan() {
         </section>
         <section class="sheet"><h3>Reminders</h3>
           <p>Add the plan to your calendar as a repeating event with a ${p.alarm_minutes}-minute alert.</p>
-          <div class="row"><a class="btn" href="/api/plan.ics" download>Download .ics</a>
+          <div class="row"><button class="btn" type="button" data-ics>Download .ics</button>
             <a class="btn secondary" href="${esc(view.google_calendar_link)}" target="_blank" rel="noopener">Add to Google Calendar</a></div>
-          <p class="meta" style="margin-top:.75rem">TickTick and Apple Calendar can both import the .ics file. You can also ask Claude Code in the terminal to create the events in your connected TickTick or Google Calendar.</p>
+          <p class="meta" style="margin-top:.75rem">TickTick and Apple Calendar can both import the .ics file.${isLocal() ? " You can also ask Claude Code in the terminal to create the events in your connected TickTick or Google Calendar." : ""}</p>
         </section>
       </div>
+      <section class="sheet" style="margin-top:1.25rem" id="sync-panel" tabindex="-1"></section>
+      <section class="sheet" style="margin-top:1.25rem">
+        <h3>Backup</h3>
+        <p>Your progress is saved in this browser${SYNC && SYNC.key ? " and synced with your key" : ""}. Export a file to keep a backup you control.</p>
+        <div class="row"><button class="btn secondary" type="button" data-export>Export progress</button>
+          <label class="btn quiet" for="import-file">Import progress</label>
+          <input id="import-file" type="file" accept="application/json,.json" hidden></div>
+      </section>
       <section class="sheet danger" style="margin-top:1.25rem">
         <h3>Erase all progress</h3>
-        <p>Deletes every answer, review, exit-quiz result and test run, for all books. Your plan and your code in
-        <code>workspace/</code> are kept, and a backup is saved to <code>progress/backups/</code> first.</p>
+        <p>Deletes every answer, review and exit-quiz result, for all books, in this browser and on every device synced with your key.
+        Your plan and saved code are kept. Export first if you might want it back.</p>
         <form class="row" id="erase-form"><label>Type ERASE to confirm <input type="text" name="confirm" autocomplete="off"></label>
           <button class="btn secondary" type="submit">Erase all progress</button></form>
       </section></div>`;
@@ -590,10 +607,33 @@ async function viewPlan() {
       e.preventDefault();
       try {
         const r = await api("/api/reset-all", { method: "POST", body: { confirm: new FormData(e.target).get("confirm") } });
-        toast(`All progress erased. Backup: ${r.backup}`);
+        toast(r.backup ? `All progress erased. Backup: ${r.backup}` : "All progress erased.");
         refreshBadge();
         e.target.reset();
       } catch (err) { toast(err.message); }
+    });
+    renderSyncPanel(main.querySelector("#sync-panel")).then(() => {
+      if (location.hash === "#sync") main.querySelector("#sync-panel")?.scrollIntoView({ block: "start" });
+    });
+    main.querySelector("[data-ics]").addEventListener("click", async () => {
+      try { downloadText("study-plan.ics", await api("/api/plan.ics"), "text/calendar"); }
+      catch (err) { toast(err.message); }
+    });
+    main.querySelector("[data-export]")?.addEventListener("click", async () => {
+      const e = await engine();
+      downloadText(`study-progress-${new Date().toISOString().slice(0, 10)}.json`, e.exportProgress(), "application/json");
+    });
+    main.querySelector("#import-file")?.addEventListener("change", async (ev) => {
+      const file = ev.target.files[0];
+      if (!file) return;
+      if (!confirm("Replace the progress in this browser with the file's progress?")) { ev.target.value = ""; return; }
+      try {
+        const e = await engine();
+        const r = e.importProgress(await file.text());
+        toast(`Progress imported: ${r.attempts} answers, ${r.cards} review cards.`);
+        render(); refreshBadge();
+      } catch (err) { toast(err.message); }
+      ev.target.value = "";
     });
     main.querySelector("#plan-form").addEventListener("submit", async (e) => {
       e.preventDefault();
@@ -612,8 +652,83 @@ async function viewPlan() {
   render();
 }
 
+// ------------------------------------------------------------------ sync across devices
+let SYNC = null;
+async function startSync() {
+  const base = isLocal() ? (localStatus().sync_url || "") : "";
+  SYNC = createSync({ engine: await engine(), base });
+  SYNC.onRemoteChange(() => {
+    refreshBadge();
+    // Re-draw pages that only show progress; never pull a lesson or review out from under you mid-answer.
+    if (/^\/($|map\/|plan$)/.test(location.pathname)) route();
+    else toast("Progress from your other device was merged.");
+  });
+  if (SYNC.key) SYNC.syncNow();
+  window.addEventListener("focus", () => SYNC.key && SYNC.syncNow());
+  window.addEventListener("online", () => SYNC.key && SYNC.syncNow());
+  document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden") SYNC.flush(); });
+}
+
+function syncStatusText(s) {
+  if (s.state === "syncing") return "Syncing…";
+  if (s.state === "error") return s.message;
+  if (s.state === "ok" && s.at) return `Synced ${new Date(s.at).toLocaleString(undefined, { hour: "2-digit", minute: "2-digit", day: "numeric", month: "short" })}.`;
+  return "Not synced yet.";
+}
+
+async function renderSyncPanel(el) {
+  if (!el || !SYNC) return;
+  const available = await SYNC.health();
+  if (!SYNC.key) {
+    el.innerHTML = `<h3>Sync across devices</h3>
+      <p>Study on your laptop and your phone with the same progress. No account: this device gets a private <b>sync key</b>.
+      Enter the same key on your other devices. Anyone with the key can see and change this progress, so keep it like a password.</p>
+      ${available ? `<div class="row"><button class="btn" type="button" data-sync-new>Turn on sync</button></div>
+      <form class="row" data-sync-use style="margin-top:.9rem"><label for="sync-key-in">Have a key from another device?</label>
+        <input id="sync-key-in" type="text" autocomplete="off" spellcheck="false" placeholder="ABCDE-FGHIJ-…" style="min-width:16rem">
+        <button class="btn secondary" type="submit">Use this key</button></form>`
+      : `<p class="meta">Sync isn't available on this site right now.</p>`}`;
+    el.querySelector("[data-sync-new]")?.addEventListener("click", async () => {
+      await SYNC.useKey(makeKey()); renderSyncPanel(el);
+    });
+    el.querySelector("[data-sync-use]")?.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      try { await SYNC.useKey(el.querySelector("#sync-key-in").value); toast("Sync is on. Progress merged."); renderSyncPanel(el); }
+      catch (err) { toast(err.message); }
+    });
+    return;
+  }
+  const s = SYNC.status;
+  el.innerHTML = `<h3>Sync across devices</h3>
+    <p>On. Enter this key on your other devices to share progress. Keep it private.</p>
+    <div class="row"><code class="sync-key" data-key hidden>${formatKey(SYNC.key)}</code>
+      <button class="btn secondary" type="button" data-show>Show key</button>
+      <button class="btn quiet" type="button" data-copy-key>Copy key</button></div>
+    <p class="meta" data-sync-status style="margin-top:.75rem">${esc(syncStatusText(s))}</p>
+    <div class="row"><button class="btn quiet" type="button" data-sync-now>Sync now</button>
+      <button class="btn quiet" type="button" data-sync-off>Turn off on this device</button></div>`;
+  el.querySelector("[data-show]").addEventListener("click", (e) => {
+    const k = el.querySelector("[data-key]"); k.hidden = !k.hidden; e.target.textContent = k.hidden ? "Show key" : "Hide key";
+  });
+  el.querySelector("[data-copy-key]").addEventListener("click", async () => {
+    try { await navigator.clipboard.writeText(formatKey(SYNC.key)); toast("Key copied."); }
+    catch { const k = el.querySelector("[data-key]"); k.hidden = false; toast("Copy the key shown above."); }
+  });
+  el.querySelector("[data-sync-now]").addEventListener("click", () => SYNC.syncNow());
+  el.querySelector("[data-sync-off]").addEventListener("click", () => {
+    if (confirm("Stop syncing on this device? Your progress stays here, and the key keeps working on other devices.")) { SYNC.turnOff(); renderSyncPanel(el); }
+  });
+  const off = SYNC.onStatus((st) => {
+    const p = el.querySelector("[data-sync-status]");
+    if (!p) { off(); return; }
+    p.textContent = syncStatusText(st);
+  });
+}
+
 // ------------------------------------------------------------------ boot
 await ready();
+await detectLocal();
+await startSync();
 initTutor();
 initSyllabusToggle();
 document.querySelector("[data-scrim]").addEventListener("click", () => document.body.classList.remove("syllabus-open", "tutor-open"));

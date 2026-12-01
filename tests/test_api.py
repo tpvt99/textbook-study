@@ -4,7 +4,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from studyengine.tutor import UnavailableTutor
-from studyengine.web.app import create_app
+from studyengine.web.reference_api import create_reference_app as create_app
 from conftest import BOOK, TOPIC, correct_exit_answers
 
 

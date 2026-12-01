@@ -17,12 +17,14 @@ uv run study serve      # then open http://127.0.0.1:8000
 Other commands:
 
 ```bash
-uv run study status     # streak, due cards, topic map
-uv run study due        # today's review queue
-uv run study validate   # check book content after editing
-uv run study ics        # export the study plan as a calendar file
-uv run pytest           # run the test suite
+uv run study validate       # check book content after editing
+uv run study build-static   # build the public site into dist/
+uv run pytest               # run the test suite
 ```
+
+All learning logic (grading, reviews, mastery, plan) runs in the browser, the same code locally and on the public
+site. The local server adds what only your machine can do: running exercise tests, your `workspace/` files, the PDF, and
+the optional AI tutor. Progress is saved in the browser; turn on **sync** (Plan page) to share it across devices.
 
 ## A study session
 1. **Today** shows what's due. Do your **reviews** first (about 15 minutes).
@@ -45,7 +47,7 @@ before you've attempted the question.
 books/<slug>/            content per book (graph, lessons, cards, exercises); PDF in source/ (git-ignored)
 books/_template/         copy this to add a book
 workspace/<slug>/        your exercise solutions (git-ignored)
-progress/study.db        your progress (SQLite, git-ignored; back it up yourself)
+progress/sync.db         local sync storage when you run `study serve` (git-ignored)
 src/studyengine/         engine, CLI, and web app
 tests/                   pytest suite
 ```
@@ -53,6 +55,36 @@ tests/                   pytest suite
 ## Books already implemented
 
 ### 1. Convex Optimzation by Stephen Boyd and Lieven Vandenberghe
+
+## Public website
+
+The same site can be published as static files: the study engine then runs in each visitor's browser and progress is saved
+there (Plan page: Export / Import to move it between devices). Coding exercises are downloaded as a zip and tested locally.
+
+```bash
+PYTHONPATH=src python -m studyengine.static_build --out dist              # build
+PYTHONPATH=src python -m studyengine.static_build --out dist --serve 8770 # build and preview
+```
+
+**Cloudflare Pages** (Workers & Pages → Create → Pages → Connect to Git):
+
+| Setting | Value |
+|---|---|
+| Build command | `pip install pyyaml "pydantic>=2" && PYTHONPATH=src python -m studyengine.static_build --out dist` |
+| Build output directory | `dist` |
+| Environment variable | `PYTHON_VERSION` = `3.12` |
+
+**Sync across devices** (one-time, free tier):
+1. Cloudflare dashboard → **Storage & Databases → D1 → Create database**, name it `study-sync`.
+2. Open it → **Console**, paste the contents of `functions/schema.sql`, run it.
+3. Your Pages project → **Settings → Bindings → Add → D1 database**: variable name `DB`, database `study-sync`. Redeploy.
+
+The sync function is `functions/api/sync/[key].js` (deployed with the site automatically). It stores only a hash of each
+sync key. Locally, `study serve` provides the same sync API (in `progress/sync.db`); set `STUDY_SYNC_URL` to your public
+site's address to sync your local site with your public progress instead.
+
+Every push to `main` rebuilds the site. Tests in `tests/test_static_parity.py` check that the browser engine behaves
+exactly like the Python app.
 
 ## Licence
 

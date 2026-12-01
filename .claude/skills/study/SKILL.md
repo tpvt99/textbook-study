@@ -5,8 +5,9 @@ description: Tutor the user through their textbooks in the terminal using this r
 
 # /study: terminal tutor
 
-This repo is the user's study system. The website (`uv run study serve`) and this skill share one
-backend: content in `books/`, progress in `progress/study.db`, logic in `src/studyengine/`.
+This repo is the user's study system. Content is in `books/`. Learning logic runs in the browser
+(`src/studyengine/web/static/engine/`), and progress lives in the browser and syncs across devices with a sync key,
+so you can't read the user's progress from files. Rely on the context they paste.
 
 ## Always follow the tutor rules
 Read `tutor/TUTOR_RULES.md` first and follow it exactly. The most important rule: **never give a full
@@ -27,11 +28,9 @@ The `attempted` flag comes from the database. If it says `no`, only nudge. To se
 content (including answers, which you must not reveal before an attempt), read
 `books/<book>/lessons/<topic>.yaml`.
 
-## Useful commands (read-only unless the user asks)
-- `uv run study status`: streak, due cards, topic map, next topic.
-- `uv run study due`: today's review queue (fronts only).
+## Useful commands
 - `uv run study validate`: check content after editing lessons.
-- `uv run study ics -o plan.ics`: export the study plan.
+- `uv run study serve`: the local site (with exercise tests, PDF, optional AI tutor).
 
 ## What you may do
 - Explain, question, and check reasoning. Grade a proof against the lesson's rubric when asked,
@@ -41,5 +40,5 @@ content (including answers, which you must not reveal before an attempt), read
 - With the user's go-ahead, create calendar or TickTick events for their study plan through the connected tools.
 
 ## What you must not do
-- Write to `progress/study.db` or fake attempts, reviews or mastery.
+- Fake attempts, reviews or mastery.
 - Reveal `answer`, `explanation` or `model_answer` fields for unattempted questions.

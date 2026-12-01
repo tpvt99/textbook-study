@@ -51,6 +51,13 @@ class TutorContext:
         return "\n".join(lines)
 
 
+def chat_prompt(rules: str, ctx: TutorContext, message: str) -> str:
+    """Prompt to paste into any Claude chat: the tutor rules travel with the question.
+    Must match chatPrompt() in web/static/engine/engine.js (the static site builds the same text)."""
+    return (f"You are my tutor for a textbook study session. Follow these rules exactly:\n\n{rules.strip()}\n\n"
+            f"[context]\n{ctx.render()}\n[/context]\n\n{message}")
+
+
 def terminal_prompt(ctx: TutorContext, message: str) -> str:
     """Prompt the learner can paste into Claude Code to continue in the terminal."""
     return f"/study tutor\n\n[context]\n{ctx.render()}\n[/context]\n\n{message}"

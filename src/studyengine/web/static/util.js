@@ -3,7 +3,40 @@
 export const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) =>
   ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 
+// Learning logic always runs in the browser engine (same code locally and on the public site).
+// The network is only used for local-server extras (/api/local/...) and progress sync (/api/sync/...).
+let LOCAL = null;   // the local server's status, or null on the public (static) site
+export const isLocal = () => LOCAL !== null;
+export const localStatus = () => LOCAL;
+export async function detectLocal() {
+  if (typeof window !== "undefined" && window.STUDY_STATIC) { LOCAL = null; return null; }
+  try {
+    const r = await fetch("/api/local/status");
+    LOCAL = r.ok ? await r.json() : null;
+  } catch { LOCAL = null; }
+  return LOCAL;
+}
+let enginePromise = null;
+export function engine() {
+  if (!enginePromise) {
+    enginePromise = (async () => {
+      const [{ createEngine }, library] = await Promise.all([
+        import("./engine/engine.js"),
+        fetch("/data/library.json").then((r) => { if (!r.ok) throw new Error("Couldn't load the course data."); return r.json(); }),
+      ]);
+      return createEngine({ library });
+    })();
+  }
+  return enginePromise;
+}
+
+const NETWORK = ["/api/local/", "/api/sync/"];
 export async function api(path, { method = "GET", body } = {}) {
+  if (!NETWORK.some((p) => path.startsWith(p))) {
+    const e = await engine();
+    try { return structuredClone(e.handle(method, path, body)); }
+    catch (err) { const x = new Error(err.message); x.status = err.status || 500; throw x; }
+  }
   const r = await fetch(path, {
     method, headers: body !== undefined ? { "Content-Type": "application/json" } : {},
     body: body !== undefined ? JSON.stringify(body) : undefined,
@@ -74,5 +107,14 @@ export function node(markup) {
   return t.content.firstElementChild;
 }
 
+// The PDF is only on your own machine, so the public site links to no PDF.
 export const pdfLink = (book, pages, offset) =>
-  pages ? `/api/books/${encodeURIComponent(book)}/pdf#page=${pages[0] + offset}` : null;
+  pages && isLocal() ? `/api/books/${encodeURIComponent(book)}/pdf#page=${pages[0] + offset}` : null;
+
+export function downloadText(filename, text, type = "text/plain") {
+  const url = URL.createObjectURL(new Blob([text], { type }));
+  const a = document.createElement("a");
+  a.href = url; a.download = filename;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}

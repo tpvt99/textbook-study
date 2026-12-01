@@ -1,0 +1,101 @@
+"""Build the public static site: the same frontend, with the study engine running in the browser.
+
+    PYTHONPATH=src python -m studyengine.static_build --out dist            # build
+    PYTHONPATH=src python -m studyengine.static_build --out dist --serve 8770   # build and preview
+
+Only needs pyyaml and pydantic (no solvers, no server), so it runs in Cloudflare Pages' build step.
+The output has no 404.html on purpose: Cloudflare Pages then serves index.html for every unknown
+path, which is what this single-page app needs.
+"""
+
+from __future__ import annotations
+
+import argparse
+import http.server
+import json
+import shutil
+from functools import partial
+from pathlib import Path
+
+from .content import load_library
+from .exercises import pack_zip
+
+PKG = Path(__file__).parent
+STATIC = PKG / "web" / "static"
+STATIC_FLAG = '<script>window.STUDY_STATIC = true;</script>\n  '
+APP_TAG = '<script type="module" src="/static/app.js"></script>'
+
+
+def library_json(repo: Path) -> dict:
+    lib = load_library(repo / "books")
+    books = {}
+    for slug, b in lib.items():
+        books[slug] = {
+            "book": b.book.model_dump(mode="json"),
+            "topics": [t.model_dump(mode="json") for t in b.topics.values()],
+            "lessons": {tid: lesson.model_dump(mode="json") for tid, lesson in b.lessons.items()},
+            "cards": {cid: c.model_dump(mode="json") for cid, c in b.cards.items()},
+            "exercises": {
+                eid: {"id": e.id, "topic": e.topic, "title": e.title, "readme": e.readme, "starter": e.starter,
+                      "download_url": f"/data/zips/{slug}/{eid}.zip"}
+                for eid, e in b.exercises.items()
+            },
+        }
+    rules = (repo / "tutor" / "TUTOR_RULES.md").read_text(encoding="utf-8")
+    return {"books": books, "tutor_rules": rules}
+
+
+def build(repo: Path, out: Path) -> Path:
+    if out.exists():
+        shutil.rmtree(out)
+    shutil.copytree(STATIC, out / "static", ignore=shutil.ignore_patterns("__pycache__"))
+    index = (STATIC / "index.html").read_text(encoding="utf-8")
+    if APP_TAG not in index:
+        raise SystemExit("index.html no longer loads /static/app.js the expected way; update static_build.APP_TAG")
+    (out / "index.html").write_text(index.replace(APP_TAG, STATIC_FLAG + APP_TAG), encoding="utf-8")
+    (out / "favicon.ico").write_bytes((STATIC / "icon.svg").read_bytes())  # browsers that ask for /favicon.ico
+    data = out / "data"
+    data.mkdir(parents=True)
+    lib = library_json(repo)
+    (data / "library.json").write_text(json.dumps(lib, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
+    loaded = load_library(repo / "books")
+    for slug, b in loaded.items():
+        for eid, e in b.exercises.items():
+            z = data / "zips" / slug / f"{eid}.zip"
+            z.parent.mkdir(parents=True, exist_ok=True)
+            z.write_bytes(pack_zip(e))
+    return out
+
+
+class _SpaHandler(http.server.SimpleHTTPRequestHandler):
+    """Local preview that behaves like Cloudflare Pages: unknown paths get index.html."""
+
+    def send_head(self):
+        path = Path(self.translate_path(self.path))
+        if not path.exists() and not self.path.startswith(("/static/", "/data/")):
+            self.path = "/index.html"
+        return super().send_head()
+
+    def log_message(self, *args):  # keep the preview quiet
+        pass
+
+
+def main(argv: list[str] | None = None) -> int:
+    ap = argparse.ArgumentParser(description="Build the static study site")
+    ap.add_argument("--repo", default=".", help="repo root (contains books/ and tutor/)")
+    ap.add_argument("--out", default="dist")
+    ap.add_argument("--serve", type=int, metavar="PORT", help="serve the build on 127.0.0.1:PORT after building")
+    args = ap.parse_args(argv)
+    out = build(Path(args.repo).resolve(), Path(args.out).resolve())
+    n = len(json.loads((out / "data" / "library.json").read_text())["books"])
+    print(f"built {out} ({n} book{'s' if n != 1 else ''})")
+    if args.serve:
+        handler = partial(_SpaHandler, directory=str(out))
+        with http.server.ThreadingHTTPServer(("127.0.0.1", args.serve), handler) as srv:
+            print(f"preview: http://127.0.0.1:{args.serve}")
+            srv.serve_forever()
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

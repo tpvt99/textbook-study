@@ -1,6 +1,6 @@
 // Tutor panel. The page tells it *where* the learner is; the server works out what they've
 // attempted (so the "no solutions before an attempt" rule can't be bypassed from the browser).
-import { api, esc, md, node, toast } from "./util.js";
+import { api, esc, isLocal, localStatus, md, node, toast } from "./util.js";
 
 let ctx = { book: "convex-optimization" };
 let conversationId = null;
@@ -40,7 +40,8 @@ async function send(text) {
   try {
     const r = await fetch("/api/tutor", {
       method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ ...ctx, message: text, conversation_id: conversationId }),
+      body: JSON.stringify({ message: text, conversation_id: conversationId,
+        context: (await api("/api/tutor/context", { method: "POST", body: { ...ctx, message: text } })).context }),
     });
     if (!r.ok) throw new Error((await r.json().catch(() => ({}))).detail || r.statusText);
     const reader = r.body.getReader();
@@ -85,23 +86,25 @@ function syncToggle() {
 
 export async function initTutor() {
   const aside = el();
-  try { status = await api("/api/tutor/status"); } catch { status = { available: false }; }
+  status = { available: !!localStatus()?.tutor_available };
+  const STATIC = !isLocal();
   const on = status.available;
   aside.classList.toggle("offline", !on);
   aside.innerHTML = `
     <div class="tutor-panel">
       <header>
         <div class="tutor-title"><h3>Tutor</h3>
-          <span class="pill ${on ? "online" : "offline"}">${on ? "Online" : "Offline: no API key"}</span></div>
+          <span class="pill ${on ? "online" : "offline"}">${on ? "Online" : STATIC ? "Copy to Claude" : "Offline: no API key"}</span></div>
         <button class="btn quiet" type="button" data-collapse aria-label="Hide the tutor">Hide</button>
       </header>
       <p class="tutor-ctx" data-ctx></p>
       <div class="msgs" aria-live="polite">${on ? "" : `
         <div class="offline-note">
-          <p>The in-browser tutor needs an Anthropic API key, which is billed per use.</p>
-          <p>You can still ask: write your question below and copy it to Claude Code in the terminal. The copy includes
-          which lesson and question you're on, and whether you've attempted it.</p>
-          <p class="meta">To turn it on, set <code>ANTHROPIC_API_KEY</code> before running <code>uv run study serve</code>.</p>
+          <p>${STATIC ? "This site has no built-in tutor." : "The in-browser tutor needs an Anthropic API key, which is billed per use."}</p>
+          <p>Write your question below and click <b>Copy for Claude</b>, then paste it into a Claude chat. The copy includes the
+          tutor's rules, which lesson and question you're on, and whether you've attempted it, so Claude coaches you instead of
+          giving the answer away.</p>
+          ${STATIC ? "" : `<p class="meta">Or use <b>Copy for terminal</b> with Claude Code in this repo. To turn the built-in tutor on, set <code>ANTHROPIC_API_KEY</code> before running <code>uv run study serve</code>.</p>`}
         </div>`}</div>
       <form>
         <label class="meta" for="tutor-input">${on ? "Ask for a hint, explain your reasoning, or paste your attempt."
@@ -109,7 +112,8 @@ export async function initTutor() {
         <textarea id="tutor-input" required placeholder="I think the union is convex because…"></textarea>
         <div class="row">
           ${on ? `<button class="btn" type="submit">Send</button>` : ""}
-          <button class="btn ${on ? "secondary" : ""}" type="button" data-copy>Copy for terminal</button>
+          <button class="btn ${on ? "secondary" : ""}" type="button" data-copy-chat>Copy for Claude</button>
+          ${STATIC ? "" : `<button class="btn quiet" type="button" data-copy>Copy for terminal</button>`}
         </div>
       </form>
     </div>
@@ -124,7 +128,15 @@ export async function initTutor() {
     if (t && on) { ta.value = ""; send(t); }
   });
   ta.addEventListener("keydown", (e) => { if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) form.requestSubmit(); });
-  aside.querySelector("[data-copy]").addEventListener("click", async () => {
+  aside.querySelector("[data-copy-chat]").addEventListener("click", async () => {
+    const message = ta.value.trim() || "Help me with this.";
+    try {
+      const { prompt } = await api("/api/tutor/chat-prompt", { method: "POST", body: { ...ctx, message } });
+      await navigator.clipboard.writeText(prompt);
+      toast("Copied. Paste it into a Claude chat.");
+    } catch (e) { toast(e.message || "Couldn't copy. Your browser blocked the clipboard."); }
+  });
+  aside.querySelector("[data-copy]")?.addEventListener("click", async () => {
     const message = ta.value.trim() || "Help me with this.";
     try {
       const { prompt } = await api("/api/tutor/terminal-prompt", { method: "POST", body: { ...ctx, message } });

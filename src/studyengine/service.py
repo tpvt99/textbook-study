@@ -345,7 +345,8 @@ class StudyService:
                 "code": sol.read_text(encoding="utf-8"), "starter": e.starter,
                 "solution_path": str(sol.relative_to(self.paths.repo)) if sol.is_relative_to(self.paths.repo) else str(sol),
                 "last_run": None if not runs else {"passed": runs[-1]["passed"], "total": runs[-1]["total"],
-                                                   "ts": runs[-1]["ts"]}}
+                                                   "ts": runs[-1]["ts"]},
+                "download_url": f"/api/books/{slug}/exercises/{e.id}/download", "can_run": True}
 
     def save_exercise(self, slug: str, exercise_id: str, code: str) -> None:
         b = self.book(slug)
