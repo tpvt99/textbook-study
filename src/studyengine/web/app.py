@@ -59,6 +59,14 @@ def create_app(repo: Path, tutor: TutorBackend | None = None, sync_db: Path | No
     sync = SyncStore(sync_db or repo / "progress" / "sync.db")
     app = FastAPI(title="Textbook Study (local)", docs_url="/api/docs", openapi_url="/api/openapi.json")
 
+    @app.middleware("http")
+    async def revalidate(request: Request, call_next):
+        # The site's JS files import each other: a browser must never mix a cached old file with a new one,
+        # so it checks for a newer version on every load (cheap: unchanged files answer 304).
+        response = await call_next(request)
+        response.headers.setdefault("Cache-Control", "no-cache")
+        return response
+
     def library() -> dict[str, LoadedBook]:
         try:
             return load_library(books_dir)

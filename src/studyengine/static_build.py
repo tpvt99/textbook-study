@@ -55,6 +55,9 @@ def build(repo: Path, out: Path) -> Path:
     if APP_TAG not in index:
         raise SystemExit("index.html no longer loads /static/app.js the expected way; update static_build.APP_TAG")
     (out / "index.html").write_text(index.replace(APP_TAG, STATIC_FLAG + APP_TAG), encoding="utf-8")
+    # Cloudflare reads _headers: browsers must revalidate every file, so a new app.js is never paired with a
+    # cached old module it imports (unchanged files still answer 304, so this costs almost nothing).
+    (out / "_headers").write_text("/*\n  Cache-Control: no-cache\n", encoding="utf-8")
     (out / "favicon.ico").write_bytes((STATIC / "icon.svg").read_bytes())  # browsers that ask for /favicon.ico
     data = out / "data"
     data.mkdir(parents=True)

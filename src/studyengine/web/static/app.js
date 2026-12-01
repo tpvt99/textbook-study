@@ -132,76 +132,116 @@ function wrapTitle(t, max = 20) {
 
 async function viewMap(book) {
   const g = await api(`/api/books/${encodeURIComponent(book)}/graph`);
-  // top-to-bottom layout: one row per prerequisite depth, rows centred
-  const rows = {};
-  g.topics.forEach((t) => (rows[t.depth] ||= []).push(t));
-  const nodeW = 196, nodeH = 64, gapX = 28, rowH = 118, pad = 28, top = 40;
-  const maxCols = Math.max(...Object.values(rows).map((r) => r.length));
-  const W = Math.max(pad * 2 + maxCols * nodeW + (maxCols - 1) * gapX, 560);
-  const H = top + pad + Object.keys(rows).length * rowH;
-  const pos = {};
-  Object.entries(rows).forEach(([d, list]) => {
-    const rowW = list.length * nodeW + (list.length - 1) * gapX;
-    list.forEach((t, i) => { pos[t.id] = { x: (W - rowW) / 2 + i * (nodeW + gapX), y: top + d * rowH }; });
-  });
+  const byId = Object.fromEntries(g.topics.map((t) => [t.id, t]));
+  // Layout: chapters stacked top to bottom, each with a heading band; inside a chapter, one row per
+  // prerequisite depth counted within that chapter. Later chapters sit lower, so the map grows downward.
+  const chapters = [...new Set(g.topics.map((t) => t.chapter))].sort((x, y) => x - y);
+  const localDepth = {};
+  const depthOf = (t) => {
+    if (!(t.id in localDepth)) {
+      const inner = t.requires.map((r) => byId[r]).filter((r) => r && r.chapter === t.chapter);
+      localDepth[t.id] = inner.length ? 1 + Math.max(...inner.map(depthOf)) : 0;
+    }
+    return localDepth[t.id];
+  };
+  const nodeW = 164, nodeH = 60, gapX = 14, rowH = 104, pad = 0, band = 56;
+  const rows = [];   // [{ chapter, topics }]
+  for (const c of chapters) {
+    const inCh = g.topics.filter((t) => t.chapter === c);
+    const max = Math.max(...inCh.map(depthOf));
+    for (let d = 0; d <= max; d++) rows.push({ chapter: c, first: d === 0, topics: inCh.filter((t) => depthOf(t) === d) });
+  }
+  const maxCols = Math.max(...rows.map((r) => r.topics.length));
+  const W = Math.max(pad * 2 + maxCols * nodeW + (maxCols - 1) * gapX, 460);
+  const pos = {}, bands = [];
+  let y = 0;
+  for (const r of rows) {
+    if (r.first) { bands.push({ chapter: r.chapter, y }); y += band; }
+    const rowW = r.topics.length * nodeW + (r.topics.length - 1) * gapX;
+    r.topics.forEach((t, i) => { pos[t.id] = { x: (W - rowW) / 2 + i * (nodeW + gapX), y }; });
+    y += rowH;
+  }
+  const H = y;
   // transitive reduction: skip r -> t when r is already reachable through another prerequisite of t
   const req = Object.fromEntries(g.topics.map((t) => [t.id, t.requires]));
   const anc = (id, seen = new Set()) => { for (const r of req[id]) if (!seen.has(r)) { seen.add(r); anc(r, seen); } return seen; };
   const direct = (t) => t.requires.filter((r) => !t.requires.some((o) => o !== r && anc(o).has(r)));
-  const edges = g.topics.flatMap((t) => direct(t).map((r) => {
-    const a = pos[r], b = pos[t.id];
-    const x1 = a.x + nodeW / 2, y1 = a.y + nodeH, x2 = b.x + nodeW / 2, y2 = b.y - 6, my = (y1 + y2) / 2;
+  const edges = g.topics.flatMap((t) => direct(t).filter((r) => pos[r]).map((r) => {
+    const a = pos[r], b2 = pos[t.id];
+    const x1 = a.x + nodeW / 2, y1 = a.y + nodeH, x2 = b2.x + nodeW / 2, y2 = b2.y - 6, my = (y1 + y2) / 2;
     return `<path class="map-edge" d="M${x1},${y1} C${x1},${my} ${x2},${my} ${x2},${y2}" marker-end="url(#arrow)"/>`;
   })).join("");
-  // nodes are slanted quadrilaterals: convex, but every one a little different
   const shape = (i) => { const j = (i * 7) % 5; return `${6 + j},${nodeH} 0,${8 + j} ${nodeW - 10 - j},0 ${nodeW},${nodeH - 10 + j}`; };
-  const chapters = [...new Set(g.topics.map((t) => t.chapter))];
   const nodes = g.topics.map((t, i) => {
-    const { x, y } = pos[t.id];
-    const lines = wrapTitle(t.title, 24);
+    const { x, y: ny } = pos[t.id];
+    const lines = wrapTitle(t.title, 21);
     const label = `${t.title}: ${t.status}${t.has_lesson ? "" : ", no lesson yet"}`;
     const badge = t.status === "practising" || t.status === "mastered" ? `${t.pass_days}/${t.passes_needed} days`
-      : !t.has_lesson ? "lesson soon" : "";
-    return `<g class="map-node" data-status="${t.status}" data-id="${t.id}" transform="translate(${x},${y})" tabindex="0" role="button" aria-label="${esc(label)}">
+      : "";
+    return `<g class="map-node" data-status="${t.status}" data-id="${t.id}" transform="translate(${x},${ny})" tabindex="0" role="button" aria-label="${esc(label)}">
       <polygon class="shape" points="${shape(i)}"/>
       ${lines.map((l, k) => `<text x="${nodeW / 2}" y="${nodeH / 2 + (k - (lines.length - 1) / 2) * 15 + 4}" text-anchor="middle" font-size="13">${esc(l)}</text>`).join("")}
       ${badge ? `<text class="map-badge" x="${nodeW - 4}" y="-6" text-anchor="end">${badge}</text>` : ""}
     </g>`;
   }).join("");
-  const chapterLabel = chapters.map((c) => `Chapter ${c} · ${esc(g.book.chapters.find((x) => x.number === c)?.title || "")}`).join("  ");
+  const bandSvg = bands.map((bd) => {
+    const title = g.book.chapters.find((c) => c.number === bd.chapter)?.title || "";
+    const n = g.topics.filter((t) => t.chapter === bd.chapter);
+    const passed = n.filter((t) => t.status === "practising" || t.status === "mastered").length;
+    return `<g class="map-band"><line x1="0" x2="${W}" y1="${bd.y + 34}" y2="${bd.y + 34}"/>
+      <text x="0" y="${bd.y + 22}" class="map-chapter">Chapter ${bd.chapter} · ${esc(title)}</text>
+      <text x="${W}" y="${bd.y + 22}" text-anchor="end" class="map-chapter-count">${passed}/${n.length} passed</text></g>`;
+  }).join("");
 
   main.innerHTML = `<div class="page map-page">
     <h1>${esc(g.book.title)}</h1>
     <p class="meta">Read top to bottom: arrows go from a topic to the topics it opens. A topic opens once you've passed its
-    prerequisites' exit quizzes without help, and it's mastered after unaided passes on two different days.</p>
-    <div class="map-wrap"><svg viewBox="0 0 ${W} ${H}" role="group" aria-label="Topic map" style="max-width:${W}px">
-      <defs><marker id="arrow" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L8,4 L0,8 Z" fill="#9aa6b4"/></marker></defs>
-      <text class="map-chapter" x="${W / 2}" y="18" text-anchor="middle">${chapterLabel}</text>
-      ${edges}${nodes}</svg></div>
+    prerequisites' exit quizzes without help; it's mastered after unaided passes on two different days.</p>
+    <div class="map-layout">
+      <div class="map-wrap"><svg viewBox="0 -4 ${W} ${H + 8}" role="group" aria-label="Topic map" style="max-width:${W}px">
+        <defs><marker id="arrow" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L8,4 L0,8 Z" fill="#9aa6b4"/></marker></defs>
+        ${bandSvg}${edges}${nodes}</svg></div>
+      <aside class="sheet map-detail" id="detail" aria-live="polite"></aside>
+    </div>
     <div class="legend"><span class="l-locked">Locked</span><span>Open</span><span class="l-learning">In progress</span>
       <span class="l-practising">Passed once</span><span class="l-mastered">Mastered</span></div>
-    <section class="sheet topic-detail" id="detail" hidden></section>
   </div>`;
 
   const detail = main.querySelector("#detail");
-  const show = (id) => {
-    const t = g.topics.find((x) => x.id === id);
-    const req = t.requires.map((r) => g.topics.find((x) => x.id === r).title);
+  const show = (id, { scroll = false } = {}) => {
+    const t = byId[id];
+    main.querySelectorAll(".map-node").forEach((n) => n.classList.toggle("selected", n.dataset.id === id));
+    const reqT = t.requires.map((r) => byId[r]);
+    const opens = g.topics.filter((x) => x.requires.includes(id));
     const link = pdfLink(book, t.pages, g.book.pdf_page_offset);
     let action;
-    if (!t.has_lesson) action = `<p class="meta">The lesson for this topic isn't written yet. You can read §${t.sections.join(", §")} in the book meanwhile.</p>`;
-    else if (t.status === "locked") action = `<p class="meta">Opens after you pass: ${req.map(esc).join(", ")}.</p>`;
-    else action = `<a class="btn" href="/lesson/${book}/${t.id}" data-link>${{ available: "Start lesson", learning: "Continue lesson" }[t.status] || "Open lesson"}</a>`;
-    detail.hidden = false;
-    detail.innerHTML = `<h2>${esc(t.title)}</h2><p>${md(t.summary, { inline: true })}</p>
-      <p class="meta">§${t.sections.join(", §")}${t.pages ? `, book pp. ${t.pages.join("–")}` : ""}${link ? `: <a href="${link}" target="_blank" rel="noopener">open in the PDF</a>` : ""}
-      ${req.length ? `<br>Builds on: ${req.map(esc).join(", ")}` : ""}</p>${action}`;
-    detail.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    if (!t.has_lesson) action = `<p class="meta">This lesson isn't written yet.</p>`;
+    else if (t.status === "locked") action = `<p class="meta">Opens after you pass: ${reqT.filter((r) => !["practising", "mastered"].includes(r.status)).map((r) => esc(r.title)).join(", ")}.</p>`;
+    else action = `<a class="btn" href="/lesson/${book}/${t.id}" data-link>${{ available: "Start lesson", learning: "Continue lesson" }[t.status] || "Review lesson"}</a>`;
+    const statusText = { locked: "Locked", available: "Open", learning: `In progress: step ${t.step + 1} of ${t.steps}`,
+      practising: `Passed once (${t.pass_days}/${t.passes_needed} days)`, mastered: "Mastered" }[t.status];
+    detail.innerHTML = `<p class="meta">Chapter ${t.chapter} · §${t.sections.join(", §")}${t.pages ? ` · pp. ${t.pages.join("–")}` : ""}</p>
+      <h2>${esc(t.title)}</h2>
+      <p class="map-status" data-status="${t.status}">${statusText}</p>
+      <p>${md(t.summary, { inline: true })}</p>
+      ${t.minutes ? `<p class="meta">About ${t.minutes} minutes</p>` : ""}
+      ${action}
+      ${reqT.length ? `<h3>Builds on</h3><ul class="map-rel">${reqT.map((r) => `<li><button type="button" data-goto-topic="${r.id}">${esc(r.title)}</button></li>`).join("")}</ul>` : ""}
+      ${opens.length ? `<h3>Opens</h3><ul class="map-rel">${opens.map((r) => `<li><button type="button" data-goto-topic="${r.id}">${esc(r.title)}</button></li>`).join("")}</ul>` : ""}
+      ${link ? `<p class="meta"><a href="${link}" target="_blank" rel="noopener">Open these pages in the PDF</a></p>` : ""}`;
+    detail.querySelectorAll("[data-goto-topic]").forEach((bt) => bt.addEventListener("click", () => {
+      show(bt.dataset.gotoTopic);
+      main.querySelector(`.map-node[data-id="${bt.dataset.gotoTopic}"]`)?.scrollIntoView({ block: "nearest", behavior: "smooth" });
+    }));
+    if (scroll && window.matchMedia("(max-width: 1100px)").matches) detail.scrollIntoView({ behavior: "smooth", block: "start" });
   };
   main.querySelectorAll(".map-node").forEach((n) => {
-    n.addEventListener("click", () => show(n.dataset.id));
-    n.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); show(n.dataset.id); } });
+    n.addEventListener("click", () => show(n.dataset.id, { scroll: true }));
+    n.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); show(n.dataset.id, { scroll: true }); } });
   });
+  // open on the topic to study next (or the first topic)
+  const next = (await api("/api/stats")).next_topic[book];
+  show(next || g.topics[0].id);
 }
 
 // ------------------------------------------------------------------ Lesson

@@ -57,3 +57,15 @@ def test_tutor_stream_without_key(client):
     with client.stream("POST", "/api/tutor", json={"message": "help", "context": "book: x"}) as r:
         text = "".join(r.iter_text())
     assert "event: meta" in text and "API key" in text and "event: done" in text
+
+
+def test_files_are_revalidated_so_modules_never_mix_versions(client):
+    for path in ["/", "/static/app.js", "/static/tutor.js", "/data/library.json"]:
+        assert client.get(path).headers["cache-control"] in ("no-cache", "no-store"), path
+
+
+def test_static_build_tells_cloudflare_to_revalidate(tmp_path):
+    from studyengine.static_build import build
+    from conftest import REPO
+    out = build(REPO, tmp_path / "dist")
+    assert "Cache-Control: no-cache" in (out / "_headers").read_text()
