@@ -1,5 +1,7 @@
 import { api, detectLocal, downloadText, engine, esc, isLocal, localStatus, md, node, pdfLink, ready, toast } from "./util.js";
 import { createSync, formatKey, makeKey } from "./sync.js";
+import { pythonLoaded, runInBrowser, runSnippet } from "./runner.js";
+import { pythonEditor } from "./editor.js";
 import { renderQuestion } from "./questions.js";
 import { mountWidget } from "./widgets.js";
 import { initTutor, resetContext, setContext } from "./tutor.js";
@@ -384,52 +386,86 @@ async function renderExercise(host, s, book) {
   if (local) {
     try { const c = await api(`${base}/code`); code = c.code; solutionPath = c.solution_path; } catch { /* fall back to the browser copy */ }
   }
+  const playKey = `textbook-study-play:${book}/${ex.id}`;
+  let play = ex.playground;
+  try { play = localStorage.getItem(playKey) ?? ex.playground; } catch { /* storage blocked */ }
   host.innerHTML = `<h2>${esc(s.title || ex.title)}</h2><div class="prose">${md(s.intro)}</div>
     <details><summary>Task and how it's tested</summary><div class="prose">${md(ex.readme)}</div></details>
-    <div class="ex-layout" style="margin-top:1rem">
-      <label for="code" class="meta">${solutionPath ? `solution.py (also on disk at <code>${esc(solutionPath)}</code>, so you can use your own editor)`
-        : "solution.py (saved in this browser). To run the tests, download the zip and run <code>pytest</code> in the folder."}</label>
-      <textarea id="code" class="code" spellcheck="false"></textarea>
-      <div class="row">
-        ${local ? `<button class="btn" data-run>Run tests</button>` : ""}
-        <button class="btn ${local ? "secondary" : ""}" data-save>Save</button>
-        <a class="btn ${local ? "quiet" : "secondary"}" href="${esc(ex.download_url)}" download>Download as zip</a>
+    <div class="ide">
+      <div class="ide-head"><span><b>solution.py</b>${solutionPath ? ` <span class="meta">also at <code>${esc(solutionPath)}</code></span>` : ""}</span>
+        <span class="meta" data-saved></span></div>
+      <textarea id="code" class="code" spellcheck="false" aria-label="solution.py"></textarea>
+      ${ex.playground ? `<div class="ide-head"><span><b>Example</b> <span class="meta">edit freely, then Run</span></span>
+        <button class="btn quiet" type="button" data-play-reset>Restore example</button></div>
+      <textarea id="play" class="code play" spellcheck="false" aria-label="Example code"></textarea>` : ""}
+      <div class="row ide-actions">
+        ${ex.playground ? `<button class="btn secondary" data-play>Run <kbd>${/Mac/.test(navigator.platform) ? "⌘" : "Ctrl"}+Enter</kbd></button>` : ""}
+        <button class="btn" data-run>Submit: run all tests</button>
+        <span class="spacer"></span>
+        <a class="btn quiet" href="${esc(ex.download_url)}" download>Download zip</a>
         <button class="btn quiet" data-reset>Reset to starter</button>
       </div>
-      <div data-result></div>
+      <div class="console" data-result aria-live="polite"><p class="meta">${local ? "Submit runs the tests with your local Python." :
+        "Run and Submit use Python in your browser. The first time loads Python (about 10 s)."}</p></div>
     </div>`;
-  const ta = host.querySelector("#code");
-  ta.value = code;
-  ta.addEventListener("keydown", (e) => {
-    if (e.key === "Tab" && !e.shiftKey) {
-      e.preventDefault();
-      const { selectionStart: a, selectionEnd: b } = ta;
-      ta.setRangeText("    ", a, b, "end");
-    }
-  });
-  const result = host.querySelector("[data-result]");
+  host.querySelector("#code").value = code;
+  if (host.querySelector("#play")) host.querySelector("#play").value = play;
+  const result = host.querySelector("[data-result]"), saved = host.querySelector("[data-saved]");
+  const runBtn = host.querySelector("[data-run]"), playBtn = host.querySelector("[data-play]");
+
+  let saveTimer = null;
   const saveCode = async () => {
-    await api(`/api/books/${book}/exercises/${ex.id}`, { method: "PUT", body: { code: ta.value } });  // browser copy (synced)
-    if (local) await api(`${base}/code`, { method: "PUT", body: { code: ta.value } });                // workspace file
+    await api(`/api/books/${book}/exercises/${ex.id}`, { method: "PUT", body: { code: editor.value } });  // browser copy (synced)
+    if (local) await api(`${base}/code`, { method: "PUT", body: { code: editor.value } });                // workspace file
+    saved.textContent = "Saved";
   };
-  host.querySelector("[data-save]").addEventListener("click", async () => {
-    try { await saveCode(); toast("Saved"); } catch (e) { toast(e.message); }
+  const autosave = () => { saved.textContent = "Editing…"; clearTimeout(saveTimer); saveTimer = setTimeout(() => saveCode().catch((e) => { saved.textContent = e.message; }), 800); };
+
+  const runExample = async () => {
+    if (!playBtn || playBtn.disabled) return;
+    playBtn.disabled = true;
+    result.innerHTML = `<p class="meta">${pythonLoaded() ? "Running…" : "Loading Python…"}</p>`;
+    try {
+      const r = await runSnippet(editor.value, playEditor.value, { onStage: (st) => {
+        result.innerHTML = `<p class="meta">${st === "loading" ? "Loading Python…" : "Running…"}</p>`; } });
+      result.innerHTML = `<div class="console-title ${r.ok ? "ok" : "no"}">${r.timed_out ? "Stopped" : r.ok ? "Example ran" : "Error"}</div>
+        <pre class="console-out">${esc(r.output || "(no output: add print(...) to see values)")}</pre>`;
+    } catch (err) { result.innerHTML = `<p class="error">${esc(err.message)}</p>`; }
+    playBtn.disabled = false;
+  };
+
+  const submit = async () => {
+    if (runBtn.disabled) return;
+    runBtn.disabled = true;
+    result.innerHTML = `<p class="meta">${local || pythonLoaded() ? "Running all tests…" : "Loading Python…"}</p>`;
+    try {
+      clearTimeout(saveTimer); await saveCode();
+      const r = local
+        ? await api(`${base}/run`, { method: "POST", body: { code: editor.value } })
+        : await runInBrowser(book, ex.id, editor.value, {
+            onStage: (st) => { result.innerHTML = `<p class="meta">${st === "loading" ? "Loading Python…" : "Running all tests…"}</p>`; } });
+      result.innerHTML = `<div class="console-title ${r.all_passed ? "ok" : "no"}">${r.timed_out ? "Timed out" : `${r.passed}/${r.total} tests passed`}</div>
+        ${r.all_passed ? "<p>All tests pass. Now explain to yourself why each constraint is there.</p>" : ""}
+        <ul class="tests">${r.tests.map((t) => `<li class="${t.passed ? "pass" : "fail"}">${esc(t.name)}${t.message ? `<small>${esc(t.message)}</small>` : ""}</li>`).join("")}</ul>
+        <details><summary>Full pytest output</summary><pre>${esc(r.output)}</pre></details>`;
+    } catch (err) { result.innerHTML = `<p class="error">${esc(err.message)}</p>`; }
+    runBtn.disabled = false;
+  };
+
+  const editor = await pythonEditor(host.querySelector("#code"), { onRun: () => (playBtn ? runExample() : submit()), onChange: autosave });
+  const playEditor = host.querySelector("#play") ? await pythonEditor(host.querySelector("#play"), {
+    minLines: 8, onRun: runExample,
+    onChange: () => { try { localStorage.setItem(playKey, playEditor.value); } catch { /* storage blocked */ } },
+  }) : null;
+
+  playBtn?.addEventListener("click", runExample);
+  runBtn.addEventListener("click", submit);
+  host.querySelector("[data-play-reset]")?.addEventListener("click", () => {
+    playEditor.value = ex.playground;
+    try { localStorage.removeItem(playKey); } catch { /* storage blocked */ }
   });
   host.querySelector("[data-reset]").addEventListener("click", () => {
-    if (confirm("Replace your code with the starter file? Your current code will be lost unless you copy it.")) ta.value = ex.starter;
-  });
-  host.querySelector("[data-run]")?.addEventListener("click", async (e) => {
-    const btn = e.currentTarget;
-    btn.disabled = true; btn.textContent = "Running…";
-    try {
-      await api(`/api/books/${book}/exercises/${ex.id}`, { method: "PUT", body: { code: ta.value } });
-      const r = await api(`${base}/run`, { method: "POST", body: { code: ta.value } });
-      result.innerHTML = `<div class="feedback ${r.all_passed ? "ok" : "no"}"><h4>${r.timed_out ? "Timed out" : `${r.passed}/${r.total} tests passed`}</h4>
-        ${r.all_passed ? "<p>All tests pass. Now explain to yourself why the constraints are exactly the convex-combination conditions.</p>" : ""}
-        <ul class="tests">${r.tests.map((t) => `<li class="${t.passed ? "pass" : "fail"}">${esc(t.name)}${t.message ? `<small>${esc(t.message)}</small>` : ""}</li>`).join("")}</ul>
-        <details><summary>Full pytest output</summary><pre>${esc(r.output)}</pre></details></div>`;
-    } catch (err) { result.innerHTML = `<p class="error">${esc(err.message)}</p>`; }
-    btn.disabled = false; btn.textContent = "Run tests";
+    if (confirm("Replace your code with the starter file? Your current code will be lost unless you copy it.")) { editor.value = ex.starter; autosave(); }
   });
 }
 

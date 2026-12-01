@@ -689,7 +689,7 @@ export function createEngine({ library, storage = browserStorage(), now = () => 
     if (!e) throw notFound(`unknown exercise ${JSON.stringify(ex)}`);
     const run = state.runs[lkey(slug, ex)] || null;
     return { id: e.id, title: e.title, topic: e.topic, readme: e.readme, code: state.code[lkey(slug, ex)]?.text ?? e.starter,
-      starter: e.starter, solution_path: null, last_run: run, download_url: e.download_url, can_run: false };
+      starter: e.starter, playground: e.playground || "", solution_path: null, last_run: run, download_url: e.download_url, can_run: false };
   };
   H["PUT /api/books/:book/exercises/:ex"] = ({ book: slug, ex }, body) => {
     if (!book(slug).exercises[ex]) throw notFound(ex);

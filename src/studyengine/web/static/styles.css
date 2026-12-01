@@ -461,3 +461,24 @@ main { background: var(--sheet); }
   .rail { background: linear-gradient(90deg, var(--e1) 0%, var(--e2) 45%, var(--e3) 75%, var(--e4) 100%); }
 }
 .sync-key { font: 600 1.05rem/1 var(--mono); letter-spacing: .04em; background: var(--vellum); padding: .6rem .8rem; border-radius: 8px; }
+
+/* exercise IDE */
+.ide { display: grid; gap: .55rem; margin-top: 1rem; }
+.ide-head { display: flex; justify-content: space-between; align-items: center; gap: 1rem; font: 500 .9rem/1.3 var(--sans); margin-top: .35rem; }
+.ide-head code { font-size: .8rem; }
+.ide-actions { margin-top: .25rem; }
+.ide-actions .spacer { flex: 1; }
+.ide kbd { font: 500 .72rem/1 var(--sans); padding: .15rem .35rem; border-radius: 4px; background: var(--vellum); color: var(--graphite); margin-left: .35rem; }
+.code-editor .cm-editor { max-width: 100%; }
+textarea.code.play { min-height: 12rem; }
+.console { border: 1px solid var(--rule); border-radius: 10px; padding: .85rem 1rem; background: var(--vellum); min-height: 3.5rem; }
+.console .meta { margin: 0; }
+.console-title { font: 700 .95rem/1.3 var(--sans); margin-bottom: .4rem; }
+.console-title.ok { color: var(--inside); } .console-title.no { color: var(--outside); }
+.console-out { margin: 0; font: 400 .85rem/1.5 var(--mono); white-space: pre-wrap; max-height: 22rem; overflow: auto; color: var(--ink); }
+/* keep long code lines inside the editor (it scrolls), never widening the page */
+.ide { grid-template-columns: minmax(0, 1fr); }
+.code-editor { min-width: 0; max-width: 100%; }
+.code-editor .cm-editor { font-size: 14px; }
+.code-editor .cm-scroller { overflow: auto; max-height: 30em; }
+.code-editor .cm-content, .code-editor .cm-gutters { font-size: 14px; }

@@ -18,7 +18,7 @@ from functools import partial
 from pathlib import Path
 
 from .content import load_library
-from .exercises import pack_zip
+from .exercises import pack_zip, test_files
 
 PKG = Path(__file__).parent
 STATIC = PKG / "web" / "static"
@@ -37,7 +37,7 @@ def library_json(repo: Path) -> dict:
             "cards": {cid: c.model_dump(mode="json") for cid, c in b.cards.items()},
             "exercises": {
                 eid: {"id": e.id, "topic": e.topic, "title": e.title, "readme": e.readme, "starter": e.starter,
-                      "download_url": f"/data/zips/{slug}/{eid}.zip"}
+                      "playground": e.playground, "download_url": f"/data/zips/{slug}/{eid}.zip"}
                 for eid, e in b.exercises.items()
             },
         }
@@ -64,6 +64,9 @@ def build(repo: Path, out: Path) -> Path:
             z = data / "zips" / slug / f"{eid}.zip"
             z.parent.mkdir(parents=True, exist_ok=True)
             z.write_bytes(pack_zip(e))
+            t = data / "exercises" / slug / f"{eid}.json"      # for "Run tests" in the browser (Pyodide)
+            t.parent.mkdir(parents=True, exist_ok=True)
+            t.write_text(json.dumps({"files": test_files(e)}, ensure_ascii=False), encoding="utf-8")
     return out
 
 

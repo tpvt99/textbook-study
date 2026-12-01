@@ -1,2 +1,11 @@
 topic: cs.hyperplanes
 title: Projections onto hyperplanes and halfspaces
+playground: |
+  import numpy as np
+  from solution import project_onto_hyperplane, project_onto_halfspace, distance_between_parallel, closer_halfspace
+
+  a = np.array([3.0, 4.0])
+  print("projection of 0 onto 3x1 + 4x2 = 10:", project_onto_hyperplane(a, 10.0, np.zeros(2)))   # expect [1.2, 1.6]
+  print("inside point stays put:", project_onto_halfspace(a, 10.0, np.array([0.0, 0.0])))
+  print("distance between x1+2x2+2x3 = 1 and = 7:", distance_between_parallel(np.array([1.0, 2.0, 2.0]), 1.0, 7.0))  # expect 2
+  print("closer to (0,0) than (4,2):", closer_halfspace(np.array([0.0, 0.0]), np.array([4.0, 2.0])))  # expect ((4, 2), 10)

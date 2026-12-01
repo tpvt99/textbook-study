@@ -84,6 +84,12 @@ def create_app(repo: Path, tutor: TutorBackend | None = None, sync_db: Path | No
         return Response(ex.pack_zip(e), media_type="application/zip",
                         headers={"Content-Disposition": f'attachment; filename="{name}"'})
 
+    @app.get("/data/exercises/{book}/{name}")
+    def exercise_tests(book: str, name: str):
+        if not name.endswith(".json"):
+            raise HTTPException(404)
+        return {"files": ex.test_files(exercise(book, name[:-5]))}
+
     # ------------------------------------------------------------------ local extras
     @app.get("/api/local/status")
     def status():

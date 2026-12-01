@@ -121,6 +121,16 @@ def run(exercise: Exercise, solution_dir: Path, timeout_s: float = 60.0) -> RunR
         return RunResult(sum(t.passed for t in tests), len(tests), tests, output[-20000:])
 
 
+def test_files(exercise: Exercise) -> dict[str, str]:
+    """The files a run needs besides the learner's code (tests, data), as text. Never the reference solution."""
+    out: dict[str, str] = {}
+    for item in sorted(exercise.path.rglob("*")):
+        rel = item.relative_to(exercise.path)
+        if item.is_file() and not (set(rel.parts) & EXCLUDE_FROM_RUN):
+            out[rel.as_posix()] = item.read_text(encoding="utf-8")
+    return out
+
+
 def pack_zip(exercise: Exercise) -> bytes:
     """Starter + tests + README as a zip, for working in your own editor."""
     buf = io.BytesIO()

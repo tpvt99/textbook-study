@@ -277,6 +277,7 @@ class Exercise(Strict):
     path: Path
     readme: str
     starter: str
+    playground: str = ""   # example code for "Run": imports from solution and prints results
 
     @field_validator("path")
     @classmethod

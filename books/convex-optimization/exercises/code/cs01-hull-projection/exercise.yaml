@@ -1,2 +1,14 @@
 topic: cs.affine-convex
 title: Project a point onto a convex hull
+playground: |
+  import numpy as np
+  from solution import project_onto_hull, in_hull
+
+  # the unit square, and a point to its right
+  V = np.array([[0, 0], [1, 0], [0, 1], [1, 1]])
+  p = np.array([2.0, 0.5])
+
+  x, theta = project_onto_hull(V, p)
+  print("closest point:", np.round(x, 4))        # expect about [1, 0.5]
+  print("weights:", np.round(theta, 4), "sum =", round(theta.sum(), 6))
+  print("is (0.5, 0.5) in the hull?", in_hull(V, np.array([0.5, 0.5])))
