@@ -42,7 +42,9 @@ def library_json(repo: Path) -> dict:
             },
         }
     rules = (repo / "tutor" / "TUTOR_RULES.md").read_text(encoding="utf-8")
-    return {"books": books, "tutor_rules": rules}
+    chat = repo / "tutor" / "CHAT_TUTOR_RULES.md"
+    return {"books": books, "tutor_rules": rules,
+            "chat_tutor_rules": chat.read_text(encoding="utf-8") if chat.is_file() else rules}
 
 
 def build(repo: Path, out: Path) -> Path:

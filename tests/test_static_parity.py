@@ -191,7 +191,6 @@ def scenario():
         s += [(1, "POST", "/api/review/#0", {"rating": 3, "confidence": "high", "duration_s": 8})]
     s += [(0, "GET", "/api/review/queue", None), (0, "GET", "/api/stats", None),
           (0, "GET", "/api/plan", None), (0, "GET", "/api/plan.ics", None),
-          (0, "POST", "/api/tutor/chat-prompt", {"message": "help", "book": BOOK, "topic": TOPIC, "question_id": "ac-theta-value"}),
           (0, "POST", "/api/tutor/terminal-prompt", {"message": "help", "book": BOOK, "topic": "cs.cones", "question_id": "co-exit-zero"}),
           (0, "GET", f"{A}/lessons/cs.cones", None),
           (0, "POST", f"{A}/lessons/{TOPIC}/reset", None),

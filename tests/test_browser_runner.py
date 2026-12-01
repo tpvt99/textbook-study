@@ -124,5 +124,13 @@ def test_exercise_page_editor_run_and_submit(tmp_path):
             b.wait("/tests passed/.test(document.querySelector('.console-title')?.textContent || '')", timeout=60)
             assert b.js("document.querySelector('.console-title').textContent").startswith("37/37")
             assert b.js("document.querySelector('[data-saved]').textContent") == "Saved"
+            # "Copy for Claude" carries the live code and the latest test results
+            b.js("window.__copied = null; navigator.clipboard.writeText = async (t) => { window.__copied = t; }")
+            b.js("document.querySelector('#tutor-input').value = 'I want to understand the code'")
+            b.js("document.querySelector('[data-copy-chat]').click()")
+            b.wait("window.__copied")
+            copied = b.js("window.__copied")
+            assert "def project_onto_halfspace" in copied and "37/37 tests passed" in copied
+            assert "Exercise task:" in copied and copied.rstrip().endswith("My question: I want to understand the code")
         finally:
             b.close()

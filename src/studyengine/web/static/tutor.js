@@ -12,7 +12,10 @@ export function setContext(next) {
   ctx = { ...ctx, ...next };
   if (changedQuestion) renderContext();
 }
-export function resetContext(base) { ctx = { book: ctx.book, ...base }; renderContext(); }
+export function resetContext(base) { ctx = { book: ctx.book, ...base }; provider = null; renderContext(); }
+// The current page can add live details (e.g. the exercise's code and latest output) to "Copy for Claude".
+let provider = null;
+export function setContextProvider(fn) { provider = fn; }
 
 function el() { return document.getElementById("tutor"); }
 
@@ -131,7 +134,7 @@ export async function initTutor() {
   aside.querySelector("[data-copy-chat]").addEventListener("click", async () => {
     const message = ta.value.trim() || "Help me with this.";
     try {
-      const { prompt } = await api("/api/tutor/chat-prompt", { method: "POST", body: { ...ctx, message } });
+      const { prompt } = await api("/api/tutor/chat-prompt", { method: "POST", body: { ...ctx, ...(provider?.() || {}), message } });
       await navigator.clipboard.writeText(prompt);
       toast("Copied. Paste it into a Claude chat.");
     } catch (e) { toast(e.message || "Couldn't copy. Your browser blocked the clipboard."); }

@@ -801,7 +801,73 @@ export function createEngine({ library, storage = browserStorage(), now = () => 
   }
   H["POST /api/tutor/context"] = (_, body) => ({ context: tutorContext(body) });
   H["POST /api/tutor/terminal-prompt"] = (_, body) => ({ prompt: `/study tutor\n\n[context]\n${tutorContext(body)}\n[/context]\n\n${body?.message ?? ""}` });
-  H["POST /api/tutor/chat-prompt"] = (_, body) => ({ prompt: chatPrompt(library.tutor_rules, tutorContext(body), body?.message ?? "") });
+  // A self-contained prompt for any Claude chat: Claude can't see the site, so the context carries the content.
+  const clip = (s, n) => { s = String(s ?? "").trim(); return s.length > n ? s.slice(0, n) + "\n[…shortened]" : s; };
+  const STEP_KIND = { prequestion: "Guess first", read: "Reading", worked_example: "Worked example", faded_example: "Fill in the steps",
+    widget: "Interactive figure", question: "Question", code: "Coding exercise", exit_quiz: "Exit quiz" };
+  function questionBlock(slug, q, { reveal: canReveal = true } = {}) {
+    const rows = state.attempts.filter((a) => a.book === slug && a.question_id === q.id);
+    const last = rows[rows.length - 1];
+    const out = [`Question (${q.kind}): ${q.prompt.trim()}`];
+    if (q.options) out.push("Options:\n" + q.options.map((o) => `- ${o.id}: ${o.text}`).join("\n"));
+    out.push(`attempted: ${last ? "yes" : "no"}`);
+    if (last) {
+      const resp = typeof last.response === "object" && last.response && "text" in last.response ? last.response.text : JSON.stringify(last.response);
+      out.push(`My last answer: ${clip(resp, 2000)} (${last.correct ? "correct" : "not correct"})`);
+      if (canReveal && q.explanation) out.push(`The lesson's explanation: ${clip(q.explanation, 2000)}`);
+      if (canReveal && q.kind === "proof" && q.model_answer) out.push(`Model proof: ${clip(q.model_answer, 2000)}`);
+    }
+    return out.join("\n");
+  }
+  function richContext(body) {
+    const slug = body?.book, b = book(slug);
+    const t = body?.topic ? topicById(b, body.topic) : null;
+    const lines = [];
+    const ch = t ? b.book.chapters.find((c) => c.number === t.chapter) : null;
+    lines.push(`Book: ${b.book.title} by ${b.book.authors.join(" and ")}`
+      + (t ? ` (Chapter ${t.chapter}${ch ? `: ${ch.title}` : ""}, §${t.sections.join(", §")}${t.pages ? `, pages ${t.pages[0]}-${t.pages[1]}` : ""})` : ""));
+    if (!t) return lines.join("\n");
+    lines.push(`Topic: ${t.title}`);
+    const lesson = b.lessons[t.id];
+    if (!lesson) return lines.join("\n");
+    if (lesson.objectives?.length) lines.push("Lesson goals:\n" + lesson.objectives.map((o) => `- ${o}`).join("\n"));
+    const i = lesson.steps.findIndex((s) => s.id === body.step_id);
+    const step = lesson.steps[i];
+    let qid = body.question_id;
+    if (step) {
+      lines.push(`\nCurrent step (${i + 1} of ${lesson.steps.length}): ${STEP_KIND[step.type]}${step.title ? `: ${step.title}` : ""}`);
+      if (step.type === "read") lines.push(clip(step.body, 5000));
+      if (step.type === "worked_example" || step.type === "faded_example") {
+        lines.push(`Problem: ${step.problem.trim()}`);
+        lines.push(step.lines.map((l, k) => {
+          if (l.question && !state.attempts.some((a) => a.book === slug && a.question_id === l.question.id)) return `${k + 1}. [a step for me to fill in]`;
+          return `${k + 1}. ${l.text}${l.why ? `  (Why? ${l.why})` : ""}`;
+        }).join("\n"));
+      }
+      if (step.type === "widget") lines.push(`Task: ${step.task.trim()}`);
+      if (step.type === "code") {
+        const e = b.exercises[step.exercise];
+        if (e) lines.push(`Exercise task:\n${clip(e.readme, 5000)}`);
+        lines.push(`attempted: ${body?.code && e && body.code.trim() !== e.starter.trim() ? "yes" : "no"}`);
+        if (body?.code) lines.push("My code (solution.py):\n```python\n" + clip(body.code, 8000) + "\n```");
+        if (body?.example) lines.push("The example I run:\n```python\n" + clip(body.example, 3000) + "\n```");
+        if (body?.output) lines.push("Latest output (from Run or Submit):\n```\n" + clip(body.output, 3000) + "\n```");
+      }
+      if (step.type === "exit_quiz") {
+        lines.push("This is the exit quiz, which I must answer without help. Don't help with these questions; you may explain general concepts.");
+        qid = null;
+      }
+      if (!qid && step.question) qid = step.question.id;
+    }
+    if (qid) {
+      const [, q] = findQuestion(b, qid);
+      const inExit = lesson.steps[lesson.steps.length - 1].questions.some((x) => x.id === qid);
+      lines.push("\n" + (inExit ? "This question is in the exit quiz: no help with it.\n" : "") + questionBlock(slug, q, { reveal: !inExit }));
+    }
+    return lines.join("\n");
+  }
+  H["POST /api/tutor/chat-prompt"] = (_, body) => ({
+    prompt: chatPrompt(library.chat_tutor_rules || library.tutor_rules, richContext(body), body?.message ?? "") });
 
   // ---- routing
   const routes = Object.keys(H).map((k) => {
@@ -850,6 +916,5 @@ export function createEngine({ library, storage = browserStorage(), now = () => 
 }
 
 export function chatPrompt(rules, context, message) {
-  return `You are my tutor for a textbook study session. Follow these rules exactly:\n\n${rules.trim()}\n\n`
-    + `[context]\n${context}\n[/context]\n\n${message}`;
+  return `${rules.trim()}\n\n[context]\n${context}\n[/context]\n\nMy question: ${message}`;
 }

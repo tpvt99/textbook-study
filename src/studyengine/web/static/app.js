@@ -4,7 +4,7 @@ import { pythonLoaded, runInBrowser, runSnippet } from "./runner.js";
 import { pythonEditor } from "./editor.js";
 import { renderQuestion } from "./questions.js";
 import { mountWidget } from "./widgets.js";
-import { initTutor, resetContext, setContext } from "./tutor.js";
+import { initTutor, resetContext, setContext, setContextProvider } from "./tutor.js";
 import { initSyllabusToggle, renderSyllabus, showSyllabus } from "./syllabus.js";
 
 const BOOK = "convex-optimization";
@@ -252,6 +252,7 @@ async function viewLesson(book, topic) {
   const render = () => {
     const s = steps[idx];
     furthest = Math.max(furthest, idx);
+    setContextProvider(null);   // only the code step adds live code/output
     setContext({ ...context, step_id: s.id, question_id: null });
     const doneCount = steps.filter((_, i) => stepDone(i)).length;
     main.innerHTML = `<div class="page lesson-page">
@@ -460,6 +461,8 @@ async function renderExercise(host, s, book) {
 
   playBtn?.addEventListener("click", runExample);
   runBtn.addEventListener("click", submit);
+  setContextProvider(() => ({ code: editor.value, example: playEditor?.value || "",
+    output: (result.querySelector(".console-title") ? result.innerText : "") }));
   host.querySelector("[data-play-reset]")?.addEventListener("click", () => {
     playEditor.value = ex.playground;
     try { localStorage.removeItem(playKey); } catch { /* storage blocked */ }
