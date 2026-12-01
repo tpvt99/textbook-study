@@ -598,7 +598,7 @@ async function viewPlan() {
       </section>
       <section class="sheet danger" style="margin-top:1.25rem">
         <h3>Erase all progress</h3>
-        <p>Deletes every answer, review and exit-quiz result, for all books, in this browser and on every device synced with your key.
+        <p>Deletes every answer, review and exit-quiz result for the books on this site, in this browser and on every device synced with your key.
         Your plan and saved code are kept. Export first if you might want it back.</p>
         <form class="row" id="erase-form"><label>Type ERASE to confirm <input type="text" name="confirm" autocomplete="off"></label>
           <button class="btn secondary" type="submit">Erase all progress</button></form>

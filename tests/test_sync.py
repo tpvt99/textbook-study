@@ -259,3 +259,24 @@ def test_worker_routes(page):
     assert r["put"][0] == 200 and r["got"][0] == 200 and json.loads(r["got"][1])["version"] == 1
     assert r["other"][0] == 404
     assert r["page"] == [200, "asset:/lesson/convex-optimization/cs.cones"] and r["asset"] == [200, "asset:/static/app.js"]
+
+
+def test_erase_all_keeps_other_books_progress(page):
+    """Two book sites sharing one sync key: 'Erase all progress' on one must not erase the other book."""
+    r = page.js("""(() => {
+      const { createEngine, memoryStorage, mergeStates } = window.eng;
+      const E = createEngine({ library: window.LIB, storage: memoryStorage(), now: () => 5000, fuzz: false });
+      E.handle('POST', '/api/check', { book: 'convex-optimization', question_id: 'ac-pre-union', response: 'c', confidence: 'high' });
+      const other = { id: 'x1', book: 'linear-algebra', topic: 'la.vectors', question_id: 'la-q', ts: 4000, correct: true,
+                      score: 1, confidence: 'high', hints: 0, response: 'a' };
+      const shared = mergeStates(E.getState(), { ...E.getState(), attempts: [other] });   // the other site's progress, synced in
+      E.replaceState(shared, { silent: true });
+      E.handle('POST', '/api/reset-all', { confirm: 'ERASE' });
+      const after = E.getState();
+      const merged = mergeStates(after, shared);    // the other device still has both; merging must keep the other book only
+      return { local: after.attempts.map((a) => a.book), merged: merged.attempts.map((a) => a.book),
+               resets: after.resets.map((x) => x.book) };
+    })()""")
+    assert r["local"] == ["linear-algebra"]
+    assert r["merged"] == ["linear-algebra"]
+    assert r["resets"] == ["convex-optimization"]

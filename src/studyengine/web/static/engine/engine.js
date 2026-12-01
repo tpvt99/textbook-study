@@ -770,8 +770,15 @@ export function createEngine({ library, storage = browserStorage(), now = () => 
   };
   H["POST /api/reset-all"] = (_, body) => {
     if (body?.confirm !== "ERASE") throw invalid("type ERASE to confirm");
+    // Erase only this site's books: with a shared sync key, other books' sites keep their progress.
+    const t = now(), mine = new Set(Object.keys(books));
+    const keepOther = (r) => !mine.has(r.book);
     state = { ...emptyState(), plan: state.plan, plan_updated: state.plan_updated, code: state.code,
-              resets: [...state.resets, { id: rid(), book: null, topic: null, ts: now() }] };
+              attempts: state.attempts.filter(keepOther), hints: state.hints.filter(keepOther),
+              exits: state.exits.filter(keepOther), reviews: state.reviews.filter(keepOther),
+              lessons: Object.fromEntries(Object.entries(state.lessons).filter(([k]) => !mine.has(k.split("|")[0]))),
+              cards: Object.fromEntries(Object.entries(state.cards).filter(([, c]) => keepOther(c))),
+              resets: [...state.resets, ...[...mine].map((book) => ({ id: rid(), book, topic: null, ts: t }))] };
     save();
     return { backup: null };
   };

@@ -3,7 +3,7 @@
 // Deploy command:                  npx wrangler deploy
 {
   // Must match the Worker's name in the Cloudflare dashboard.
-  "name": "convex-optimization-study",
+  "name": "convex-optimization",
   "main": "./worker/index.js",
   "compatibility_date": "2026-11-30",
   "assets": {
