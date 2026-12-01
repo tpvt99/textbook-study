@@ -1,0 +1,326 @@
+topic: cs.psd-cone
+title: The positive semidefinite cone
+minutes: 55
+objectives:
+  - Define positive semidefinite and positive definite matrices, and test them with eigenvalues.
+  - Prove that $\mathbf{S}^n_+$ is a convex cone, and read the matrix inequality $A \preceq B$.
+  - Decide when a $2 \times 2$ symmetric matrix is PSD with $x \ge 0$, $z \ge 0$, $xz \ge y^2$, and prove why.
+  - Recognise PSD matrices that appear everywhere, such as $A^T A$ and covariance matrices.
+
+steps:
+  # ------------------------------------------------------------------ 1. guess first
+  - id: pre
+    type: prequestion
+    title: Before we start, a guess
+    question:
+      id: psd-pre-positive-entries
+      kind: mcq
+      prompt: |
+        Call a symmetric matrix $X$ *positive semidefinite* if $v^T X v \ge 0$ for every vector $v$.
+        Is $X = \begin{bmatrix} 1 & 2 \\ 2 & 1 \end{bmatrix}$ positive semidefinite?
+      options:
+        - {id: entries, text: "Yes: all its entries are positive."}
+        - {id: symmetric, text: "Yes: it is symmetric."}
+        - {id: not, text: "No."}
+        - {id: unknown, text: "It can't be decided without more information."}
+      answer: not
+      hints:
+        - "Try a few vectors $v$. What about $v = (1, -1)$?"
+      explanation: |
+        With $v = (1, -1)$: $v^T X v = 1 - 2 - 2 + 1 = -2 < 0$. So $X$ is **not** positive semidefinite, even though every
+        entry is positive. Positive semidefiniteness is about the quadratic form $v^T X v$ in every direction, not about the
+        signs of the entries.
+
+  # ------------------------------------------------------------------ 2. definitions
+  - id: definitions
+    type: read
+    title: Positive semidefinite matrices
+    pages: [34, 34]
+    body: |
+      $\mathbf{S}^n$ is the set of **symmetric** $n \times n$ matrices, $\{X \in \mathbf{R}^{n \times n} \mid X = X^T\}$. It is a
+      vector space of dimension $n(n+1)/2$: a symmetric matrix is fixed by its entries on and above the diagonal.
+
+      A symmetric matrix $X$ is
+
+      - **positive semidefinite** (PSD), written $X \succeq 0$, if $v^T X v \ge 0$ for every $v \in \mathbf{R}^n$;
+      - **positive definite** (PD), written $X \succ 0$, if $v^T X v > 0$ for every $v \ne 0$.
+
+      $\mathbf{S}^n_+$ denotes the PSD matrices and $\mathbf{S}^n_{++}$ the PD ones, by analogy with $\mathbf{R}_+$ (nonnegative
+      numbers) and $\mathbf{R}_{++}$ (positive numbers).
+
+      **The eigenvalue test** (book §A.5.2, pp. 646–647). A symmetric matrix has real eigenvalues
+      $\lambda_{\max} = \lambda_1 \ge \cdots \ge \lambda_n = \lambda_{\min}$ and an orthonormal basis of eigenvectors, and for every $v$
+
+      $$\lambda_{\min}(X)\, v^T v \;\le\; v^T X v \;\le\; \lambda_{\max}(X)\, v^T v,$$
+
+      with each bound attained (by an eigenvector). So **$X \succeq 0$ exactly when every eigenvalue is $\ge 0$**, and
+      **$X \succ 0$ exactly when every eigenvalue is $> 0$**.
+
+      **Matrix inequalities.** For symmetric $A, B$, we write $A \preceq B$ to mean $B - A \succeq 0$, and $A \prec B$ to mean
+      $B - A \succ 0$. Unlike inequalities between numbers, two matrices may be **incomparable**: neither $A \preceq B$ nor $B \preceq A$.
+
+      **Why it matters.** Covariance matrices are PSD. Many conditions in control (for example Lyapunov stability conditions) are
+      written as matrix inequalities. Second derivatives of convex functions are PSD (chapter 3). Semidefinite programs
+      (chapter 4) optimise over this set.
+
+  - id: dimension-check
+    type: question
+    title: Use it
+    question:
+      id: psd-dim-s3
+      kind: numeric
+      prompt: What is the dimension of the vector space $\mathbf{S}^3$ of symmetric $3 \times 3$ matrices?
+      answer: 6
+      tolerance: 0.000001
+      hints:
+        - Count the entries on and above the diagonal; the rest are copies.
+      explanation: $3 + 2 + 1 = 6 = 3 \cdot 4 / 2$. A symmetric $3 \times 3$ matrix has $3$ diagonal entries and $3$ above the diagonal.
+
+  - id: cone-worked
+    type: worked_example
+    title: "Worked example: the PSD matrices form a convex cone"
+    problem: |
+      Let $A, B \in \mathbf{S}^n_+$ and $\theta_1, \theta_2 \ge 0$. Show that $\theta_1 A + \theta_2 B \in \mathbf{S}^n_+$.
+    lines:
+      - text: $\theta_1 A + \theta_2 B$ is symmetric, because a combination of symmetric matrices is symmetric.
+      - text: For any $v$, $v^T(\theta_1 A + \theta_2 B)v = \theta_1\, v^T A v + \theta_2\, v^T B v$.
+        why: Which property of $X \mapsto v^T X v$ is used here?
+      - text: Both $v^T A v \ge 0$ and $v^T B v \ge 0$, and $\theta_1, \theta_2 \ge 0$, so the sum is $\ge 0$. ∎
+        why: This is closure under conic combinations. By the cones lesson, which kind of set is closed under them?
+
+  # ------------------------------------------------------------------ 3. the 2 x 2 case
+  - id: two-by-two
+    type: read
+    title: The 2 × 2 case
+    pages: [35, 35]
+    body: |
+      For $2 \times 2$ matrices the book gives an explicit test (Example 2.6):
+
+      $$X = \begin{bmatrix} x & y \\ y & z \end{bmatrix} \in \mathbf{S}^2_+ \iff x \ge 0,\quad z \ge 0,\quad xz \ge y^2.$$
+
+      So $\mathbf{S}^2_+$ is a set in the three numbers $(x, y, z)$. Its boundary, in $\mathbf{R}^3$, is a round cone opening upward,
+      and that's no coincidence. Since $xz = \left(\tfrac{x+z}{2}\right)^2 - \left(\tfrac{x-z}{2}\right)^2$, the test says
+
+      $$\left\| \left(\tfrac{x - z}{2},\ y\right) \right\|_2 \le \tfrac{x + z}{2},$$
+
+      which is a **second-order cone** in new coordinates. The PSD cone in $\mathbf{S}^2$ is the ice-cream cone from the last
+      lesson, turned. In particular its boundary is curved, so unlike the nonnegative orthant, $\mathbf{S}^2_+$ is not a polyhedron.
+
+      All three conditions are needed. For example $x = 0$, $y = 0$, $z = -1$ satisfies $x \ge 0$ and $xz \ge y^2$, but
+      $v = (0, 1)$ gives $v^T X v = -1$.
+
+  - id: psd-widget
+    type: widget
+    title: Explore 2 × 2 matrices
+    widget: psd2
+    params: {x: 2, y: 1, z: 1.5}
+    task: |
+      Move the sliders for $x$, $y$, $z$. When $X \succ 0$, the green curve $v^T X v = 1$ is an ellipse whose axes lie along the
+      eigenvectors $q_1, q_2$. Increase $|y|$ until the ellipse breaks open: at that moment $xz = y^2$ and an eigenvalue is $0$.
+      Keep going and red directions appear, where $v^T X v < 0$. Then try $x = 0$, $y = 0$, $z = -1$.
+    question:
+      id: psd-which-2x2
+      kind: multi
+      prompt: Which of these matrices are positive semidefinite? (Select all that apply.)
+      options:
+        - {id: a, text: "$\\begin{bmatrix} 2 & -1 \\\\ -1 & 2 \\end{bmatrix}$"}
+        - {id: b, text: "$\\begin{bmatrix} 1 & 2 \\\\ 2 & 1 \\end{bmatrix}$"}
+        - {id: c, text: "$\\begin{bmatrix} 0 & 0 \\\\ 0 & -1 \\end{bmatrix}$"}
+        - {id: d, text: "$\\begin{bmatrix} 1 & 1 \\\\ 1 & 1 \\end{bmatrix}$"}
+        - {id: e, text: "$\\begin{bmatrix} -1 & 0 \\\\ 0 & -1 \\end{bmatrix}$"}
+      answer: [a, d]
+      hints:
+        - "Check all three conditions: $x \\ge 0$, $z \\ge 0$, $xz \\ge y^2$."
+      explanation: |
+        - $\begin{bmatrix} 2 & -1 \\ -1 & 2 \end{bmatrix}$: $4 \ge 1$. **PSD** (in fact PD; the eigenvalues are $1$ and $3$). Negative entries are fine.
+        - $\begin{bmatrix} 1 & 2 \\ 2 & 1 \end{bmatrix}$: $1 < 4$. Not PSD.
+        - $\begin{bmatrix} 0 & 0 \\ 0 & -1 \end{bmatrix}$: $z < 0$. Not PSD, even though $xz \ge y^2$.
+        - $\begin{bmatrix} 1 & 1 \\ 1 & 1 \end{bmatrix}$: $1 = 1$. **PSD** but not PD; the eigenvalues are $0$ and $2$.
+        - $-I$: $xz = 1 \ge 0$, but $x < 0$. Not PSD.
+
+  - id: two-by-two-faded
+    type: faded_example
+    title: "Your turn, with scaffolding: why the 2 × 2 test works"
+    problem: |
+      Prove that $X = \begin{bmatrix} x & y \\ y & z \end{bmatrix} \succeq 0$ if and only if $x \ge 0$, $z \ge 0$ and $xz \ge y^2$.
+    lines:
+      - text: "($\\Rightarrow$) With $v = e_1$, $x = e_1^T X e_1 \\ge 0$; with $v = e_2$, $z = e_2^T X e_2 \\ge 0$."
+      - text: "($\\Rightarrow$) $xz - y^2 = \\det X \\ge 0$."
+        question:
+          id: psd-faded-det
+          kind: mcq
+          prompt: Why is $\det X \ge 0$ when $X \succeq 0$?
+          options:
+            - {id: a, text: "$\\det X$ is the product of the eigenvalues, and both are $\\ge 0$."}
+            - {id: b, text: "Because $x \\ge 0$ and $z \\ge 0$."}
+            - {id: c, text: "Because $X$ is symmetric."}
+          answer: a
+          hints:
+            - "How is the determinant of a symmetric matrix related to its eigenvalues?"
+          explanation: |
+            $\det X = \lambda_1 \lambda_2$, and $X \succeq 0$ means $\lambda_1, \lambda_2 \ge 0$. Option (b) isn't enough: $x = z = 1$, $y = 2$
+            has $x, z \ge 0$ but $\det X = -3$. Symmetry alone says nothing about the sign.
+      - text: "($\\Leftarrow$) If $x > 0$, complete the square: $v^T X v = x\\left(v_1 + \\tfrac{y}{x} v_2\\right)^2 + \\tfrac{xz - y^2}{x}\\, v_2^2 \\ge 0$."
+        why: Expand the right-hand side to check it equals $x v_1^2 + 2y v_1 v_2 + z v_2^2$. Which conditions make each term nonnegative?
+      - text: "($\\Leftarrow$) If $x = 0$, then $0 \\ge y^2$ forces $y = 0$, so $v^T X v = z v_2^2 \\ge 0$. ∎"
+        why: Where is the condition $z \ge 0$ used, and why couldn't the proof work without it?
+
+  - id: y-bound
+    type: question
+    title: Use it
+    question:
+      id: psd-y-bound
+      kind: numeric
+      prompt: What is the largest $y$ for which $\begin{bmatrix} 4 & y \\ y & 9 \end{bmatrix} \succeq 0$?
+      answer: 6
+      tolerance: 0.000001
+      hints:
+        - "$x = 4 \\ge 0$ and $z = 9 \\ge 0$ already hold. What does $xz \\ge y^2$ say?"
+      explanation: $y^2 \le 36$, so $-6 \le y \le 6$. The largest is $6$, where $\det X = 0$ and the matrix is PSD but not PD.
+
+  # ------------------------------------------------------------------ 4. where PSD matrices come from
+  - id: sources
+    type: read
+    title: Where PSD matrices come from
+    pages: [34, 35]
+    body: |
+      A few facts you'll use constantly. Each follows straight from the definition $v^T X v \ge 0$.
+
+      - **Diagonal entries.** If $X \succeq 0$ then $X_{ii} = e_i^T X e_i \ge 0$. The off-diagonal entries can have any sign
+        (the PD matrix $\begin{bmatrix} 2 & -1 \\ -1 & 2 \end{bmatrix}$ has negative ones).
+      - **Gram matrices.** For any matrix $A \in \mathbf{R}^{m \times n}$, $A^T A \succeq 0$, because $v^T A^T A v = \|Av\|_2^2 \ge 0$.
+        You'll prove below that $A^T A \succ 0$ exactly when $A$ has linearly independent columns.
+      - **Covariance matrices.** For a random vector $w$ with mean $\mu$, the covariance $\Sigma = \mathbf{E}\,(w - \mu)(w - \mu)^T$
+        satisfies $v^T \Sigma v = \mathbf{E}\,(v^T(w - \mu))^2 \ge 0$. So covariance matrices are PSD.
+      - **Square roots.** If $A \succeq 0$ with eigendecomposition $A = Q\,\mathrm{diag}(\lambda_1, \dots, \lambda_n)\,Q^T$, its symmetric
+        square root is $A^{1/2} = Q\,\mathrm{diag}(\lambda_1^{1/2}, \dots, \lambda_n^{1/2})\,Q^T$, the unique PSD matrix whose
+        square is $A$. You met it in the ellipsoids lesson as $A = P^{1/2}$.
+
+  - id: facts
+    type: question
+    title: Check the facts
+    question:
+      id: psd-facts
+      kind: multi
+      prompt: Let $A, B \in \mathbf{S}^n_+$. Which statements are true for **every** such $A$ and $B$? (Select all that apply.)
+      options:
+        - {id: sum, text: "$A + B \\succeq 0$"}
+        - {id: neg, text: "$-A \\succeq 0$"}
+        - {id: total, text: "$A \\preceq B$ or $B \\preceq A$"}
+        - {id: diag, text: "Every diagonal entry of $A$ is $\\ge 0$."}
+        - {id: entries, text: "Every entry of $A$ is $\\ge 0$."}
+      answer: [sum, diag]
+      hints:
+        - "For \"or\", try $A = \\mathrm{diag}(1, 0)$ and $B = \\mathrm{diag}(0, 1)$."
+      explanation: |
+        - **True:** $\mathbf{S}^n_+$ is a convex cone.
+        - **False:** $-A \succeq 0$ only when $A = 0$ (then both $A$ and $-A$ have all eigenvalues $\ge 0$ and $\le 0$).
+        - **False:** with $A = \mathrm{diag}(1, 0)$, $B = \mathrm{diag}(0, 1)$, $B - A = \mathrm{diag}(-1, 1)$ is neither PSD nor NSD. The order is not total.
+        - **True:** $A_{ii} = e_i^T A e_i \ge 0$.
+        - **False:** $\begin{bmatrix} 1 & -1 \\ -1 & 1 \end{bmatrix} \succeq 0$ (eigenvalues $0$ and $2$) has negative entries.
+
+  - id: gram-proof
+    type: question
+    title: "Prove it yourself: Gram matrices"
+    question:
+      id: psd-gram-proof
+      kind: proof
+      prompt: |
+        Let $A \in \mathbf{R}^{m \times n}$. Prove that $A^T A \succeq 0$, and that $A^T A \succ 0$ if and only if the columns of $A$
+        are linearly independent.
+      rubric:
+        - "Notes that $A^T A$ is symmetric."
+        - "Computes $v^T A^T A v = \\|Av\\|_2^2 \\ge 0$ for every $v$, so $A^T A \\succeq 0$."
+        - "For definiteness, uses $v^T A^T A v = 0 \\iff Av = 0$."
+        - "Connects $Av = 0$ only for $v = 0$ with linear independence of the columns (and proves both directions)."
+      model_answer: |
+        $(A^T A)^T = A^T A$, so it is symmetric. For every $v$, $v^T A^T A v = (Av)^T (Av) = \|Av\|_2^2 \ge 0$, so $A^T A \succeq 0$.
+
+        $A^T A \succ 0$ means $\|Av\|_2^2 > 0$ for every $v \ne 0$, i.e. $Av \ne 0$ for every $v \ne 0$. Since
+        $Av = v_1 a_1 + \cdots + v_n a_n$ is a combination of the columns $a_i$, this says no nontrivial combination of the
+        columns is zero: exactly linear independence. Both directions follow, because each step is an equivalence. ∎
+      hints:
+        - "Write $v^T A^T A v$ as the squared length of a vector."
+        - "$Av$ is a linear combination of the columns of $A$ with coefficients $v_1, \\dots, v_n$."
+      explanation: Make sure the "if and only if" is proved both ways. Writing each step as an equivalence does that in one go.
+
+  # ------------------------------------------------------------------ 5. code
+  - id: code
+    type: code
+    title: "Code it: testing, comparing and projecting PSD matrices"
+    exercise: cs07-psd-cone
+    intro: |
+      Implement the eigenvalue test and the $2 \times 2$ test, compare matrices in the PSD order (including "neither"), compute
+      the symmetric square root, and project a symmetric matrix onto the PSD cone.
+
+  # ------------------------------------------------------------------ 6. exit quiz
+  - id: exit
+    type: exit_quiz
+    title: Exit quiz
+    questions:
+      - id: psd-exit-z
+        kind: numeric
+        prompt: What is the smallest $z$ for which $\begin{bmatrix} 2 & 3 \\ 3 & z \end{bmatrix} \succeq 0$?
+        answer: 4.5
+        tolerance: 0.000001
+        hints:
+          - "You need $z \\ge 0$ and $2z \\ge 9$."
+        explanation: $xz \ge y^2$ gives $2z \ge 9$, so $z \ge 4.5$, which also makes $z \ge 0$.
+      - id: psd-exit-which
+        kind: multi
+        prompt: Which of these matrices are in $\mathbf{S}^2_+$? (Select all that apply.)
+        options:
+          - {id: a, text: "$\\begin{bmatrix} 3 & 2 \\\\ 2 & 1 \\end{bmatrix}$"}
+          - {id: b, text: "$\\begin{bmatrix} 3 & -1 \\\\ -1 & 1 \\end{bmatrix}$"}
+          - {id: c, text: "$\\begin{bmatrix} 0 & 1 \\\\ 1 & 5 \\end{bmatrix}$"}
+          - {id: d, text: "$\\begin{bmatrix} 4 & 2 \\\\ 2 & 1 \\end{bmatrix}$"}
+          - {id: e, text: "$\\begin{bmatrix} 5 & 0 \\\\ 0 & 0 \\end{bmatrix}$"}
+        answer: [b, d, e]
+        hints:
+          - "$x \\ge 0$, $z \\ge 0$, $xz \\ge y^2$."
+        explanation: |
+          - $3 \cdot 1 = 3 < 4$: not PSD.
+          - $3 \ge 1$: PSD.
+          - $0 \cdot 5 = 0 < 1$: not PSD.
+          - $4 = 4$: PSD (not PD).
+          - $0 \ge 0$ with $x, z \ge 0$: PSD (not PD).
+      - id: psd-exit-dim
+        kind: numeric
+        prompt: What is the dimension of $\mathbf{S}^4$?
+        answer: 10
+        tolerance: 0.000001
+        hints:
+          - "$n(n+1)/2$."
+        explanation: $4 \cdot 5 / 2 = 10$.
+      - id: psd-exit-order
+        kind: mcq
+        prompt: For symmetric matrices $A$ and $B$, what does $A \preceq B$ mean?
+        options:
+          - {id: diff, text: "$B - A$ is positive semidefinite."}
+          - {id: entries, text: "$A_{ij} \\le B_{ij}$ for all $i, j$."}
+          - {id: eig, text: "$\\lambda_{\\max}(A) \\le \\lambda_{\\max}(B)$."}
+          - {id: det, text: "$\\det A \\le \\det B$."}
+        answer: diff
+        hints:
+          - It is the generalized inequality of the PSD cone.
+        explanation: |
+          $A \preceq B$ means $B - A \succeq 0$. The others are different conditions. For example $A = 0$ and
+          $B = \begin{bmatrix} 1 & 2 \\ 2 & 1 \end{bmatrix}$ satisfy the entrywise one, but $B - A = B$ is not PSD.
+      - id: psd-exit-facts
+        kind: multi
+        prompt: Which statements are true? (Select all that apply.)
+        options:
+          - {id: gram, text: "$A^T A \\succeq 0$ for every matrix $A$."}
+          - {id: diff, text: "If $A \\succeq 0$ and $B \\succeq 0$, then $A - B \\succeq 0$."}
+          - {id: pd, text: "$X \\succ 0$ if and only if $\\lambda_{\\min}(X) > 0$."}
+          - {id: cone, text: "$\\mathbf{S}^n_+$ is a convex cone."}
+          - {id: entries, text: "If every entry of a symmetric $X$ is positive, then $X \\succeq 0$."}
+        answer: [gram, pd, cone]
+        hints:
+          - Try small diagonal examples for the false ones.
+        explanation: |
+          - **True:** $v^T A^T A v = \|Av\|_2^2 \ge 0$.
+          - **False:** $A = 0$, $B = I$ gives $A - B = -I$.
+          - **True:** the eigenvalue test.
+          - **True:** closed under nonnegative combinations.
+          - **False:** $\begin{bmatrix} 1 & 2 \\ 2 & 1 \end{bmatrix}$ has positive entries but an eigenvalue $-1$.

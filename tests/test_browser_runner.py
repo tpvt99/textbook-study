@@ -81,6 +81,8 @@ EXPECTED_IN_OUTPUT = {
                               "unit ball: [0.6 0.8]", "(array([1.8, 2.4]), 3.0)"],
     "cs06-polyhedra": ["(3,1) in P? True   (3,0.5) in P? False", "cube: inequalities 6  vertices 8",
                        "(0.2,0.2) in triangle? True  (0.6,0.6)? False"],
+    "cs07-psd-cone": ["[[1,2],[2,1]] PSD? False   [[2,1],[1,2]] PSD? True", "(4, 6, 9): True   (4, 6.1, 9): False",
+                      "diag(0,1): neither", "[[1.5 1.5]"],
 }
 
 

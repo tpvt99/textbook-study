@@ -326,3 +326,47 @@ cards:
     back: |
       With $B = [\,v_1 - v_0\ \cdots\ v_n - v_0\,]$ (invertible): $x = v_0 + By$, so $x \in C$ iff
       $B^{-1}(x - v_0) \succeq 0$ and $\mathbf{1}^T B^{-1}(x - v_0) \le 1$.
+
+  # ---------------------------------------------------------------- the positive semidefinite cone
+  - id: psd.def
+    topic: cs.psd-cone
+    kind: recall
+    front: Define $X \succeq 0$ and $X \succ 0$ for $X \in \mathbf{S}^n$. What is the eigenvalue test?
+    back: |
+      $X \succeq 0$: $v^T X v \ge 0$ for all $v$. $X \succ 0$: $v^T X v > 0$ for all $v \ne 0$.
+      Equivalently, all eigenvalues $\ge 0$ (PSD) or $> 0$ (PD), since $\lambda_{\min} v^Tv \le v^T X v \le \lambda_{\max} v^T v$.
+
+  - id: psd.cone
+    topic: cs.psd-cone
+    kind: proof
+    front: Prove that $\mathbf{S}^n_+$ is a convex cone.
+    back: |
+      For $A, B \succeq 0$, $\theta_1, \theta_2 \ge 0$ and any $v$: $v^T(\theta_1 A + \theta_2 B)v = \theta_1 v^TAv + \theta_2 v^TBv \ge 0$.
+
+  - id: psd.2x2
+    topic: cs.psd-cone
+    kind: recall
+    front: When is $\begin{bmatrix} x & y \\ y & z \end{bmatrix} \succeq 0$? Which condition do people forget?
+    back: |
+      $x \ge 0$, $z \ge 0$ and $xz \ge y^2$. All three are needed: $x = y = 0$, $z = -1$ satisfies $x \ge 0$ and $xz \ge y^2$ but isn't PSD.
+
+  - id: psd.order
+    topic: cs.psd-cone
+    kind: why
+    front: What does $A \preceq B$ mean for symmetric matrices, and how is it unlike $\le$ for numbers?
+    back: |
+      $B - A \succeq 0$. It's not a total order: $\mathrm{diag}(1, 0)$ and $\mathrm{diag}(0, 1)$ are incomparable.
+
+  - id: psd.gram
+    topic: cs.psd-cone
+    kind: why
+    front: Why is $A^T A \succeq 0$ for every matrix $A$, and when is it $\succ 0$?
+    back: |
+      $v^T A^T A v = \|Av\|_2^2 \ge 0$. It's PD exactly when $Av \ne 0$ for all $v \ne 0$, i.e. the columns of $A$ are linearly independent.
+
+  - id: psd.dim
+    topic: cs.psd-cone
+    kind: recall
+    front: What is the dimension of $\mathbf{S}^n$? What do PSD matrices' diagonal entries satisfy?
+    back: |
+      $n(n+1)/2$. Diagonal entries of a PSD matrix are $\ge 0$ ($X_{ii} = e_i^T X e_i$); off-diagonal entries can have any sign.

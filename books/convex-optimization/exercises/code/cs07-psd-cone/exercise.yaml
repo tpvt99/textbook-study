@@ -1,0 +1,11 @@
+topic: cs.psd-cone
+title: Working with positive semidefinite matrices
+playground: |
+  import numpy as np
+  from solution import is_psd, psd_2x2, compare, sqrt_psd, project_psd
+
+  print("[[1,2],[2,1]] PSD?", is_psd(np.array([[1.0, 2.0], [2.0, 1.0]])), "  [[2,1],[1,2]] PSD?", is_psd(np.array([[2.0, 1.0], [1.0, 2.0]])))  # False True
+  print("2x2 test (4, 6, 9):", psd_2x2(4.0, 6.0, 9.0), "  (4, 6.1, 9):", psd_2x2(4.0, 6.1, 9.0))   # True False
+  print("compare diag(1,0) and diag(0,1):", compare(np.diag([1.0, 0.0]), np.diag([0.0, 1.0])))      # neither
+  print("sqrt of diag(4, 9):\n", sqrt_psd(np.diag([4.0, 9.0])))                                     # diag(2, 3)
+  print("projection of [[1,2],[2,1]]:\n", np.round(project_psd(np.array([[1.0, 2.0], [2.0, 1.0]])), 6))  # [[1.5 1.5] [1.5 1.5]]

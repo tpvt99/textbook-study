@@ -453,3 +453,77 @@ def test_ph_exit_which_key():
 def test_ph_exit_prob_key():
     x = np.array([0.2, 0.3, 0.6])
     assert np.all(x >= 0) and x.sum() == pytest.approx(1.1) and q("ph-exit-prob").answer == "sum"
+
+
+# ---------------------------------------------------------------- cs.psd-cone
+
+def _psd(M, tol=1e-12):
+    return bool(np.linalg.eigvalsh(np.array(M, dtype=float))[0] >= -tol)
+
+
+def test_psd_numeric_answers():
+    assert q("psd-pre-positive-entries").answer == "not" and not _psd([[1, 2], [2, 1]])
+    v = np.array([1, -1]); assert v @ np.array([[1, 2], [2, 1]]) @ v == -2
+    assert q("psd-dim-s3").answer == 3 * 4 / 2 and q("psd-exit-dim").answer == 4 * 5 / 2
+    ys = np.linspace(-8, 8, 160001)
+    ok = [y for y in ys if _psd([[4, y], [y, 9]], tol=1e-9)]
+    assert max(ok) == pytest.approx(q("psd-y-bound").answer, abs=1e-3)
+    zs = np.linspace(0, 8, 80001)
+    ok = [z for z in zs if _psd([[2, 3], [3, z]], tol=1e-9)]
+    assert min(ok) == pytest.approx(q("psd-exit-z").answer, abs=1e-3)
+
+
+def test_psd_multi_keys_by_eigenvalues():
+    M1 = {"a": [[2, -1], [-1, 2]], "b": [[1, 2], [2, 1]], "c": [[0, 0], [0, -1]], "d": [[1, 1], [1, 1]], "e": [[-1, 0], [0, -1]]}
+    assert set(q("psd-which-2x2").answer) == {k for k, M in M1.items() if _psd(M)}
+    M2 = {"a": [[3, 2], [2, 1]], "b": [[3, -1], [-1, 1]], "c": [[0, 1], [1, 5]], "d": [[4, 2], [2, 1]], "e": [[5, 0], [0, 0]]}
+    assert set(q("psd-exit-which").answer) == {k for k, M in M2.items() if _psd(M)}
+
+
+def test_psd_2x2_test_and_soc_form_by_sampling():
+    """x>=0, z>=0, xz>=y^2  <=>  eigenvalues >= 0  <=>  ||((x-z)/2, y)||_2 <= (x+z)/2   (the lesson's claims)."""
+    for x, y, z in RNG.normal(size=(20000, 3)) * 2:
+        lam = np.linalg.eigvalsh(np.array([[x, y], [y, z]]))[0]
+        if abs(lam) < 1e-9:
+            continue
+        book = x >= 0 and z >= 0 and x * z >= y * y
+        soc = np.hypot((x - z) / 2, y) <= (x + z) / 2
+        assert book == (lam > 0) == soc
+    # all three conditions are needed
+    assert not _psd([[0, 0], [0, -1]]) and 0 * -1 >= 0
+    assert not _psd([[-1, 0], [0, -1]]) and (-1) * (-1) >= 0
+
+
+def test_psd_completed_square_identity():
+    for x, y, z, v1, v2 in RNG.normal(size=(2000, 5)):
+        if abs(x) < 1e-3:
+            continue
+        lhs = x * v1 * v1 + 2 * y * v1 * v2 + z * v2 * v2
+        rhs = x * (v1 + y / x * v2) ** 2 + (x * z - y * y) / x * v2 * v2
+        assert lhs == pytest.approx(rhs, rel=1e-9, abs=1e-9)
+
+
+def test_psd_facts_keys():
+    key = set(q("psd-facts").answer)
+    A, B = np.diag([1.0, 0.0]), np.diag([0.0, 1.0])
+    assert not _psd(B - A) and not _psd(A - B) and "total" not in key
+    assert _psd([[1, -1], [-1, 1]]) and "entries" not in key
+    assert not _psd(-np.eye(2)) and "neg" not in key
+    for _ in range(200):                                   # sum of PSD is PSD; diagonals of PSD are >= 0
+        M, N = RNG.normal(size=(2, 3, 3))
+        P, Q = M @ M.T, N @ N.T
+        assert _psd(P + Q, 1e-9) and np.all(np.diag(P) >= 0)
+    assert {"sum", "diag"} == key
+
+
+def test_psd_exit_facts_and_order_keys():
+    key = set(q("psd-exit-facts").answer)
+    for _ in range(200):
+        A = RNG.normal(size=(int(RNG.integers(1, 5)), 3))
+        assert _psd(A.T @ A, 1e-9)
+    assert not _psd(np.zeros((2, 2)) - np.eye(2)) and "diff" not in key
+    assert not _psd([[1, 2], [2, 1]]) and "entries" not in key
+    assert {"gram", "pd", "cone"} == key
+    assert q("psd-exit-order").answer == "diff"
+    B = np.array([[1.0, 2.0], [2.0, 1.0]])                 # entrywise >= 0 but B - 0 not PSD (the explanation's example)
+    assert np.all(B >= 0) and not _psd(B)

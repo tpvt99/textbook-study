@@ -146,3 +146,33 @@ def test_cs06_rejects_mistake(tmp_path, label):
     (tmp_path / "solution.py").write_text(REF6.replace(old, new))
     r = ex.run(LIB.exercises["cs06-polyhedra"], tmp_path)
     assert not r.all_passed, f"tests accepted a wrong solution ({label})"
+
+
+# ---------------------------------------------------------------- cs07: the PSD cone
+REF7 = (REPO / "books" / BOOK / "exercises" / "code" / "cs07-psd-cone" / "solution_reference.py").read_text()
+MISTAKES7 = {
+    "uses the largest eigenvalue": ("return bool(np.linalg.eigvalsh(X)[0] >= -tol)", "return bool(np.linalg.eigvalsh(X)[-1] >= -tol)"),
+    "no symmetry check": ("or not np.allclose(X, X.T, atol=1e-10)", ""),
+    "2x2: forgets z >= 0": ("return bool(x >= -tol and z >= -tol and x * z - y * y >= -tol)",
+                            "return bool(x >= -tol and x * z - y * y >= -tol)"),
+    "2x2: only the determinant": ("return bool(x >= -tol and z >= -tol and x * z - y * y >= -tol)",
+                                  "return bool(x * z - y * y >= -tol)"),
+    "compare: wrong direction": ("if is_psd(B - A, tol=1e-9 * scale):\n        return \"A<=B\"",
+                                 "if is_psd(A - B, tol=1e-9 * scale):\n        return \"A<=B\""),
+    "compare: never says neither": ('    return "neither"', '    return "A<=B"'),
+    "sqrt: forgets the eigenvectors": ("return Q @ np.diag(np.sqrt(np.clip(lam, 0, None))) @ Q.T",
+                                       "return np.diag(np.sqrt(np.clip(lam, 0, None)))"),
+    "projection: absolute values instead of clipping": ("return Q @ np.diag(np.clip(lam, 0, None)) @ Q.T",
+                                                        "return Q @ np.diag(np.abs(lam)) @ Q.T"),
+    "projection: drops the eigenvectors' order": ("return Q @ np.diag(np.clip(lam, 0, None)) @ Q.T",
+                                                  "return Q @ np.diag(np.clip(lam, 0, None)[::-1]) @ Q.T"),
+}
+
+
+@pytest.mark.parametrize("label", MISTAKES7)
+def test_cs07_rejects_mistake(tmp_path, label):
+    old, new = MISTAKES7[label]
+    assert old in REF7, label
+    (tmp_path / "solution.py").write_text(REF7.replace(old, new))
+    r = ex.run(LIB.exercises["cs07-psd-cone"], tmp_path)
+    assert not r.all_passed, f"tests accepted a wrong solution ({label})"

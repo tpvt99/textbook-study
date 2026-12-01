@@ -607,7 +607,64 @@ function polyhedron(container, params) {
   build(); draw();
 }
 
-const WIDGETS = { segment, "convexity-tester": convexityTester, hull, cone, hyperplane, relint, "norm-ball": normBall, ellipsoid, polyhedron };
+// ---------------------------------------------------------------- 2x2 symmetric X = [[x, y], [y, z]]: the quadratic form vᵀXv
+function psd2(container, params) {
+  let x = params.x ?? 2, y = params.y ?? 1, z = params.z ?? 1.5;
+  const svg = board(container, "The quadratic form v^T X v for a 2 by 2 symmetric matrix X: red directions make it negative");
+  const neg = el("g", {}, svg);
+  const curve = el("path", { fill: "none", stroke: "var(--inside)", "stroke-width": 2.5 }, svg);
+  const eig = el("g", {}, svg), labels = el("g", {}, svg);
+  const ctl = controls(container);
+  const slider = (k, v) => `<label>${k} = <output>${v.toFixed(1)}</output><input data-k="${k}" type="range" min="-3" max="3" step="0.1" value="${v}"></label>`;
+  ctl.innerHTML = slider("x", x) + slider("y", y) + slider("z", z);
+  const ro = readout(container);
+  const f2 = (v) => (Math.abs(v) < 0.005 ? 0 : v).toFixed(2);
+  const draw = () => {
+    const q = (a) => { const c = Math.cos(a), s = Math.sin(a); return x * c * c + 2 * y * c * s + z * s * s; };
+    neg.innerHTML = "";
+    let d = "", pen = false;
+    const N = 720, R = LIM * 1.5, O = toPx([0, 0]);
+    for (let k = 0; k <= N; k++) {
+      const a = (k / N) * 2 * Math.PI, v = q(a);
+      if (v < -1e-9 && k < N) {          // a thin red wedge for each direction with vᵀXv < 0
+        const b = ((k + 1) / N) * 2 * Math.PI, P1 = toPx([R * Math.cos(a), R * Math.sin(a)]), P2 = toPx([R * Math.cos(b), R * Math.sin(b)]);
+        el("polygon", { points: `${O.join(",")} ${P1.join(",")} ${P2.join(",")}`, fill: "var(--outside-wash)", stroke: "var(--outside-wash)" }, neg);
+      }
+      if (v > 1e-9) {                     // the curve vᵀXv = 1, where it fits in the picture
+        const r = 1 / Math.sqrt(v);
+        if (r < LIM * 1.4) { const P = toPx([r * Math.cos(a), r * Math.sin(a)]); d += (pen ? " L" : " M") + P[0].toFixed(1) + "," + P[1].toFixed(1); pen = true; }
+        else pen = false;
+      } else pen = false;
+    }
+    curve.setAttribute("d", d);
+    // eigen-decomposition of the 2x2 symmetric matrix
+    const tr = x + z, det = x * z - y * y, disc = Math.sqrt(Math.max(0, (x - z) * (x - z) / 4 + y * y));
+    const l1 = tr / 2 + disc, l2 = tr / 2 - disc;
+    const v1 = Math.abs(y) > 1e-12 ? [l1 - z, y] : (x >= z ? [1, 0] : [0, 1]), n1 = Math.hypot(...v1);
+    const e1 = [v1[0] / n1, v1[1] / n1], e2 = [-e1[1], e1[0]];
+    eig.innerHTML = "";
+    [[e1, l1], [e2, l2]].forEach(([e, l], i) => {
+      const P1 = toPx([-LIM * 1.5 * e[0], -LIM * 1.5 * e[1]]), P2 = toPx([LIM * 1.5 * e[0], LIM * 1.5 * e[1]]);
+      el("line", { x1: P1[0], y1: P1[1], x2: P2[0], y2: P2[1], stroke: "var(--graphite)", "stroke-width": 1, "stroke-dasharray": i ? "2 4" : "7 4" }, eig);
+    });
+    labels.innerHTML = "";
+    const T = toPx([3.6 * e1[0], 3.6 * e1[1]]); const t = el("text", { x: T[0] + 6, y: T[1] - 6, class: "lbl" }, labels); t.textContent = "q₁";
+    const T2 = toPx([3.6 * e2[0], 3.6 * e2[1]]); const t2 = el("text", { x: T2[0] + 6, y: T2[1] - 6, class: "lbl" }, labels); t2.textContent = "q₂";
+    ctl.querySelectorAll("output").forEach((o, i) => { o.textContent = [x, y, z][i].toFixed(1); });
+    const tol = 1e-9, ok = x >= -tol && z >= -tol && det >= -tol;
+    const kind = l2 > tol ? "positive definite (X ≻ 0)" : l2 >= -tol ? "positive semidefinite but not definite (X ⪰ 0)"
+      : l1 < -tol ? "negative definite" : l1 <= tol ? "negative semidefinite" : "indefinite";
+    ro.textContent = `X = [${f2(x)} ${f2(y)}; ${f2(y)} ${f2(z)}]. Eigenvalues ${f2(l1)} and ${f2(l2)} (along q₁, q₂): X is ${kind}. `
+      + `Book's test: x ≥ 0 ${x >= -tol ? "✓" : "✗"}, z ≥ 0 ${z >= -tol ? "✓" : "✗"}, xz − y² = ${f2(det)} ${det >= -tol ? "≥ 0 ✓" : "< 0 ✗"}, so X is ${ok ? "" : "not "}in S²₊. `
+      + (l2 < -tol ? "Red directions v give vᵀXv < 0." : "The green curve is vᵀXv = 1.");
+  };
+  ctl.querySelectorAll("input").forEach((inp) => inp.addEventListener("input", (e) => {
+    const v = +e.target.value; ({ x: () => (x = v), y: () => (y = v), z: () => (z = v) })[e.target.dataset.k](); draw();
+  }));
+  draw();
+}
+
+const WIDGETS = { segment, "convexity-tester": convexityTester, hull, cone, hyperplane, relint, "norm-ball": normBall, ellipsoid, polyhedron, psd2 };
 
 export function mountWidget(container, name, params = {}) {
   const fn = WIDGETS[name];
