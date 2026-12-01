@@ -64,11 +64,9 @@ const plural = (n, w) => `${n} ${w}${n === 1 ? "" : "s"}`;
 
 // ------------------------------------------------------------------ Welcome (first visit; reopen from Plan)
 const WELCOMED = "textbook-study-welcomed";
+// Shown once per browser, the first time it opens the home page (existing learners see it once too).
 async function firstVisit() {
-  try { if (localStorage.getItem(WELCOMED)) return false; } catch { return false; }
-  if (SYNC && SYNC.key) return false;
-  const s = (await engine()).getState();
-  return !(s.attempts.length || Object.keys(s.lessons).length || s.exits.length);
+  try { return !localStorage.getItem(WELCOMED); } catch { return false; }
 }
 
 async function viewWelcome() {
@@ -910,7 +908,7 @@ async function startSync() {
   SYNC.onRemoteChange(() => {
     refreshBadge();
     // Re-draw pages that only show progress; never pull a lesson or review out from under you mid-answer.
-    if (/^\/($|map\/|plan$)/.test(location.pathname)) route();
+    if (/^\/($|map\/|roadmap\/|plan$)/.test(location.pathname)) route();
     else toast("Progress from your other device was merged.");
   });
   if (SYNC.key) SYNC.syncNow();

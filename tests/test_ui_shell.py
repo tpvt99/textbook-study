@@ -35,13 +35,18 @@ def test_welcome_on_first_visit_only(site):
         b.close()
 
 
-def test_no_welcome_for_someone_with_progress(site):
+def test_welcome_once_even_for_someone_with_progress(site):
+    """An existing learner who has never seen the page gets it once (it introduces goals and depth)."""
     b = Browser(site.url + "/plan")
     try:
         b.wait("document.querySelector('main .page')", timeout=20)
         b.js(f"""(async () => {{ const u = await import('/static/util.js'); const e = await u.engine();
             e.handle('POST', '/api/check', {{ book: '{BOOK}', question_id: 'ac-pre-union', response: 'a', confidence: 'low' }});
             localStorage.removeItem('textbook-study-welcomed'); return 1; }})()""")
+        b.call("Page.navigate", url=site.url + "/")
+        b.wait("document.querySelector('main .page h1')", timeout=20)
+        time.sleep(1)
+        assert b.js("location.pathname") == "/welcome"
         b.call("Page.navigate", url=site.url + "/")
         time.sleep(2)
         b.wait("document.querySelector('main .page h1')", timeout=20)
