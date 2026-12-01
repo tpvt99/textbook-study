@@ -70,7 +70,7 @@ PYTHONPATH=src python -m studyengine.static_build --out dist --serve 8770 # buil
 
 | Setting | Value |
 |---|---|
-| Worker name | `convex-optimization-study` (must match `name` in `wrangler.jsonc`) |
+| Worker name | `convex-optimization` (must match `name` in `wrangler.jsonc`) |
 | Build command | `pip install pyyaml "pydantic>=2" && PYTHONPATH=src python -m studyengine.static_build --out dist` |
 | Deploy command | `npx wrangler deploy` |
 | Preview command | `npx wrangler versions upload` |
