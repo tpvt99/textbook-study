@@ -119,3 +119,30 @@ def test_cs05_rejects_mistake(tmp_path, label):
     (tmp_path / "solution.py").write_text(REF5.replace(old, new))
     r = ex.run(LIB.exercises["cs05-balls-ellipsoids"], tmp_path)
     assert not r.all_passed, f"tests accepted a wrong solution ({label})"
+
+
+# ---------------------------------------------------------------- cs06: polyhedra
+REF6 = (REPO / "books" / BOOK / "exercises" / "code" / "cs06-polyhedra" / "solution_reference.py").read_text()
+MISTAKES6 = {
+    "ignores the equalities": ("        if np.any(np.abs(C @ x - d) > tol):\n            return False", "        pass"),
+    "strict inequality": ("if np.any(A @ x > b + tol):", "if np.any(A @ x >= b):"),
+    "box without lower bounds": ("return np.vstack([np.eye(n), -np.eye(n)]), np.concatenate([hi, -lo])",
+                                 "return np.vstack([np.eye(n), np.eye(n)]), np.concatenate([hi, hi])"),
+    "simplex: wrong sign on y >= 0": ("A = np.vstack([-Binv, np.ones(B.shape[0]) @ Binv])", "A = np.vstack([Binv, np.ones(B.shape[0]) @ Binv])"),
+    "simplex: forgets the offset v0": ("b = np.concatenate([-Binv @ V[0], [1.0 + np.ones(B.shape[0]) @ Binv @ V[0]]])",
+                                       "b = np.concatenate([np.zeros(B.shape[0]), [1.0]])"),
+    "simplex: no affine-independence check": ('raise ValueError("the points are not affinely independent")', "pass"),
+    "keeps infeasible intersections": ("if np.all(A @ p <= b + 1e-9 * scale) and", "if True and"),
+    "keeps duplicate vertices": ("and not any(np.linalg.norm(p - q) < 1e-7 * scale for q in pts)", ""),
+    "clockwise order": ("return P[np.argsort(np.arctan2(P[:, 1] - c[1], P[:, 0] - c[0]))]",
+                        "return P[np.argsort(np.arctan2(P[:, 1] - c[1], P[:, 0] - c[0]))][::-1]"),
+}
+
+
+@pytest.mark.parametrize("label", MISTAKES6)
+def test_cs06_rejects_mistake(tmp_path, label):
+    old, new = MISTAKES6[label]
+    assert old in REF6, label
+    (tmp_path / "solution.py").write_text(REF6.replace(old, new))
+    r = ex.run(LIB.exercises["cs06-polyhedra"], tmp_path)
+    assert not r.all_passed, f"tests accepted a wrong solution ({label})"

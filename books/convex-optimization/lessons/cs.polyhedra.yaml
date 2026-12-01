@@ -1,0 +1,371 @@
+topic: cs.polyhedra
+title: Polyhedra and simplexes
+minutes: 55
+objectives:
+  - Define a polyhedron as the solution set of finitely many linear inequalities and equalities, and write it as $\{x \mid Ax \preceq b,\ Cx = d\}$.
+  - Prove that every polyhedron is convex, and recognise which familiar sets are polyhedra.
+  - Define affine independence and simplexes; describe the unit and probability simplexes by inequalities.
+  - Compare the two descriptions of a polyhedron (inequalities, or a convex hull) and how different their sizes can be.
+
+steps:
+  # ------------------------------------------------------------------ 1. guess first
+  - id: pre
+    type: prequestion
+    title: Before we start, a guess
+    question:
+      id: ph-pre-cube
+      kind: mcq
+      prompt: |
+        The cube $\{x \in \mathbf{R}^{10} \mid -1 \le x_i \le 1,\ i = 1, \dots, 10\}$ is described by $20$ inequalities.
+        It is also the convex hull of a finite set of points. How many points does that take, at least?
+      options:
+        - {id: a, text: "$10$"}
+        - {id: b, text: "$20$"}
+        - {id: c, text: "$100$"}
+        - {id: d, text: "$1024$"}
+      answer: d
+      hints:
+        - "Think of the square in $\\mathbf{R}^2$ and the cube in $\\mathbf{R}^3$ first. Which points do you need, and how many are there?"
+        - "The corners are the points whose every coordinate is $1$ or $-1$. How many such points are there in $\\mathbf{R}^{10}$?"
+      explanation: |
+        The convex hull needs every corner, and the corners are the vectors with every coordinate equal to $\pm 1$:
+        $2^{10} = 1024$ of them. So the same set takes $20$ inequalities but $1024$ points. The two ways of describing
+        a polyhedron can differ enormously in size; that's the last idea of this lesson.
+
+  # ------------------------------------------------------------------ 2. polyhedra
+  - id: polyhedra
+    type: read
+    title: Polyhedra
+    pages: [31, 32]
+    body: |
+      A **polyhedron** is the solution set of a finite number of linear inequalities and equalities:
+
+      $$\mathcal{P} = \{x \mid a_j^T x \le b_j,\ j = 1, \dots, m,\quad c_j^T x = d_j,\ j = 1, \dots, p\}.$$
+
+      Each inequality is a halfspace and each equality a hyperplane, so **a polyhedron is the intersection of finitely many
+      halfspaces and hyperplanes**. Stacking the $a_j^T$ as the rows of $A$ and the $c_j^T$ as the rows of $C$ gives the
+      compact form
+
+      $$\mathcal{P} = \{x \mid Ax \preceq b,\ Cx = d\},$$
+
+      where $u \preceq v$ means **componentwise** inequality: $u_i \le v_i$ for every $i$.
+
+      **Familiar examples.** Affine sets (subspaces, hyperplanes, lines), rays, line segments and halfspaces are all polyhedra.
+      So is the **nonnegative orthant** $\mathbf{R}^n_+ = \{x \mid x \succeq 0\}$, the vectors with nonnegative components. It is
+      a polyhedron *and* a cone, so it is called a **polyhedral cone**.
+
+      **A naming warning.** A bounded polyhedron is sometimes called a **polytope**, but some authors use the two words the
+      other way round. When you read a paper, check which convention it uses.
+
+      **Why it matters.** The feasible set of a linear program is a polyhedron (chapter 4). In robotics and control, limits on
+      inputs and states, and safe regions built from linear constraints, are polyhedra.
+
+  - id: polyhedra-worked
+    type: worked_example
+    title: "Worked example: every polyhedron is convex"
+    problem: |
+      Let $x, y \in \mathcal{P} = \{x \mid Ax \preceq b,\ Cx = d\}$ and $0 \le \theta \le 1$. Show that $\theta x + (1-\theta) y \in \mathcal{P}$.
+    lines:
+      - text: For each row, $a_j^T(\theta x + (1-\theta)y) = \theta\, a_j^T x + (1-\theta)\, a_j^T y$.
+        why: Which property of $x \mapsto a_j^T x$ is this?
+      - text: $\le \theta b_j + (1-\theta) b_j = b_j$, since $a_j^T x \le b_j$, $a_j^T y \le b_j$ and $\theta, 1 - \theta \ge 0$.
+        why: Where would this step fail if $\theta$ were allowed to be negative?
+      - text: In the same way, $c_j^T(\theta x + (1-\theta)y) = \theta d_j + (1-\theta) d_j = d_j$, so every equality still holds. ∎
+        why: The equality rows don't need $\theta \ge 0$. Which kind of set is closed under all $\theta \in \mathbf{R}$?
+
+  - id: polyhedron-widget
+    type: widget
+    title: Build a polyhedron
+    widget: polyhedron
+    params: {x: [1.5, 2.6]}
+    task: |
+      Each dashed line is the boundary $a_j^T x = b_j$ of one halfspace; drag its handle to move and turn it. The shaded region
+      is the intersection, the polyhedron. Remove halfspaces until it becomes **unbounded**: what's the fewest halfspaces that
+      still give a bounded polyhedron in $\mathbf{R}^2$? Then drag $x$ around and read which inequalities it violates.
+    question:
+      id: ph-membership
+      kind: multi
+      prompt: |
+        Let $\mathcal{P} = \{x \in \mathbf{R}^2 \mid x_1 + x_2 \le 4,\ x_1 \ge 0,\ x_2 \ge 0,\ x_1 - x_2 \le 2\}$.
+        Which points are in $\mathcal{P}$? (Select all that apply.)
+      options:
+        - {id: inner, text: "$(1,\\ 1)$"}
+        - {id: edge, text: "$(3,\\ 0.5)$"}
+        - {id: vertex, text: "$(3,\\ 1)$"}
+        - {id: top, text: "$(0,\\ 4)$"}
+        - {id: below, text: "$(2,\\ -0.1)$"}
+      answer: [inner, vertex, top]
+      hints:
+        - Check the four inequalities one at a time. A point is in $\mathcal{P}$ only if it satisfies all of them.
+      explanation: |
+        - $(1,1)$ satisfies all four.
+        - $(3, 0.5)$ has $x_1 - x_2 = 2.5 > 2$, so it's out.
+        - $(3, 1)$ has $x_1 + x_2 = 4$ and $x_1 - x_2 = 2$, both with equality. It's in: it is a **vertex**, where two boundary lines meet.
+        - $(0, 4)$ is in, at another vertex.
+        - $(2, -0.1)$ breaks $x_2 \ge 0$.
+
+  - id: which-polyhedra
+    type: question
+    title: "Which sets are polyhedra? (from book exercise 2.8)"
+    question:
+      id: ph-which
+      kind: multi
+      prompt: |
+        Which of these subsets of $\mathbf{R}^2$ are polyhedra? (Select all that apply.)
+      options:
+        - {id: slab, text: "$\\{x \\mid x_1^2 \\le 1\\}$"}
+        - {id: weights, text: "$\\{x \\mid x \\succeq 0,\\ \\mathbf{1}^T x = 1,\\ 3x_1 + 5x_2 = 4,\\ 9x_1 + 25x_2 = 17\\}$"}
+        - {id: l2, text: "$\\{x \\mid x \\succeq 0,\\ x^T y \\le 1 \\text{ for all } y \\text{ with } \\|y\\|_2 = 1\\}$"}
+        - {id: l1, text: "$\\{x \\mid x \\succeq 0,\\ x^T y \\le 1 \\text{ for all } y \\text{ with } |y_1| + |y_2| = 1\\}$"}
+        - {id: disk, text: "$\\{x \\mid x_1^2 + x_2^2 \\le 1\\}$"}
+      answer: [slab, weights, l1]
+      hints:
+        - "A set is a polyhedron if you can rewrite it with finitely many *linear* inequalities and equalities, even if it isn't written that way."
+        - "For the two sets with \"for all $y$\": what is the largest value of $x^T y$ over the given $y$? (Cauchy–Schwarz for one; try $y = \\pm e_i$ for the other.)"
+      explanation: |
+        - $x_1^2 \le 1$ means $-1 \le x_1 \le 1$: two linear inequalities, a slab. **Polyhedron.**
+        - Every condition is linear in $x$: the numbers $3, 5, 9, 25$ are constants. **Polyhedron.** (In this case only
+          $x = (0.5, 0.5)$ satisfies all of them, and a single point is a polyhedron too.)
+        - $\max\{x^T y \mid \|y\|_2 = 1\} = \|x\|_2$, so the set is $\{x \succeq 0,\ \|x\|_2 \le 1\}$: a quarter disk, with a
+          curved edge. **Not a polyhedron.**
+        - $\max\{x^T y \mid |y_1| + |y_2| = 1\} = \max(|x_1|, |x_2|)$, attained at some $y = \pm e_i$, so the set is
+          $\{x \mid 0 \preceq x \preceq \mathbf{1}\}$: a square. **Polyhedron.**
+        - The disk has a curved boundary. **Not a polyhedron.**
+
+  # ------------------------------------------------------------------ 3. simplexes
+  - id: simplexes
+    type: read
+    title: Simplexes
+    pages: [32, 33]
+    body: |
+      Points $v_0, \dots, v_k \in \mathbf{R}^n$ are **affinely independent** if $v_1 - v_0, \dots, v_k - v_0$ are linearly
+      independent. The **simplex** they determine is their convex hull:
+
+      $$C = \operatorname{conv}\{v_0, \dots, v_k\} = \{\theta_0 v_0 + \cdots + \theta_k v_k \mid \theta \succeq 0,\ \mathbf{1}^T\theta = 1\},$$
+
+      where $\mathbf{1}$ is the vector of all ones. Its affine dimension is $k$, so it's called a **$k$-dimensional simplex**.
+
+      - A 1-dimensional simplex is a **line segment**, a 2-dimensional simplex is a **triangle** (with its interior), and a
+        3-dimensional simplex is a **tetrahedron**.
+      - The **unit simplex** is the $n$-dimensional simplex determined by $0, e_1, \dots, e_n \in \mathbf{R}^n$. It is
+        $\{x \mid x \succeq 0,\ \mathbf{1}^T x \le 1\}$.
+      - The **probability simplex** is the $(n-1)$-dimensional simplex determined by $e_1, \dots, e_n$. It is
+        $\{x \mid x \succeq 0,\ \mathbf{1}^T x = 1\}$: the probability distributions on $n$ outcomes, with $x_i$ the
+        probability of outcome $i$.
+
+      A simplex is defined as a convex hull, but it is also a polyhedron. The worked example shows how to find its inequalities.
+
+  - id: affine-indep-check
+    type: question
+    title: Check the definition
+    question:
+      id: ph-affine-indep
+      kind: mcq
+      prompt: Which set of points in $\mathbf{R}^2$ is **affinely independent**?
+      options:
+        - {id: line, text: "$(0,0),\\ (1,1),\\ (2,2)$"}
+        - {id: tri, text: "$(1,0),\\ (0,1),\\ (1,1)$"}
+        - {id: four, text: "$(0,0),\\ (1,0),\\ (0,1),\\ (1,1)$"}
+        - {id: dup, text: "$(2,3),\\ (2,3)$"}
+      answer: tri
+      hints:
+        - "Subtract the first point from the others and ask whether the differences are linearly independent."
+        - "In $\\mathbf{R}^2$ at most two vectors can be linearly independent. How many differences does the four-point set give?"
+      explanation: |
+        For $(1,0), (0,1), (1,1)$ the differences from $(1,0)$ are $(-1, 1)$ and $(0, 1)$: linearly independent, so the points
+        are affinely independent and determine a triangle. The three points on the line $x_2 = x_1$ give parallel differences.
+        Four points in $\mathbf{R}^2$ give three differences, which can't be independent. A repeated point gives the difference $0$.
+
+  - id: simplex-worked
+    type: worked_example
+    title: "Worked example: a full-dimensional simplex as inequalities"
+    problem: |
+      Let $v_0, \dots, v_n \in \mathbf{R}^n$ be affinely independent. Write $C = \operatorname{conv}\{v_0, \dots, v_n\}$ as
+      $\{x \mid Ax \preceq b\}$.
+    lines:
+      - text: $x \in C$ exactly when $x = \theta_0 v_0 + \cdots + \theta_n v_n$ for some $\theta \succeq 0$ with $\mathbf{1}^T \theta = 1$.
+      - text: Substituting $\theta_0 = 1 - \theta_1 - \cdots - \theta_n$ gives $x = v_0 + B y$, with $B = [\,v_1 - v_0\ \cdots\ v_n - v_0\,]$ and $y = (\theta_1, \dots, \theta_n)$.
+        why: Expand $\theta_0 v_0 + \theta_1 v_1 + \dots$ with this $\theta_0$. Where did the condition $\mathbf{1}^T\theta = 1$ go?
+      - text: The conditions on $\theta$ become $y \succeq 0$ and $\theta_0 = 1 - \mathbf{1}^T y \ge 0$, i.e. $\mathbf{1}^T y \le 1$.
+      - text: $B$ is $n \times n$ with linearly independent columns, so it is invertible and $y = B^{-1}(x - v_0)$. Hence $x \in C$ exactly when $B^{-1}(x - v_0) \succeq 0$ and $\mathbf{1}^T B^{-1}(x - v_0) \le 1$, which are $n + 1$ linear inequalities. ∎
+        why: If there are fewer points ($k < n$), $B$ isn't square. The book handles this by adding linear equalities that say $x$ lies in the simplex's affine hull. Why must such equalities appear?
+
+  - id: unit-simplex-faded
+    type: faded_example
+    title: "Your turn, with scaffolding: the unit simplex"
+    problem: |
+      Show that the unit simplex $\operatorname{conv}\{0, e_1, \dots, e_n\}$ equals $\{x \in \mathbf{R}^n \mid x \succeq 0,\ \mathbf{1}^T x \le 1\}$.
+    lines:
+      - text: $x$ is in the convex hull exactly when $x = \theta_0 \cdot 0 + \theta_1 e_1 + \cdots + \theta_n e_n$ with $\theta \succeq 0$ and $\theta_0 + \theta_1 + \cdots + \theta_n = 1$.
+      - text: Since $\theta_1 e_1 + \cdots + \theta_n e_n = (\theta_1, \dots, \theta_n)$, this says $x_i = \theta_i \ge 0$ for $i = 1, \dots, n$.
+      - text: $\mathbf{1}^T x = \theta_1 + \cdots + \theta_n = 1 - \theta_0 \le 1$.
+        question:
+          id: ph-faded-why
+          kind: mcq
+          prompt: Why is $1 - \theta_0 \le 1$?
+          options:
+            - {id: a, text: "Because $\\theta_0 \\ge 0$."}
+            - {id: b, text: "Because $\\theta_0 \\le 1$."}
+            - {id: c, text: "Because $x \\succeq 0$."}
+          answer: a
+          hints:
+            - "$1 - \\theta_0 \\le 1$ is the same as $\\theta_0 \\ge \\ldots$?"
+          explanation: |
+            $1 - \theta_0 \le 1 \iff \theta_0 \ge 0$, which holds because every coefficient of a convex combination is nonnegative.
+            ($\theta_0 \le 1$ is also true, but it gives $1 - \theta_0 \ge 0$, the other direction.)
+      - text: Conversely, if $x \succeq 0$ and $\mathbf{1}^T x \le 1$, take $\theta_i = x_i$ and $\theta_0 = 1 - \mathbf{1}^T x$. These are nonnegative and sum to $1$, and give $x$. ∎
+        why: Which condition on $x$ makes $\theta_0 \ge 0$ here?
+
+  - id: simplex-dimension
+    type: question
+    title: Use it
+    question:
+      id: ph-prob-simplex-dim
+      kind: numeric
+      prompt: What is the affine dimension of the probability simplex $\{x \in \mathbf{R}^5 \mid x \succeq 0,\ \mathbf{1}^T x = 1\}$?
+      answer: 4
+      tolerance: 0.000001
+      hints:
+        - "It's determined by $e_1, \\dots, e_5$. How many of the differences $e_2 - e_1, \\dots, e_5 - e_1$ are there, and are they independent?"
+      explanation: |
+        It's the simplex determined by the $5$ affinely independent points $e_1, \dots, e_5$, so its dimension is $5 - 1 = 4$.
+        Another way to see it: the equality $\mathbf{1}^T x = 1$ removes one dimension from $\mathbf{R}^5$.
+
+  # ------------------------------------------------------------------ 4. two descriptions
+  - id: two-descriptions
+    type: read
+    title: Two ways to describe a polyhedron
+    pages: [34, 34]
+    body: |
+      The convex hull of finitely many points is a **bounded polyhedron**:
+
+      $$\operatorname{conv}\{v_1, \dots, v_k\} = \{\theta_1 v_1 + \cdots + \theta_k v_k \mid \theta \succeq 0,\ \mathbf{1}^T \theta = 1\}.$$
+
+      Except in special cases such as a simplex, it isn't easy to find its inequalities. More generally, the set
+
+      $$\{\theta_1 v_1 + \cdots + \theta_k v_k \mid \theta_1 + \cdots + \theta_m = 1,\ \theta_i \ge 0,\ i = 1, \dots, k\}, \qquad m \le k,$$
+
+      is the convex hull of $v_1, \dots, v_m$ **plus** the conic hull of $v_{m+1}, \dots, v_k$. Every such set is a polyhedron,
+      and every polyhedron can be written this way (the book doesn't prove this).
+
+      So a polyhedron has **two descriptions**: by inequalities, and by points (and directions). Which one you have matters in
+      practice, because their sizes can be very different:
+
+      - The $\ell_\infty$ unit ball $\{x \in \mathbf{R}^n \mid |x_i| \le 1\}$ needs only $2n$ inequalities, $\pm e_i^T x \le 1$, but its
+        convex hull description needs at least $2^n$ points: all vectors with entries $\pm 1$.
+      - The $\ell_1$ unit ball goes the other way. It is the convex hull of just $2n$ points, $\pm e_1, \dots, \pm e_n$, but
+        written with inequalities it uses $2^n$ of them: $s^T x \le 1$ for every sign vector $s \in \{-1, 1\}^n$.
+
+  - id: sizes-check
+    type: question
+    title: Use it
+    question:
+      id: ph-cube-vertices
+      kind: numeric
+      prompt: The cube $\{x \in \mathbf{R}^6 \mid |x_i| \le 1\}$ is written with $12$ inequalities. How many vertices does it have?
+      answer: 64
+      tolerance: 0.000001
+      hints:
+        - Each vertex chooses $+1$ or $-1$ for every coordinate.
+      explanation: $2^6 = 64$ vertices, against $2 \cdot 6 = 12$ inequalities.
+
+  - id: hull-proof
+    type: question
+    title: "Prove it yourself: convex combinations stay in a polyhedron"
+    question:
+      id: ph-hull-proof
+      kind: proof
+      prompt: |
+        Let $\mathcal{P} = \{x \mid Ax \preceq b\}$ and $v_1, \dots, v_k \in \mathcal{P}$. Prove that every convex combination
+        $\theta_1 v_1 + \cdots + \theta_k v_k$ (with $\theta \succeq 0$, $\mathbf{1}^T\theta = 1$) is in $\mathcal{P}$.
+        Conclude that $\operatorname{conv}\{v_1, \dots, v_k\} \subseteq \mathcal{P}$.
+      rubric:
+        - "Uses linearity: $A(\\sum_i \\theta_i v_i) = \\sum_i \\theta_i A v_i$."
+        - "Uses $\\theta_i \\ge 0$ to keep each inequality: $\\theta_i A v_i \\preceq \\theta_i b$."
+        - "Uses $\\sum_i \\theta_i = 1$ to get $\\sum_i \\theta_i b = b$."
+        - "Concludes the convex hull is contained in $\\mathcal{P}$, since every point of the hull is such a combination."
+      model_answer: |
+        Let $x = \sum_i \theta_i v_i$ with $\theta \succeq 0$, $\sum_i \theta_i = 1$. Since $Av_i \preceq b$ and $\theta_i \ge 0$,
+        we have $\theta_i A v_i \preceq \theta_i b$ for each $i$. Adding these componentwise inequalities and using linearity,
+
+        $$Ax = \sum_i \theta_i A v_i \preceq \sum_i \theta_i b = b,$$
+
+        because $\sum_i \theta_i = 1$. So $x \in \mathcal{P}$. The convex hull is the set of all such $x$, so
+        $\operatorname{conv}\{v_1, \dots, v_k\} \subseteq \mathcal{P}$. ∎
+      hints:
+        - Start from $Ax = A(\sum_i \theta_i v_i)$ and use what you know about each $Av_i$.
+        - "Multiplying an inequality by a number keeps its direction only if the number is nonnegative. Where do you need that?"
+      explanation: Check that both conditions on $\theta$ are used, $\theta_i \ge 0$ and $\sum_i \theta_i = 1$. Dropping either one breaks the proof.
+
+  # ------------------------------------------------------------------ 5. code
+  - id: code
+    type: code
+    title: "Code it: polyhedra as inequalities and as vertices"
+    exercise: cs06-polyhedra
+    intro: |
+      Move between the two descriptions: check membership, write a box both ways and watch $2n$ against $2^n$, turn a simplex
+      into inequalities with the worked example's method, and find the vertices of a polygon from its inequalities.
+
+  # ------------------------------------------------------------------ 6. exit quiz
+  - id: exit
+    type: exit_quiz
+    title: Exit quiz
+    questions:
+      - id: ph-exit-which
+        kind: multi
+        prompt: Which of these subsets of $\mathbf{R}^2$ are polyhedra? (Select all that apply.)
+        options:
+          - {id: diamond, text: "$\\{x \\mid |x_1| + |x_2| \\le 1\\}$"}
+          - {id: disk, text: "$\\{x \\mid x_1^2 + x_2^2 \\le 1\\}$"}
+          - {id: line, text: "$\\{x \\mid x_1 - 2x_2 = 3\\}$"}
+          - {id: cross, text: "$\\{x \\mid x_1 x_2 \\ge 0\\}$"}
+          - {id: orthant, text: "$\\{x \\mid x \\succeq 0\\}$"}
+        answer: [diamond, line, orthant]
+        hints:
+          - "Can each set be written with finitely many linear inequalities and equalities? A non-convex set never can."
+        explanation: |
+          - The $\ell_1$ ball is $\{x \mid \pm x_1 \pm x_2 \le 1\}$: four linear inequalities. **Polyhedron.**
+          - The disk has a curved boundary. **Not a polyhedron.**
+          - A line is a hyperplane in $\mathbf{R}^2$. **Polyhedron.**
+          - $x_1 x_2 \ge 0$ is the union of the first and third quadrants, which isn't convex: $(1, 0)$ and $(0, -1)$ are in it,
+            but their midpoint $(0.5, -0.5)$ isn't. Polyhedra are convex. **Not a polyhedron.**
+          - The nonnegative orthant is a polyhedral cone. **Polyhedron.**
+      - id: ph-exit-vertices
+        kind: numeric
+        prompt: How many vertices does the cube $\{x \in \mathbf{R}^5 \mid |x_i| \le 1\}$ have?
+        answer: 32
+        tolerance: 0.000001
+        hints:
+          - Every coordinate of a vertex is $1$ or $-1$.
+        explanation: $2^5 = 32$.
+      - id: ph-exit-rows
+        kind: numeric
+        prompt: How many rows does $A$ need to write the $\ell_\infty$ unit ball $\{x \in \mathbf{R}^7 \mid |x_i| \le 1\}$ as $\{x \mid Ax \preceq b\}$, using the inequalities $\pm e_i^T x \le 1$?
+        answer: 14
+        tolerance: 0.000001
+        hints:
+          - "$|x_i| \\le 1$ is two linear inequalities."
+        explanation: Each $|x_i| \le 1$ is $x_i \le 1$ and $-x_i \le 1$, so $2 \cdot 7 = 14$ rows.
+      - id: ph-exit-prob
+        kind: mcq
+        prompt: Is $x = (0.2,\ 0.3,\ 0.6)$ in the probability simplex in $\mathbf{R}^3$?
+        options:
+          - {id: inside, text: "Yes"}
+          - {id: sum, text: "No: its entries sum to $1.1$, not $1$."}
+          - {id: neg, text: "No: it has a negative entry."}
+          - {id: dim, text: "No: the probability simplex in $\\mathbf{R}^3$ is 2-dimensional, so it contains no points with three nonzero entries."}
+        answer: sum
+        hints:
+          - "The conditions are $x \\succeq 0$ and $\\mathbf{1}^T x = 1$."
+        explanation: |
+          All entries are nonnegative, but $0.2 + 0.3 + 0.6 = 1.1 \ne 1$. (The last option is wrong: $(\tfrac13, \tfrac13, \tfrac13)$ is
+          in the probability simplex and has three nonzero entries. Being 2-dimensional means the simplex lies in a plane, not
+          that its points have few nonzero entries.)
+      - id: ph-exit-unit-dim
+        kind: numeric
+        prompt: What is the affine dimension of the unit simplex $\{x \in \mathbf{R}^4 \mid x \succeq 0,\ \mathbf{1}^T x \le 1\}$?
+        answer: 4
+        tolerance: 0.000001
+        hints:
+          - "How many affinely independent points determine it: $0, e_1, \\dots, e_4$?"
+        explanation: It's determined by the $5$ affinely independent points $0, e_1, e_2, e_3, e_4$, so its dimension is $5 - 1 = 4$.

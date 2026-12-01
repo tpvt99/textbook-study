@@ -277,3 +277,52 @@ cards:
     back: |
       $\{(x, t) \mid \|x\|_2 \le t\}$, the norm cone of the Euclidean norm, also called the quadratic, Lorentz or ice-cream cone.
       The slice at height $t$ is the Euclidean ball of radius $t$ centered at $0$.
+
+  # ---------------------------------------------------------------- polyhedra and simplexes
+  - id: ph.def
+    topic: cs.polyhedra
+    kind: recall
+    front: Define a polyhedron, and write it in compact form. What does $\preceq$ mean there?
+    back: |
+      The solution set of finitely many linear inequalities and equalities: $\{x \mid Ax \preceq b,\ Cx = d\}$, an intersection of
+      finitely many halfspaces and hyperplanes. $u \preceq v$ means $u_i \le v_i$ for every $i$ (componentwise).
+
+  - id: ph.convex
+    topic: cs.polyhedra
+    kind: proof
+    front: Prove that every polyhedron $\{x \mid Ax \preceq b,\ Cx = d\}$ is convex.
+    back: |
+      For $0 \le \theta \le 1$: $A(\theta x + (1-\theta)y) = \theta Ax + (1-\theta)Ay \preceq \theta b + (1-\theta)b = b$ (needs $\theta, 1-\theta \ge 0$),
+      and $C(\theta x + (1-\theta)y) = d$.
+
+  - id: ph.simplex
+    topic: cs.polyhedra
+    kind: recall
+    front: When are $v_0, \dots, v_k$ affinely independent, and what is the simplex they determine? Its dimension?
+    back: |
+      When $v_1 - v_0, \dots, v_k - v_0$ are linearly independent. The simplex is $\operatorname{conv}\{v_0, \dots, v_k\} = \{\sum_i \theta_i v_i \mid \theta \succeq 0,\ \mathbf{1}^T\theta = 1\}$,
+      of affine dimension $k$.
+
+  - id: ph.unit-prob
+    topic: cs.polyhedra
+    kind: recall
+    front: Describe the unit simplex and the probability simplex in $\mathbf{R}^n$ by inequalities. What are their dimensions?
+    back: |
+      Unit simplex: $x \succeq 0$, $\mathbf{1}^T x \le 1$ (from $0, e_1, \dots, e_n$; dimension $n$).
+      Probability simplex: $x \succeq 0$, $\mathbf{1}^T x = 1$ (from $e_1, \dots, e_n$; dimension $n - 1$).
+
+  - id: ph.two-descriptions
+    topic: cs.polyhedra
+    kind: why
+    front: Why does it matter whether a polyhedron is given by inequalities or as a convex hull? Give an example.
+    back: |
+      The sizes can differ enormously. The $\ell_\infty$ ball in $\mathbf{R}^n$: $2n$ inequalities but $2^n$ vertices.
+      The $\ell_1$ ball: $2n$ vertices $\pm e_i$ but $2^n$ inequalities $s^T x \le 1$, $s \in \{\pm1\}^n$.
+
+  - id: ph.simplex-inequalities
+    topic: cs.polyhedra
+    kind: why
+    front: How do you write a full-dimensional simplex $\operatorname{conv}\{v_0, \dots, v_n\} \subseteq \mathbf{R}^n$ with inequalities?
+    back: |
+      With $B = [\,v_1 - v_0\ \cdots\ v_n - v_0\,]$ (invertible): $x = v_0 + By$, so $x \in C$ iff
+      $B^{-1}(x - v_0) \succeq 0$ and $\mathbf{1}^T B^{-1}(x - v_0) \le 1$.

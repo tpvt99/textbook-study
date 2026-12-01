@@ -553,7 +553,61 @@ function ellipsoid(container, params) {
   draw();
 }
 
-const WIDGETS = { segment, "convexity-tester": convexityTester, hull, cone, hyperplane, relint, "norm-ball": normBall, ellipsoid };
+// ---------------------------------------------------------------- polyhedron = intersection of halfspaces a_jᵀx <= b_j
+// Each halfspace is set by its boundary's closest point to the origin, p_j: a_j = p_j/‖p_j‖, b_j = ‖p_j‖.
+function polyhedron(container, params) {
+  const ring = (k, r, off) => Array.from({ length: k }, (_, j) => { const t = off + (2 * Math.PI * j) / k; return [r * Math.cos(t), r * Math.sin(t)]; });
+  let feet = params.feet || ring(5, 2.4, Math.PI / 2), x = params.x || [1.5, 2.6];
+  const svg = board(container, "Polyhedron: the intersection of halfspaces you can drag, add and remove");
+  const poly = el("polygon", { class: "hull" }, svg);
+  const lines = el("g", {}, svg), verts = el("g", {}, svg), labels = el("g", {}, svg);
+  let layer = el("g", {}, svg);
+  const xLayer = el("g", {}, svg);
+  const ctl = controls(container);
+  ctl.innerHTML = `<button type="button" class="btn secondary" data-add>Add a halfspace</button>
+    <button type="button" class="btn quiet" data-remove>Remove the last one</button>`;
+  const ro = readout(container);
+  const SQ = [[-LIM, -LIM], [LIM, -LIM], [LIM, LIM], [-LIM, LIM]];
+  const hs = () => feet.map((p) => { const n = Math.hypot(p[0], p[1]); return { a: [p[0] / n, p[1] / n], b: n }; });
+  let places = [];
+  const xPlace = handle(svg, xLayer, () => x, (v) => { x = v; draw(); }, "test point x");
+  const build = () => {
+    layer.remove(); layer = el("g", {}, svg); svg.insertBefore(layer, xLayer);
+    places = feet.map((_, j) => handle(svg, layer, () => feet[j], (v) => { if (Math.hypot(v[0], v[1]) > 0.4) { feet[j] = v; draw(); } }, `halfspace ${j + 1}`));
+  };
+  const draw = () => {
+    const H = hs();
+    let P = SQ;
+    H.forEach(({ a, b }) => { P = clipHalfplane(P, a, b); });
+    poly.setAttribute("points", P.map((q) => toPx(q).join(",")).join(" "));
+    lines.innerHTML = ""; verts.innerHTML = ""; labels.innerHTML = "";
+    H.forEach(({ a, b }, j) => {
+      const f = [a[0] * b, a[1] * b], d = [-a[1], a[0]];
+      const P1 = toPx([f[0] - 40 * d[0], f[1] - 40 * d[1]]), P2 = toPx([f[0] + 40 * d[0], f[1] + 40 * d[1]]);
+      el("line", { x1: P1[0], y1: P1[1], x2: P2[0], y2: P2[1], stroke: "var(--graphite)", "stroke-width": 1, "stroke-dasharray": "4 4" }, lines);
+      const [u, v] = toPx([f[0] + 0.45 * a[0], f[1] + 0.45 * a[1]]);
+      const t = el("text", { x: u, y: v + 4, class: "lbl", "text-anchor": "middle" }, labels); t.textContent = `a${"₁₂₃₄₅₆₇₈₉"[j] || j + 1}`;
+    });
+    const onEdge = (q) => Math.abs(Math.abs(q[0]) - LIM) < 1e-6 || Math.abs(Math.abs(q[1]) - LIM) < 1e-6;
+    const bounded = P.length > 0 && !P.some(onEdge);
+    const corners = P.filter((q) => !onEdge(q));
+    corners.forEach((q) => { const [u, v] = toPx(q); el("circle", { cx: u, cy: v, r: 3.5, fill: "var(--ink)" }, verts); });
+    places.forEach((f) => f()); xPlace();
+    const [u, v] = toPx(x); const tx = el("text", { x: u + 12, y: v - 10, class: "lbl" }, labels); tx.textContent = "x";
+    const bad = H.map(({ a, b }, j) => (a[0] * x[0] + a[1] * x[1] > b + 1e-9 ? j + 1 : 0)).filter(Boolean);
+    ro.textContent = `${H.length} inequalit${H.length === 1 ? "y" : "ies"} aⱼᵀx ≤ bⱼ, ${corners.length} vert${corners.length === 1 ? "ex" : "ices"}`
+      + (bounded ? " (a bounded polyhedron: a polytope)." : " (unbounded: the set runs off the picture in some direction).")
+      + (bad.length ? ` x violates inequalit${bad.length > 1 ? "ies" : "y"} ${bad.join(", ")}, so x is not in the polyhedron.` : " x satisfies every inequality, so x is in the polyhedron.");
+  };
+  ctl.querySelector("[data-add]").addEventListener("click", () => {
+    if (feet.length >= 8) return;
+    const t = Math.random() * 2 * Math.PI; feet.push([2 * Math.cos(t), 2 * Math.sin(t)]); build(); draw();
+  });
+  ctl.querySelector("[data-remove]").addEventListener("click", () => { if (feet.length > 1) { feet.pop(); build(); draw(); } });
+  build(); draw();
+}
+
+const WIDGETS = { segment, "convexity-tester": convexityTester, hull, cone, hyperplane, relint, "norm-ball": normBall, ellipsoid, polyhedron };
 
 export function mountWidget(container, name, params = {}) {
   const fn = WIDGETS[name];

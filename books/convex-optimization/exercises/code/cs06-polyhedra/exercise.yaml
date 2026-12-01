@@ -1,0 +1,13 @@
+topic: cs.polyhedra
+title: Polyhedra two ways, inequalities and vertices
+playground: |
+  import numpy as np
+  from solution import in_polyhedron, box_inequalities, box_vertices, simplex_inequalities, polygon_vertices
+
+  A = np.array([[1.0, 1.0], [-1.0, 0.0], [0.0, -1.0], [1.0, -1.0]]); b = np.array([4.0, 0.0, 0.0, 2.0])
+  print("(3,1) in P?", in_polyhedron(A, b, np.array([3.0, 1.0])), "  (3,0.5) in P?", in_polyhedron(A, b, np.array([3.0, 0.5])))  # True False
+  Ab, bb = box_inequalities(np.array([-1.0, -1.0, -1.0]), np.array([1.0, 1.0, 1.0]))
+  print("cube: inequalities", Ab.shape[0], " vertices", len(box_vertices(np.array([-1.0] * 3), np.array([1.0] * 3))))  # 6 8
+  As, bs = simplex_inequalities(np.array([[0.0, 0.0], [1.0, 0.0], [0.0, 1.0]]))
+  print("(0.2,0.2) in triangle?", in_polyhedron(As, bs, np.array([0.2, 0.2])), " (0.6,0.6)?", in_polyhedron(As, bs, np.array([0.6, 0.6])))  # True False
+  print("vertices of P:\n", np.round(polygon_vertices(A, b), 6))   # (0,0), (2,0), (3,1), (0,4) in some order

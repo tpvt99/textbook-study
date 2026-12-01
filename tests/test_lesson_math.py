@@ -367,3 +367,89 @@ def test_bn_exit_facts_key():
 def test_bn_exit_linf_key():
     assert q("bn-exit-linf-ball").answer == "square"
     assert max(abs(0.99), abs(-0.99)) <= 1 and max(abs(1.0), abs(1.0)) <= 1   # corners (±1, ±1) are in the l_inf ball
+
+
+# ---------------------------------------------------------------- cs.polyhedra
+
+def test_ph_counts():
+    import itertools
+    cube = lambda n: {v for v in itertools.product([-1, 1], repeat=n)}
+    assert q("ph-pre-cube").answer == "d" and len(cube(10)) == 1024
+    assert q("ph-cube-vertices").answer == len(cube(6))
+    assert q("ph-exit-vertices").answer == len(cube(5))
+    assert q("ph-exit-rows").answer == 2 * 7
+    E = np.eye(5)
+    assert q("ph-prob-simplex-dim").answer == np.linalg.matrix_rank(E[1:] - E[0])
+    U = np.vstack([np.zeros(4), np.eye(4)])
+    assert q("ph-exit-unit-dim").answer == np.linalg.matrix_rank(U[1:] - U[0])
+
+
+def test_ph_membership_key():
+    A = np.array([[1, 1], [-1, 0], [0, -1], [1, -1]]); b = np.array([4, 0, 0, 2])
+    pts = {"inner": (1, 1), "edge": (3, 0.5), "vertex": (3, 1), "top": (0, 4), "below": (2, -0.1)}
+    assert set(q("ph-membership").answer) == {k for k, p in pts.items() if np.all(A @ np.array(p) <= b)}
+
+
+def test_ph_which_key_by_reduction():
+    """Exercise 2.8 variants: each set equals its simplified form (checked by sampling)."""
+    key = set(q("ph-which").answer)
+    pts = RNG.uniform(-2, 2, size=(4000, 2))
+    # x1^2 <= 1  <=>  -1 <= x1 <= 1
+    assert all((p[0] ** 2 <= 1) == (-1 <= p[0] <= 1) for p in pts) and "slab" in key
+    # the linear conditions have exactly one solution, (0.5, 0.5), which is >= 0
+    M = np.array([[1, 1], [3, 5], [9, 25]]); rhs = np.array([1, 4, 17])
+    sol, *_ = np.linalg.lstsq(M, rhs, rcond=None)
+    assert np.allclose(sol, [0.5, 0.5]) and np.allclose(M @ sol, rhs) and "weights" in key
+    # sup over the unit l2 sphere of x^T y is ||x||_2; over the unit l1 sphere it is max |x_i|
+    ang = np.linspace(0, 2 * np.pi, 20001)
+    Y2 = np.column_stack([np.cos(ang), np.sin(ang)])
+    Y1 = Y2 / np.abs(Y2).sum(axis=1, keepdims=True)
+    for x in pts[:300]:
+        assert (Y2 @ x).max() == pytest.approx(np.linalg.norm(x), abs=1e-6)
+        assert (Y1 @ x).max() == pytest.approx(np.abs(x).max(), abs=1e-9)
+    assert "l2" not in key and "l1" in key and "disk" not in key
+
+
+def test_ph_affine_independence_key():
+    sets = {"line": [(0, 0), (1, 1), (2, 2)], "tri": [(1, 0), (0, 1), (1, 1)],
+            "four": [(0, 0), (1, 0), (0, 1), (1, 1)], "dup": [(2, 3), (2, 3)]}
+    indep = {k for k, v in sets.items() if np.linalg.matrix_rank(np.array(v[1:]) - v[0]) == len(v) - 1}
+    assert indep == {q("ph-affine-indep").answer}
+
+
+def test_ph_unit_simplex_by_sampling():
+    n = 3
+    V = np.vstack([np.zeros(n), np.eye(n)])
+    for th in RNG.dirichlet(np.ones(n + 1), size=500):              # hull points satisfy the inequalities
+        x = th @ V
+        assert np.all(x >= -1e-12) and x.sum() <= 1 + 1e-12
+    for x in RNG.uniform(-0.5, 1, size=(2000, n)):                    # and every such point is a hull point
+        if np.all(x >= 0) and x.sum() <= 1:
+            th = np.concatenate([[1 - x.sum()], x])
+            assert np.all(th >= 0) and np.allclose(th @ V, x)
+
+
+def test_ph_l1_ball_has_2n_vertices_and_2_to_n_inequalities():
+    import itertools
+    n = 4
+    S = np.array(list(itertools.product([-1, 1], repeat=n)))           # 2^n sign vectors
+    for x in RNG.uniform(-1.2, 1.2, size=(3000, n)):
+        if abs(np.abs(x).sum() - 1) > 1e-9:
+            assert (np.abs(x).sum() <= 1) == bool(np.all(S @ x <= 1))
+    assert len(S) == 2 ** n
+
+
+def test_ph_exit_which_key():
+    key = set(q("ph-exit-which").answer)
+    cross = lambda p: p[0] * p[1] >= 0
+    assert finds_nonconvex_pair(cross) and "cross" not in key
+    assert cross((1, 0)) and cross((0, -1)) and not cross((0.5, -0.5))
+    S = np.array([[1, 1], [1, -1], [-1, 1], [-1, -1]])
+    pts = RNG.uniform(-2, 2, size=(3000, 2))
+    assert all((abs(p[0]) + abs(p[1]) <= 1) == bool(np.all(S @ p <= 1)) for p in pts) and "diamond" in key
+    assert {"line", "orthant"} <= key and "disk" not in key
+
+
+def test_ph_exit_prob_key():
+    x = np.array([0.2, 0.3, 0.6])
+    assert np.all(x >= 0) and x.sum() == pytest.approx(1.1) and q("ph-exit-prob").answer == "sum"
