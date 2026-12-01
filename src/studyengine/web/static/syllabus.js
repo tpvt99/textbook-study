@@ -32,7 +32,7 @@ export async function renderSyllabus(book, opts = {}) {
 
   el.innerHTML = `
     <div class="syl-head">
-      <a href="/map/${esc(book)}" data-link class="syl-book">${esc(g.book.title)}</a>
+      <a href="/roadmap/${esc(book)}" data-link class="syl-book">${esc(g.book.title)}</a>
       <div class="syl-elev" role="img" aria-label="${passed} of ${g.topics.length} topics passed">
         ${g.topics.map((t) => `<i data-status="${t.status}"></i>`).join("")}</div>
       <p class="meta">${passed} of ${g.topics.length} topics passed</p>
@@ -56,7 +56,10 @@ export async function renderSyllabus(book, opts = {}) {
 function topicItem(book, t, opts) {
   const current = t.id === opts.current;
   const open = t.has_lesson && t.status !== "locked";
-  const right = t.status === "practising" || t.status === "mastered" ? `${t.pass_days}/${t.passes_needed} days`
+  const lv = t.study?.level || "master";
+  const right = lv !== "master" && t.has_lesson && t.status !== "locked"
+    ? (t.status === "mastered" ? { working: "Done", aware: "Read" }[lv] : { working: "Working", aware: "Aware" }[lv])
+    : t.status === "practising" || t.status === "mastered" ? `${t.pass_days}/${t.passes_needed} days`
     : !t.has_lesson ? "Soon" : t.status === "locked" ? "Locked" : t.status === "learning" ? `${t.step + 1}/${t.steps}` : "";
   const title = `${glyph(t.status)}<span class="syl-title">${esc(t.title)}</span><span class="syl-right">${right}</span>`;
   const label = `${t.title}, ${STATUS_TEXT[t.status]}${t.has_lesson ? "" : ", lesson not written yet"}`;
@@ -66,8 +69,8 @@ function topicItem(book, t, opts) {
     steps = `<ol class="syl-steps" aria-label="Steps in this lesson">${s.items.map((it, i) => `
       <li class="${i === s.index ? "current" : ""} ${it.done ? "done" : ""}">
         ${it.reachable
-          ? `<button type="button" data-goto="${i}" ${i === s.index ? 'aria-current="step"' : ""}><span class="n">${it.done ? "✓" : i + 1}</span>${esc(it.label)}</button>`
-          : `<span class="unreached"><span class="n">${i + 1}</span>${esc(it.label)}</span>`}
+          ? `<button type="button" data-goto="${i}" ${i === s.index ? 'aria-current="step"' : ""}><span class="n">${it.done ? "✓" : i + 1}</span>${esc(it.label)}${it.optional ? ' <span class="opt-tag">optional</span>' : ""}</button>`
+          : `<span class="unreached"><span class="n">${i + 1}</span>${esc(it.label)}${it.optional ? ' <span class="opt-tag">optional</span>' : ""}</span>`}
       </li>`).join("")}</ol>
       <button type="button" class="syl-reset" data-reset>Start this topic over</button>`;
   }

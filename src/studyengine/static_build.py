@@ -17,7 +17,7 @@ import shutil
 from functools import partial
 from pathlib import Path
 
-from .content import load_library
+from .content import load_goals, load_library
 from .exercises import pack_zip, test_files
 
 PKG = Path(__file__).parent
@@ -43,7 +43,7 @@ def library_json(repo: Path) -> dict:
         }
     rules = (repo / "tutor" / "TUTOR_RULES.md").read_text(encoding="utf-8")
     chat = repo / "tutor" / "CHAT_TUTOR_RULES.md"
-    return {"books": books, "tutor_rules": rules,
+    return {"books": books, "goals": load_goals(repo / "books").model_dump(mode="json"), "tutor_rules": rules,
             "chat_tutor_rules": chat.read_text(encoding="utf-8") if chat.is_file() else rules}
 
 

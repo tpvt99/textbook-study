@@ -124,7 +124,7 @@ ISO = re.compile(r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?(Z|[+-]\d{2}:\d{2
 def norm(x):
     """Make the two implementations' JSON comparable: instants as epoch ms, floats rounded."""
     if isinstance(x, dict):
-        return {k: norm(v) for k, v in x.items() if k != "backup"}
+        return {k: norm(v) for k, v in x.items() if k not in ("backup", "study")}  # study depth is JS-only
     if isinstance(x, list):
         return [norm(v) for v in x]
     if isinstance(x, str) and ISO.match(x):

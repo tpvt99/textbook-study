@@ -1,5 +1,6 @@
 # Topic graph for Convex Optimization (Boyd & Vandenberghe).
-# `pages` are book page numbers. A topic unlocks when every `requires` topic has one unaided pass.
+# `pages` are book page numbers. A topic unlocks when every `requires` topic is done enough: one unaided pass, or
+# read through at Aware depth. `levels` recommends a depth per study goal (books/goals.yaml) with the reason.
 topics:
   # ---------------------------------------------------------------- Chapter 2: Convex sets
   - id: cs.affine-convex
@@ -8,6 +9,12 @@ topics:
     sections: ["2.1.1", "2.1.2", "2.1.4"]
     pages: [21, 25]
     summary: Lines and segments; affine, convex and the hulls they generate.
+    levels:
+      robotics: {level: master, why: "Every later definition (cones, polyhedra, convex problems) is built from these."}
+      ml-theory: {level: master, why: "Every later definition (cones, polyhedra, convex problems) is built from these."}
+      ml-engineering: {level: master, why: "The vocabulary of every convex model you'll write; short and used everywhere."}
+      ai-safety: {level: master, why: "The vocabulary for convex relaxations used to certify models; used everywhere."}
+      optimization: {level: master, why: "The foundation of the whole book."}
   - id: cs.affine-dimension
     title: Affine dimension and relative interior
     chapter: 2
@@ -15,6 +22,12 @@ topics:
     pages: [23, 23]
     requires: [cs.affine-convex]
     summary: Affine hull, affine dimension, relint and relative boundary.
+    levels:
+      robotics: {level: working, why: "Needed to state Slater's condition for duality (chapter 5); rarely used directly."}
+      ml-theory: {level: working, why: "Needed to state Slater's condition for duality (chapter 5); rarely used directly."}
+      ml-engineering: {level: aware, why: "A technical condition behind duality results; know it exists."}
+      ai-safety: {level: aware, why: "A technical condition behind duality results; know it exists."}
+      optimization: {level: master, why: "Relative interiors appear in constraint qualifications and convex analysis proofs."}
   - id: cs.cones
     title: Cones and conic combinations
     chapter: 2
@@ -22,6 +35,12 @@ topics:
     pages: [25, 26]
     requires: [cs.affine-convex]
     summary: Cones, convex cones, conic combinations and conic hulls.
+    levels:
+      robotics: {level: master, why: "Second-order and semidefinite cone programs, common in control, are built on cones."}
+      ml-theory: {level: master, why: "Conic hulls and convex cones recur in duality and in describing feasible sets."}
+      ml-engineering: {level: working, why: "Enough to read conic problem formulations in solver documentation."}
+      ai-safety: {level: working, why: "Enough to follow conic relaxations used in verification papers."}
+      optimization: {level: master, why: "Conic programming is a core part of modern optimization."}
   - id: cs.hyperplanes
     title: Hyperplanes and halfspaces
     chapter: 2
@@ -29,6 +48,12 @@ topics:
     pages: [27, 29]
     requires: [cs.affine-convex]
     summary: "{x | a^T x = b} and {x | a^T x <= b}: geometry and convexity."
+    levels:
+      robotics: {level: master, why: "Linear constraints, polytopic obstacles and safe regions are intersections of halfspaces."}
+      ml-theory: {level: master, why: "Linear classifiers are halfspaces; margins are distances to hyperplanes."}
+      ml-engineering: {level: working, why: "Linear layers and linear classifiers have this geometry; know it well enough to use."}
+      ai-safety: {level: working, why: "Decision boundaries and linear probes are hyperplanes."}
+      optimization: {level: master, why: "Every linear constraint is a halfspace or a hyperplane."}
   - id: cs.balls-norm-cones
     title: Balls, ellipsoids, norm balls and norm cones
     chapter: 2
@@ -36,6 +61,12 @@ topics:
     pages: [29, 31]
     requires: [cs.affine-convex, cs.cones]
     summary: Euclidean balls, ellipsoids, norm balls, the second-order cone.
+    levels:
+      robotics: {level: master, why: "Second-order cone constraints and ellipsoidal sets are common in control and planning."}
+      ml-theory: {level: master, why: "Norm balls describe regularization (an l1-ball constraint gives sparse solutions) and appear in generalization bounds."}
+      ml-engineering: {level: working, why: "Norm-ball constraints and penalties appear in regularization and gradient clipping."}
+      ai-safety: {level: working, why: "Adversarial robustness usually measures perturbations in an lp-norm ball."}
+      optimization: {level: master, why: "Second-order cone programming builds directly on these sets."}
   - id: cs.polyhedra
     title: Polyhedra and simplexes
     chapter: 2
@@ -43,6 +74,12 @@ topics:
     pages: [31, 34]
     requires: [cs.hyperplanes, cs.cones]
     summary: Intersections of halfspaces and hyperplanes; simplexes.
+    levels:
+      robotics: {level: master, why: "Linear MPC constraints and polytopic sets are polyhedra; linear programs live on them."}
+      ml-theory: {level: working, why: "Linear programs and polyhedral feasible sets appear, but less centrally."}
+      ml-engineering: {level: working, why: "Linear constraints and linear programs: enough to model with them."}
+      ai-safety: {level: working, why: "Linear-programming relaxations for verifying ReLU networks work over polyhedra."}
+      optimization: {level: master, why: "Linear programming is built on polyhedra."}
   - id: cs.psd-cone
     title: The positive semidefinite cone
     chapter: 2
@@ -50,6 +87,12 @@ topics:
     pages: [34, 35]
     requires: [cs.cones]
     summary: S^n_+, a convex cone of matrices.
+    levels:
+      robotics: {level: master, why: "Lyapunov and robust-control conditions are written as semidefinite constraints."}
+      ml-theory: {level: master, why: "Covariance and kernel matrices are positive semidefinite."}
+      ml-engineering: {level: working, why: "Covariances and Hessians: know what positive semidefinite means and how to check it."}
+      ai-safety: {level: working, why: "Semidefinite relaxations are one way to certify neural-network robustness."}
+      optimization: {level: master, why: "Semidefinite programming is built on this cone."}
   - id: cs.operations
     title: Operations that preserve convexity
     chapter: 2
@@ -57,6 +100,12 @@ topics:
     pages: [35, 43]
     requires: [cs.polyhedra, cs.balls-norm-cones, cs.psd-cone]
     summary: Intersection, affine maps, perspective and linear-fractional functions.
+    levels:
+      robotics: {level: master, why: "This is how you prove a constraint set is convex in practice."}
+      ml-theory: {level: master, why: "This is how you prove a set is convex without going back to the definition."}
+      ml-engineering: {level: working, why: "Recognize convex constraints when modeling; the proofs matter less."}
+      ai-safety: {level: working, why: "Enough to follow why a relaxation is convex."}
+      optimization: {level: master, why: "The standard toolkit for establishing convexity."}
   - id: cs.generalized-inequalities
     title: Proper cones and generalized inequalities
     chapter: 2
@@ -64,6 +113,12 @@ topics:
     pages: [43, 46]
     requires: [cs.cones, cs.psd-cone]
     summary: Proper cones, partial orders, minimum and minimal elements.
+    levels:
+      robotics: {level: working, why: "Needed to read conic problem forms (chapter 4) with matrix inequalities."}
+      ml-theory: {level: working, why: "Needed to read conic problem forms (chapter 4); less used directly."}
+      ml-engineering: {level: aware, why: "Know that a matrix inequality means the difference is positive semidefinite."}
+      ai-safety: {level: aware, why: "Know that a matrix inequality means the difference is positive semidefinite."}
+      optimization: {level: master, why: "Conic programs are stated with generalized inequalities."}
   - id: cs.separating-hyperplanes
     title: Separating and supporting hyperplanes
     chapter: 2
@@ -71,6 +126,12 @@ topics:
     pages: [46, 51]
     requires: [cs.hyperplanes, cs.operations]
     summary: Separating hyperplane theorem and supporting hyperplanes.
+    levels:
+      robotics: {level: master, why: "Two convex shapes don't collide exactly when a hyperplane separates them; also the basis of duality."}
+      ml-theory: {level: master, why: "The basis of duality (chapter 5) and of maximum-margin classifiers."}
+      ml-engineering: {level: working, why: "Know the theorem and the picture; it explains linear separability."}
+      ai-safety: {level: working, why: "Know the theorem and the picture; it underlies duality-based certificates."}
+      optimization: {level: master, why: "The geometric foundation of duality theory."}
   - id: cs.dual-cones
     title: Dual cones and generalized inequalities
     chapter: 2
@@ -78,3 +139,9 @@ topics:
     pages: [51, 59]
     requires: [cs.generalized-inequalities, cs.separating-hyperplanes]
     summary: Dual cones, dual generalized inequalities, minimum via duality.
+    levels:
+      robotics: {level: working, why: "Needed for the duals of second-order cone and semidefinite programs."}
+      ml-theory: {level: working, why: "Needed for conic duality; used less than Lagrangian duality."}
+      ml-engineering: {level: aware, why: "Know that conic problems have conic duals."}
+      ai-safety: {level: aware, why: "Know that conic problems have conic duals."}
+      optimization: {level: master, why: "The basis of conic duality."}

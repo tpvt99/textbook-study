@@ -23,8 +23,9 @@ const invalid = (m) => new ApiError(422, m);
 
 function emptyState() {
   // records carry ids so two devices' histories can be merged; resets are kept as tombstones
+  // profile: the learner's study goal; levels: depth chosen per topic ("book|topic" -> {level, ts}), overriding the goal
   return { v: 1, attempts: [], hints: [], lessons: {}, exits: [], cards: {}, reviews: [], code: {}, runs: {}, plan: {},
-           plan_updated: 0, resets: [] };
+           plan_updated: 0, resets: [], profile: { field: null, path: null, ts: 0 }, levels: {} };
 }
 
 export function rid() {
@@ -75,8 +76,10 @@ export function mergeStates(a0, b0) {
     const x = A.lessons[key], y = B.lessons[key];
     if (!x || !y) { out.lessons[key] = { ...(x || y) }; continue; }
     const done = [x.completed, y.completed].filter((t) => t != null);
+    const skim = [x.skimmed, y.skimmed].filter((t) => t != null);
     out.lessons[key] = { step_index: Math.max(x.step_index, y.step_index), started: Math.min(x.started, y.started),
                          completed: done.length ? Math.min(...done) : null };
+    if (skim.length) out.lessons[key].skimmed = Math.min(...skim);
   }
   const newer = (x, y) => { // the card state from the device that reviewed it last
     const kx = [x.card.last_review ?? -1, x.card.due], ky = [y.card.last_review ?? -1, y.card.due];
@@ -93,6 +96,11 @@ export function mergeStates(a0, b0) {
   for (const key of new Set([...Object.keys(A.runs), ...Object.keys(B.runs)].sort())) {
     const x = A.runs[key], y = B.runs[key];
     out.runs[key] = !x ? y : !y ? x : ((y.ts || 0) > (x.ts || 0) ? y : x);
+  }
+  out.profile = (B.profile?.ts || 0) > (A.profile?.ts || 0) ? B.profile : A.profile;
+  for (const key of new Set([...Object.keys(A.levels), ...Object.keys(B.levels)].sort())) {
+    const x = A.levels[key], y = B.levels[key];
+    out.levels[key] = !x ? y : !y ? x : (y.ts > x.ts ? y : x);
   }
   const planFromB = (B.plan_updated || 0) > (A.plan_updated || 0);
   out.plan = planFromB ? B.plan : A.plan;
@@ -434,18 +442,50 @@ export function createEngine({ library, storage = browserStorage(), now = () => 
 
   // ---- statuses (port of mastery.py)
   const passDays = (timestamps) => new Set(timestamps.map((t) => localDate(t, tz())));
+
+  // ---- study depth: master (2 passes on different days), working (1 pass), aware (read through; no gate)
+  const goals = library.goals || { fields: [], paths: [] };
+  function recommended(b, tid) {
+    const f = state.profile?.field, a = f && topicById(b, tid)?.levels?.[f];
+    return a ? { level: a.level, why: a.why, field: f } : null;
+  }
+  function levelOf(slug, tid) {
+    const own = state.levels[lkey(slug, tid)];
+    if (own && own.level) return { level: own.level, source: "you" };
+    const r = recommended(book(slug), tid);
+    return r ? { level: r.level, source: "goal" } : { level: "master", source: "default" };
+  }
+  // Which steps a depth keeps required. Optional steps stay in the lesson; nudge = ask before skipping its question.
+  function stepPlan(step, level, path) {
+    const t = step.type, proof = t === "question" && step.question?.kind === "proof";
+    let optional = false;
+    if (level === "working") {
+      if (t === "faded_example") optional = true;
+      else if (proof) optional = path === "engineering";
+      else if (t === "code") optional = path === "research";
+    } else if (level === "aware") optional = !["prequestion", "read", "widget"].includes(t);
+    const asks = ["prequestion", "question", "faded_example"].includes(t) || (t === "widget" && !!step.question);
+    return { optional, nudge: !optional && asks && (level !== "aware" || t === "prequestion") };
+  }
+  function studyInfo(slug, tid) {
+    const b = book(slug), lv = levelOf(slug, tid), rec = recommended(b, tid);
+    return { level: lv.level, source: lv.source, recommended: rec, path: state.profile?.path || null };
+  }
+
   function statuses(slug) {
     const b = book(slug);
     const passes = {};
     for (const r of state.exits) if (r.book === slug && r.passed) (passes[r.topic] ||= []).push(r.ts);
     const req = requiresOf(b);
+    const skimmed = (tid) => !!state.lessons[lkey(slug, tid)]?.skimmed;
     const st = {};
     for (const tid of topoOrder(req)) {
-      const p = state.lessons[lkey(slug, tid)];
-      if (passDays(passes[tid] || []).size >= b.book.gate.passes) st[tid] = STATUS.MASTERED;
+      const p = state.lessons[lkey(slug, tid)], days = passDays(passes[tid] || []).size, level = levelOf(slug, tid).level;
+      const done = level === "master" ? days >= b.book.gate.passes : level === "working" ? days >= 1 : days >= 1 || skimmed(tid);
+      if (done) st[tid] = STATUS.MASTERED;   // "complete at the chosen depth"; the UI names it by depth
       else if (p && p.completed) st[tid] = STATUS.PRACTISING;
       else if (p) st[tid] = STATUS.LEARNING;
-      else if (req[tid].every((r) => (passes[r] || []).length > 0)) st[tid] = STATUS.AVAILABLE;
+      else if (req[tid].every((r) => (passes[r] || []).length > 0 || skimmed(r))) st[tid] = STATUS.AVAILABLE;
       else st[tid] = STATUS.LOCKED;
     }
     return st;
@@ -454,7 +494,8 @@ export function createEngine({ library, storage = browserStorage(), now = () => 
   function requireOpen(b, slug, topic) {
     if (!topicById(b, topic)) throw notFound(`unknown topic ${JSON.stringify(topic)}`);
     if (statuses(slug)[topic] === STATUS.LOCKED) {
-      const missing = topicById(b, topic).requires.filter((r) => !state.exits.some((x) => x.book === slug && x.topic === r && x.passed));
+      const missing = topicById(b, topic).requires.filter((r) => !state.exits.some((x) => x.book === slug && x.topic === r && x.passed)
+        && !state.lessons[lkey(slug, r)]?.skimmed);
       throw forbidden(`topic ${JSON.stringify(topic)} is locked; first pass: ${missing.join(", ") || "its prerequisites"}`);
     }
   }
@@ -505,7 +546,7 @@ export function createEngine({ library, storage = browserStorage(), now = () => 
       return { id: t.id, title: t.title, chapter: t.chapter, sections: t.sections, pages: t.pages, requires: t.requires,
         summary: t.summary, status: st[tid], depth: dep[tid], has_lesson: !!lesson, minutes: lesson ? lesson.minutes : null,
         step: p ? p.step_index : 0, steps: lesson ? lesson.steps.length : 0, pass_days: passDays(passes).size,
-        passes_needed: b.book.gate.passes };
+        passes_needed: b.book.gate.passes, study: studyInfo(slug, tid) };
     });
     return { book: { slug, title: b.book.title, chapters: b.book.chapters, pdf_page_offset: b.book.pdf_page_offset, homepage: b.book.homepage },
       topics: nodes };
@@ -528,7 +569,43 @@ export function createEngine({ library, storage = browserStorage(), now = () => 
     const t = topicById(b, topic);
     return { lesson: publicLesson(lesson), topic: { id: t.id, title: t.title, pages: t.pages, sections: t.sections },
       pdf_page_offset: b.book.pdf_page_offset, progress: { step_index: p ? p.step_index : 0, completed: !!(p && p.completed) },
-      attempts, status: statuses(slug)[topic] };
+      attempts, status: statuses(slug)[topic],
+      study: { ...studyInfo(slug, topic), skimmed: !!(p && p.skimmed),
+               steps: lesson.steps.map((s) => stepPlan(s, levelOf(slug, topic).level, state.profile?.path || null)) } };
+  };
+
+  // Aware depth: mark the topic as read through (no exit quiz needed). Unlocks the topics that build on it.
+  H["POST /api/books/:book/lessons/:topic/skim"] = ({ book: slug, topic }) => {
+    const b = book(slug);
+    requireOpen(b, slug, topic);
+    if (!b.lessons[topic]) throw notFound(topic);
+    if (levelOf(slug, topic).level !== "aware") throw invalid("only topics studied at Aware depth can be marked as read");
+    const k = lkey(slug, topic), t = now(), p = state.lessons[k];
+    state.lessons[k] = p ? { ...p, skimmed: p.skimmed ?? t } : { step_index: 0, started: t, completed: null, skimmed: t };
+    save();
+    return { ok: true, status: statuses(slug)[topic] };
+  };
+
+  H["GET /api/goals"] = () => ({ fields: goals.fields, paths: goals.paths,
+    profile: { field: state.profile?.field || null, path: state.profile?.path || null } });
+  H["PUT /api/profile"] = (_, body) => {
+    const field = body?.field ?? null, path = body?.path ?? null;
+    if (field !== null && !goals.fields.some((f) => f.id === field)) throw invalid(`unknown goal ${JSON.stringify(field)}`);
+    if (path !== null && !goals.paths.some((f) => f.id === path)) throw invalid(`unknown path ${JSON.stringify(path)}`);
+    state.profile = { field, path, ts: now() };
+    save();
+    return H["GET /api/goals"]();
+  };
+  // Choose a topic's depth yourself (level null = follow your goal's recommendation again).
+  H["PUT /api/books/:book/topics/:topic/level"] = ({ book: slug, topic }, body) => {
+    const b = book(slug);
+    if (!topicById(b, topic)) throw notFound(`unknown topic ${JSON.stringify(topic)}`);
+    const level = body?.level ?? null;
+    if (level !== null && !["aware", "working", "master"].includes(level)) throw invalid("level must be aware, working or master");
+    const k = lkey(slug, topic);
+    state.levels[k] = { level, ts: now() };   // null is kept (not deleted) so "follow my goal again" syncs too
+    save();
+    return { study: studyInfo(slug, topic), status: statuses(slug)[topic] };
   };
 
   H["POST /api/books/:book/lessons/:topic/progress"] = ({ book: slug, topic }, body) => {
@@ -613,9 +690,10 @@ export function createEngine({ library, storage = browserStorage(), now = () => 
     state.lessons[k] = state.lessons[k] ? { ...state.lessons[k], completed: state.lessons[k].completed ?? t }
       : { step_index: 0, started: t, completed: t };
     let introduced = 0;
+    const allCards = levelOf(slug, topic).level === "master";   // working (and aware) keep only recall cards
     for (const c of Object.values(b.cards)) {
       const uid = cardUid(slug, c.id);
-      if (c.topic === topic && !state.cards[uid]) {
+      if (c.topic === topic && !state.cards[uid] && (allCards || c.kind === "recall")) {
         state.cards[uid] = { book: slug, topic, card: newCard(t), introduced: t, flag: null };
         introduced++;
       }

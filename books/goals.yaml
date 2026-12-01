@@ -1,0 +1,29 @@
+# Study goals a learner can pick on the Plan page. Each topic in a book's curriculum/graph.yaml recommends a depth
+# per field (master | working | aware) with a one-line reason. A field a topic doesn't mention means "master".
+# The path decides which optional steps a Working topic keeps: proofs (research) or coding (engineering).
+fields:
+  - id: general
+    title: General (master everything)
+    blurb: Every topic in full. The default.
+  - id: robotics
+    title: Robotics and control
+    blurb: Motion planning, model predictive control, trajectory optimization, robust control.
+  - id: ml-theory
+    title: ML and AI theory
+    blurb: Learning theory, optimization for ML, statistical learning.
+  - id: ml-engineering
+    title: ML engineering
+    blurb: Building and training models at scale; optimizers and practical modeling.
+  - id: ai-safety
+    title: AI safety research
+    blurb: Robustness, verification and interpretability of learned systems.
+  - id: optimization
+    title: Optimization research
+    blurb: Algorithms and theory of optimization itself.
+paths:
+  - id: research
+    title: Research (PhD, research scientist)
+    blurb: In Working topics, proofs stay required and coding is optional.
+  - id: engineering
+    title: Engineering
+    blurb: In Working topics, coding stays required and proofs are optional.

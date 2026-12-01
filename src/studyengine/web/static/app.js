@@ -13,13 +13,15 @@ const main = document.getElementById("main");
 // ------------------------------------------------------------------ router
 const routes = [
   [/^\/$/, viewToday, "today"],
-  [/^\/map\/([^/]+)$/, viewMap, "map"],
+  [/^\/welcome$/, viewWelcome, "today"],
+  [/^\/(?:roadmap|map)\/([^/]+)$/, viewMap, "map"],   // /map/ kept so old links still work
   [/^\/lesson\/([^/]+)\/([^/]+)$/, viewLesson, "map"],
   [/^\/review$/, viewReview, "review"],
   [/^\/plan$/, viewPlan, "plan"],
 ];
 
 async function route() {
+  if (location.pathname === "/" && await firstVisit()) history.replaceState({}, "", "/welcome");
   const path = location.pathname;
   for (const [re, view, nav] of routes) {
     const m = path.match(re);
@@ -27,7 +29,7 @@ async function route() {
     document.querySelectorAll("[data-nav]").forEach((a) => a.removeAttribute("aria-current"));
     document.querySelector(`[data-nav="${nav}"]`)?.setAttribute("aria-current", "page");
     resetContext({ book: BOOK });
-    showSyllabus(nav === "today" || view === viewLesson);
+    showSyllabus((nav === "today" && view !== viewWelcome) || view === viewLesson);
     document.body.classList.remove("tutor-open");
     main.innerHTML = `<p class="meta">Loading…</p>`;
     try { await view(...m.slice(1).map(decodeURIComponent)); }
@@ -52,11 +54,61 @@ async function refreshBadge() {
   try {
     const s = await api("/api/stats");
     const b = document.getElementById("due-badge");
-    b.hidden = !s.due_now; b.textContent = s.due_now;
+    b.hidden = !s.due_now;
+    b.textContent = s.due_now > 99 ? "99+" : s.due_now;           // keeps the label inside the menu
+    b.setAttribute("aria-label", `${s.due_now} due`);
   } catch { /* offline */ }
 }
 
 const plural = (n, w) => `${n} ${w}${n === 1 ? "" : "s"}`;
+
+// ------------------------------------------------------------------ Welcome (first visit; reopen from Plan)
+const WELCOMED = "textbook-study-welcomed";
+async function firstVisit() {
+  try { if (localStorage.getItem(WELCOMED)) return false; } catch { return false; }
+  if (SYNC && SYNC.key) return false;
+  const s = (await engine()).getState();
+  return !(s.attempts.length || Object.keys(s.lessons).length || s.exits.length);
+}
+
+async function viewWelcome() {
+  try { localStorage.setItem(WELCOMED, "1"); } catch { /* storage blocked */ }
+  const books = await api("/api/books");
+  const b = books.find((x) => x.slug === BOOK) || books[0];
+  const next = (await api("/api/stats")).next_topic[b.slug];
+  main.innerHTML = `<div class="page welcome">
+    <h1>Learn ${esc(b.title)}, one topic at a time</h1>
+    <p class="lede">A course built from the book by ${esc(b.authors.join(" and "))}. The lessons stand on their own, so you
+    don't need the book open. Everything is free, there's no account, and your progress stays in this browser.</p>
+
+    <section class="loop" aria-label="How a topic works">
+      <h2>How each topic works</h2>
+      <ol>
+        <li><b>Guess first.</b> A question before you've learned anything. Getting it wrong is the point: it makes the lesson stick.</li>
+        <li><b>Learn.</b> Short readings, worked examples, and figures you can drag.</li>
+        <li><b>Practise.</b> Questions with hints and explanations, proofs to write, and code you run right here in your browser.</li>
+        <li><b>Exit quiz.</b> No hints, no notes. Passing it opens the next topics.</li>
+      </ol>
+      <p>After that, <b>Review</b> brings each idea back as a short card just before you'd forget it. A few minutes a day keeps
+      everything you've learned.</p>
+    </section>
+
+    <section class="sheet goal-panel" id="goal"></section>
+
+    <section class="welcome-more">
+      <p><b>Already studying on another device?</b> <a href="/plan#sync" data-link>Enter your sync key</a> to bring your progress here.</p>
+      <p><b>Stuck?</b> The tutor panel writes a question for you to paste into Claude, with the lesson and your attempt included,
+      so it coaches you rather than giving answers away.</p>
+    </section>
+
+    <div class="row">
+      ${next ? `<a class="btn" href="/lesson/${b.slug}/${next}" data-link>Start the first lesson</a>` : ""}
+      <a class="btn secondary" href="/roadmap/${b.slug}" data-link>See the roadmap</a>
+      <a class="btn quiet" href="/" data-link>Go to Today</a>
+    </div>
+  </div>`;
+  renderGoalPanel(main.querySelector("#goal"));
+}
 
 // ------------------------------------------------------------------ Today
 async function viewToday() {
@@ -108,7 +160,7 @@ async function viewToday() {
           ${stats.reviews_per_day.map((d) => `<i title="${d.date}: ${d.count}" data-l="${d.count ? Math.min(3, Math.ceil((d.count / maxDay) * 3)) : 0}"></i>`).join("")}
         </div>
         <p class="meta" style="margin-top:.75rem">${started ? `${started} of ${topics.length} topics started.` : "Your first lesson starts the map."}
-        <a href="/map/${BOOK}" data-link>Open the topic map</a></p>
+        <a href="/roadmap/${BOOK}" data-link>Open the roadmap</a></p>
       </section>
       <section class="sheet">
         <h3>How sure vs. how right</h3>
@@ -128,6 +180,12 @@ function wrapTitle(t, max = 20) {
     else lines[lines.length - 1] = (lines.at(-1) + " " + w).trim();
   }
   return lines.slice(0, 3);
+}
+
+// small label above a map node: days passed (master) or the chosen depth when it isn't master
+function badgeOf(t) {
+  if (t.study.level === "master") return t.status === "practising" || t.status === "mastered" ? `${t.pass_days}/${t.passes_needed} days` : "";
+  return t.status === "mastered" ? LEVEL_DONE[t.study.level] : LEVEL_NAME[t.study.level];
 }
 
 async function viewMap(book) {
@@ -176,12 +234,11 @@ async function viewMap(book) {
     const { x, y: ny } = pos[t.id];
     const lines = wrapTitle(t.title, 21);
     const label = `${t.title}: ${t.status}${t.has_lesson ? "" : ", no lesson yet"}`;
-    const badge = t.status === "practising" || t.status === "mastered" ? `${t.pass_days}/${t.passes_needed} days`
-      : "";
+    const badge = badgeOf(t);
     return `<g class="map-node" data-status="${t.status}" data-id="${t.id}" transform="translate(${x},${ny})" tabindex="0" role="button" aria-label="${esc(label)}">
       <polygon class="shape" points="${shape(i)}"/>
       ${lines.map((l, k) => `<text x="${nodeW / 2}" y="${nodeH / 2 + (k - (lines.length - 1) / 2) * 15 + 4}" text-anchor="middle" font-size="13">${esc(l)}</text>`).join("")}
-      ${badge ? `<text class="map-badge" x="${nodeW - 4}" y="-6" text-anchor="end">${badge}</text>` : ""}
+      <text class="map-badge" x="${nodeW - 4}" y="-6" text-anchor="end">${badge}</text>
     </g>`;
   }).join("");
   const bandSvg = bands.map((bd) => {
@@ -195,16 +252,16 @@ async function viewMap(book) {
 
   main.innerHTML = `<div class="page map-page">
     <h1>${esc(g.book.title)}</h1>
-    <p class="meta">Read top to bottom: arrows go from a topic to the topics it opens. A topic opens once you've passed its
-    prerequisites' exit quizzes without help; it's mastered after unaided passes on two different days.</p>
+    <p class="meta">Read top to bottom: arrows go from a topic to the topics it opens. A topic opens once the topics before it are
+    done: an unaided exit-quiz pass, or read through at Aware depth. Click a topic to see its recommended depth and why, or to change it.</p>
     <div class="map-layout">
-      <div class="map-wrap"><svg viewBox="0 -4 ${W} ${H + 8}" role="group" aria-label="Topic map" style="max-width:${W}px">
+      <div class="map-wrap"><svg viewBox="0 -4 ${W} ${H + 8}" role="group" aria-label="Roadmap" style="max-width:${W}px">
         <defs><marker id="arrow" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L8,4 L0,8 Z" fill="#9aa6b4"/></marker></defs>
         ${bandSvg}${edges}${nodes}</svg></div>
       <aside class="sheet map-detail" id="detail" aria-live="polite"></aside>
     </div>
     <div class="legend"><span class="l-locked">Locked</span><span>Open</span><span class="l-learning">In progress</span>
-      <span class="l-practising">Passed once</span><span class="l-mastered">Mastered</span></div>
+      <span class="l-practising">Passed once</span><span class="l-mastered">Done at its depth</span></div>
   </div>`;
 
   const detail = main.querySelector("#detail");
@@ -219,16 +276,25 @@ async function viewMap(book) {
     else if (t.status === "locked") action = `<p class="meta">Opens after you pass: ${reqT.filter((r) => !["practising", "mastered"].includes(r.status)).map((r) => esc(r.title)).join(", ")}.</p>`;
     else action = `<a class="btn" href="/lesson/${book}/${t.id}" data-link>${{ available: "Start lesson", learning: "Continue lesson" }[t.status] || "Review lesson"}</a>`;
     const statusText = { locked: "Locked", available: "Open", learning: `In progress: step ${t.step + 1} of ${t.steps}`,
-      practising: `Passed once (${t.pass_days}/${t.passes_needed} days)`, mastered: "Mastered" }[t.status];
+      practising: t.pass_days ? `Passed once (${t.pass_days}/${t.passes_needed} days)` : "Exit quiz not passed yet",
+      mastered: LEVEL_DONE[t.study.level] }[t.status];
     detail.innerHTML = `<p class="meta">Chapter ${t.chapter} · §${t.sections.join(", §")}${t.pages ? ` · pp. ${t.pages.join("–")}` : ""}</p>
       <h2>${esc(t.title)}</h2>
       <p class="map-status" data-status="${t.status}">${statusText}</p>
+      <div data-map-depth></div>
       <p>${md(t.summary, { inline: true })}</p>
       ${t.minutes ? `<p class="meta">About ${t.minutes} minutes</p>` : ""}
       ${action}
       ${reqT.length ? `<h3>Builds on</h3><ul class="map-rel">${reqT.map((r) => `<li><button type="button" data-goto-topic="${r.id}">${esc(r.title)}</button></li>`).join("")}</ul>` : ""}
       ${opens.length ? `<h3>Opens</h3><ul class="map-rel">${opens.map((r) => `<li><button type="button" data-goto-topic="${r.id}">${esc(r.title)}</button></li>`).join("")}</ul>` : ""}
       ${link ? `<p class="meta"><a href="${link}" target="_blank" rel="noopener">Open these pages in the PDF</a></p>` : ""}`;
+    depthPicker(detail.querySelector("[data-map-depth]"), book, id, t.study, async () => {
+      const fresh = await api(`/api/books/${encodeURIComponent(book)}/graph`);
+      fresh.topics.forEach((x) => Object.assign(byId[x.id], x));
+      main.querySelectorAll(".map-node").forEach((n) => { n.dataset.status = byId[n.dataset.id].status; });
+      main.querySelectorAll(".map-node").forEach((n) => { const b = n.querySelector(".map-badge"); if (b) b.textContent = badgeOf(byId[n.dataset.id]); });
+      show(id);
+    });
     detail.querySelectorAll("[data-goto-topic]").forEach((bt) => bt.addEventListener("click", () => {
       show(bt.dataset.gotoTopic);
       main.querySelector(`.map-node[data-id="${bt.dataset.gotoTopic}"]`)?.scrollIntoView({ block: "nearest", behavior: "smooth" });
@@ -244,13 +310,47 @@ async function viewMap(book) {
   show(next || g.topics[0].id);
 }
 
+// ------------------------------------------------------------------ Study depth (master / working / aware)
+const LEVELS = [
+  ["master", "Master", "every step; pass the exit quiz on 2 different days; all review cards"],
+  ["working", "Working", "core steps; pass the exit quiz once; recall cards only"],
+  ["aware", "Aware", "guess, readings and figures; mark as read; no cards"],
+];
+const LEVEL_NAME = Object.fromEntries(LEVELS.map(([k, n]) => [k, n]));
+const LEVEL_DONE = { master: "Mastered", working: "Done (Working)", aware: "Read (Aware)" };
+let GOALS = null;
+const goalsInfo = async () => (GOALS ||= await api("/api/goals"));
+
+/** The depth picker shown in a lesson and on the map. onChange runs after the choice is saved. */
+async function depthPicker(host, book, topicId, study, onChange) {
+  const g = await goalsInfo();
+  const field = g.fields.find((f) => f.id === study.recommended?.field);
+  const rec = study.recommended;
+  host.innerHTML = `<div class="depth">
+      <div class="depth-row"><span class="depth-label">Depth</span>
+        <div class="seg" role="radiogroup" aria-label="Study depth for this topic">${LEVELS.map(([k, n, d]) =>
+          `<button type="button" role="radio" aria-checked="${study.level === k}" data-level="${k}" title="${esc(d)}">${n}</button>`).join("")}</div></div>
+      <p class="depth-why">${rec
+        ? `Recommended for <b>${esc(field?.title || rec.field)}</b>: <b>${LEVEL_NAME[rec.level]}</b>. ${esc(rec.why)}`
+          + (study.source === "you" && study.level !== rec.level ? ` <button type="button" class="linklike" data-follow>Use the recommendation</button>` : "")
+        : `${LEVEL_NAME[study.level]}: ${esc(LEVELS.find(([k]) => k === study.level)[2])}. `
+          + (g.profile.field && g.profile.field !== "general" ? "" : `<a href="/plan#goal" data-link>Set your goal</a> to get a recommendation for each topic.`)}</p>
+    </div>`;
+  const save = async (level) => {
+    try { await api(`/api/books/${book}/topics/${topicId}/level`, { method: "PUT", body: { level } }); onChange(); }
+    catch (e) { toast(e.message); }
+  };
+  host.querySelectorAll("[data-level]").forEach((b) => b.addEventListener("click", () => b.dataset.level !== study.level && save(b.dataset.level)));
+  host.querySelector("[data-follow]")?.addEventListener("click", () => save(null));
+}
+
 // ------------------------------------------------------------------ Lesson
 const RAMP = ["var(--e1)", "var(--e2)", "var(--e3)", "var(--e4)", "var(--e5)"];
-function stepBar(idx, n, done) {
-  // one segment per step; finished steps climb the elevation ramp, the current one is outlined
+function stepBar(idx, n, done, optional = () => false) {
+  // one segment per step; finished steps climb the elevation ramp, the current one is outlined, optional ones are faint
   return `<div class="stepbar" role="img" aria-label="Step ${idx + 1} of ${n}">${Array.from({ length: n }, (_, i) =>
     done(i) ? `<i style="background:${RAMP[Math.min(4, Math.floor((i / n) * 5))]}"></i>`
-      : `<i class="${i === idx ? "cur" : ""}"></i>`).join("")}</div>`;
+      : `<i class="${[i === idx ? "cur" : "", optional(i) ? "opt" : ""].join(" ").trim()}"></i>`).join("")}</div>`;
 }
 
 const STEP_LABEL = { prequestion: "Guess first", read: "Read", worked_example: "Worked example", faded_example: "Fill the gaps",
@@ -272,6 +372,8 @@ async function viewLesson(book, topic) {
   const context = { book, topic };
   setContext(context);
 
+  const study = data.study;
+  const optional = (i) => !!study.steps[i]?.optional;
   const stepDone = (i) => {
     const s = steps[i];
     if (s.type === "exit_quiz") return data.progress.completed;
@@ -299,28 +401,59 @@ async function viewLesson(book, topic) {
       <div class="lesson-top">
         <div>
           <p class="meta crumbs"><button type="button" class="outline-btn" data-outline-toggle>Outline</button>
-            <a href="/map/${book}" data-link>Map</a> / §${data.topic.sections.join(", §")}</p>
+            <a href="/roadmap/${book}" data-link>Roadmap</a> / §${data.topic.sections.join(", §")}</p>
           <h1>${esc(L.title)}</h1>
-          ${stepBar(idx, steps.length, stepDone)}
+          ${stepBar(idx, steps.length, stepDone, optional)}
+          <div data-depth></div>
         </div>
       </div>
-      <p class="step-kicker">Step ${idx + 1} of ${steps.length} · ${STEP_LABEL[s.type]}</p>
+      <p class="step-kicker">Step ${idx + 1} of ${steps.length} · ${STEP_LABEL[s.type]}${optional(idx)
+        ? ` · <span class="opt-tag">Optional at ${LEVEL_NAME[study.level]} depth</span>` : ""}</p>
+      ${study.level === "aware" && s.type === "exit_quiz" ? `<div class="sheet aware-done" data-aware></div>` : ""}
       <article class="sheet" id="step"></article>
+      <div class="nudge" data-nudge hidden role="alert">
+        <p><b>You haven't tried this yet.</b> Trying first, even a guess, helps you remember it, and a wrong answer costs nothing here.</p>
+        <div class="row"><button class="btn" type="button" data-try>Try it</button><button class="btn quiet" type="button" data-skip>Skip anyway</button></div>
+      </div>
       <nav class="step-nav" aria-label="Lesson steps">
         <button class="btn secondary" data-prev ${idx === 0 ? "disabled" : ""}>Back</button>
         <span class="meta">${doneCount} of ${steps.length} steps done</span>
         ${idx < steps.length - 1 ? `<button class="btn" data-next>Next</button>` : `<span></span>`}
       </nav></div>`;
+    depthPicker(main.querySelector("[data-depth]"), book, topic, study, () => route());
+    const aw = main.querySelector("[data-aware]");
+    if (aw) {
+      aw.innerHTML = study.skimmed || data.status === "mastered"
+        ? `<p><b>Marked as read.</b> At Aware depth that's all this topic needs. The exit quiz below is optional; passing it also counts.</p>`
+        : `<p>At <b>Aware</b> depth the exit quiz is optional. If you've read the lesson and tried the guess, mark the topic as read:
+           the topics that build on it will open.</p><div class="row"><button class="btn" type="button" data-skim>Mark this topic as read</button></div>`;
+      aw.querySelector("[data-skim]")?.addEventListener("click", async () => {
+        try { await api(`/api/books/${book}/lessons/${topic}/skim`, { method: "POST" }); toast("Marked as read."); route(); }
+        catch (e) { toast(e.message); }
+      });
+    }
     const host = main.querySelector("#step");
     const record = (q, res) => { data.attempts[q.id] = { ...res }; outline(); };
     renderStep(host, s, { book, data, context: { ...context, step_id: s.id }, record });
     main.querySelector("[data-prev]")?.addEventListener("click", () => { idx--; render(); window.scrollTo(0, 0); });
-    main.querySelector("[data-next]")?.addEventListener("click", async () => {
+    const nudge = main.querySelector("[data-nudge]");
+    const untried = () => study.steps[idx]?.nudge && stepQuestionIds(s).some((id) => !data.attempts[id]);
+    const advance = async () => {
       idx++;
       try { await api(`/api/books/${book}/lessons/${topic}/progress`, { method: "POST", body: { step_index: idx } }); }
       catch (e) { toast(e.message); }
       render();
       window.scrollTo(0, 0);
+    };
+    main.querySelector("[data-next]")?.addEventListener("click", () => {
+      if (untried() && nudge.hidden) { nudge.hidden = false; nudge.querySelector("[data-try]").focus(); return; }
+      advance();
+    });
+    nudge.querySelector("[data-skip]").addEventListener("click", advance);
+    nudge.querySelector("[data-try]").addEventListener("click", () => {
+      nudge.hidden = true;
+      (host.querySelector("input, textarea, select") || host).scrollIntoView({ block: "center" });
+      host.querySelector("input, textarea, select")?.focus({ preventScroll: true });
     });
     outline();
   };
@@ -328,7 +461,7 @@ async function viewLesson(book, topic) {
     current: topic,
     steps: {
       index: idx,
-      items: steps.map((st, i) => ({ label: st.title || STEP_LABEL[st.type], done: stepDone(i), reachable: i <= furthest })),
+      items: steps.map((st, i) => ({ label: st.title || STEP_LABEL[st.type], done: stepDone(i), reachable: i <= furthest, optional: optional(i) })),
       onGoto: (i) => { idx = i; render(); window.scrollTo(0, 0); },
       onReset: reset,
     },
@@ -513,9 +646,11 @@ async function renderExercise(host, s, book) {
 }
 
 function renderExit(host, s, { book, data, context, record }) {
+  const level = data.study?.level || "master";
   host.innerHTML = `<h2>${esc(s.title || "Exit quiz")}</h2>
     <p>Answer everything, then submit. <b>No hints, no tutor, no notes:</b> this measures what you can do on your own.
-    A pass needs ${Math.round(0.8 * 100)}% or more. Pass on two different days to master the topic.</p>
+    A pass needs ${Math.round(0.8 * 100)}% or more. ${level === "master" ? "Pass on two different days to master the topic."
+      : level === "working" ? "At Working depth, one pass completes the topic." : "At Aware depth this quiz is optional."}</p>
     <div data-qs></div><div class="row"><button class="btn" data-submit>Submit exit quiz</button></div><div data-out></div>`;
   const qs = host.querySelector("[data-qs]");
   const items = s.questions.map((q, i) => {
@@ -540,14 +675,14 @@ function renderExit(host, s, { book, data, context, record }) {
       btn.remove();
       const pct = Math.round(r.score * 100);
       const msg = r.passed
-        ? (r.status === "mastered" ? `Mastered. Passed on ${r.pass_days} different days.`
+        ? (r.status === "mastered" ? (level === "master" ? `Mastered. Passed on ${r.pass_days} different days.` : `Passed (${pct}%). This topic is done at ${LEVEL_NAME[level]} depth.`)
           : `Passed (${pct}%). Pass again on another day to master this topic.`)
         : r.hints_used ? `${pct}%, but hints were used, so it doesn't count as a pass. Retake it tomorrow without help.`
         : `${pct}%. You need ${Math.round(r.threshold * 100)}% to pass. Review the explanations above, then retake it on another day.`;
       host.querySelector("[data-out]").innerHTML = `<div class="feedback ${r.passed ? "ok" : "no"}" style="margin-top:1.5rem"><h4>${msg}</h4>
         ${r.cards_introduced ? `<p>${plural(r.cards_introduced, "review card")} from this topic are now in your schedule.</p>` : ""}
         ${r.unlocked.length ? `<p>Now open: ${r.unlocked.map(esc).join(", ")}.</p>` : ""}
-        <div class="row"><a class="btn" href="/review" data-link>Go to reviews</a><a class="btn secondary" href="/map/${book}" data-link>Topic map</a></div></div>`;
+        <div class="row"><a class="btn" href="/review" data-link>Go to reviews</a><a class="btn secondary" href="/roadmap/${book}" data-link>Roadmap</a></div></div>`;
       refreshBadge();
     } catch (e) { toast(e.message); btn.disabled = false; }
   });
@@ -637,6 +772,7 @@ async function viewPlan() {
     const fmt = new Intl.DateTimeFormat(undefined, { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: p.timezone });
     main.innerHTML = `<div class="page">
       <h1>Your study plan</h1>
+      <section class="sheet goal-panel" id="goal" tabindex="-1"></section>
       <p class="meta">A fixed time is the strongest habit cue. Each session starts with about 15 minutes of reviews, then lessons.</p>
       <form class="sheet" id="plan-form">
         <div class="form-grid">
@@ -675,6 +811,7 @@ async function viewPlan() {
           <label class="btn quiet" for="import-file">Import progress</label>
           <input id="import-file" type="file" accept="application/json,.json" hidden></div>
       </section>
+      <p class="meta" style="margin-top:1.25rem"><a href="/welcome" data-link>How this site works</a></p>
       <section class="sheet danger" style="margin-top:1.25rem">
         <h3>Erase all progress</h3>
         <p>Deletes every answer, review and exit-quiz result for the books on this site, in this browser and on every device synced with your key.
@@ -690,6 +827,9 @@ async function viewPlan() {
         refreshBadge();
         e.target.reset();
       } catch (err) { toast(err.message); }
+    });
+    renderGoalPanel(main.querySelector("#goal")).then(() => {
+      if (location.hash === "#goal") main.querySelector("#goal")?.scrollIntoView({ block: "start" });
     });
     renderSyncPanel(main.querySelector("#sync-panel")).then(() => {
       if (location.hash === "#sync") main.querySelector("#sync-panel")?.scrollIntoView({ block: "start" });
@@ -733,6 +873,37 @@ async function viewPlan() {
 
 // ------------------------------------------------------------------ sync across devices
 let SYNC = null;
+async function renderGoalPanel(el) {
+  const g = await goalsInfo();
+  el.innerHTML = `<h3>Your goal</h3>
+    <p>Every lesson stays complete. Your goal sets a <b>recommended depth</b> for each topic, with the reason: <b>Master</b>
+    (every step, exit quiz passed on 2 different days), <b>Working</b> (core steps, one pass) or <b>Aware</b> (guess, readings and
+    figures, no quiz needed). You can change any topic's depth on the roadmap or in the lesson.</p>
+    <form class="form-grid" id="goal-form">
+      <div><label for="goal-field">I'm studying for</label><select id="goal-field" name="field">
+        <option value="">Not set (master everything)</option>
+        ${g.fields.map((f) => `<option value="${f.id}" ${g.profile.field === f.id ? "selected" : ""}>${esc(f.title)}</option>`).join("")}</select>
+        <p class="meta" data-field-blurb></p></div>
+      <div><label for="goal-path">My path</label><select id="goal-path" name="path">
+        <option value="">Not set (proofs and coding both required)</option>
+        ${g.paths.map((f) => `<option value="${f.id}" ${g.profile.path === f.id ? "selected" : ""}>${esc(f.title)}</option>`).join("")}</select>
+        <p class="meta" data-path-blurb></p></div>
+    </form>`;
+  const form = el.querySelector("#goal-form");
+  const blurbs = () => {
+    el.querySelector("[data-field-blurb]").textContent = g.fields.find((f) => f.id === form.field.value)?.blurb || "";
+    el.querySelector("[data-path-blurb]").textContent = g.paths.find((f) => f.id === form.path.value)?.blurb || "";
+  };
+  blurbs();
+  form.addEventListener("change", async () => {
+    blurbs();
+    try {
+      GOALS = await api("/api/profile", { method: "PUT", body: { field: form.field.value || null, path: form.path.value || null } });
+      toast("Goal saved. Recommended depths are updated on the roadmap.");
+    } catch (e) { toast(e.message); }
+  });
+}
+
 async function startSync() {
   const base = isLocal() ? (localStatus().sync_url || "") : "";
   SYNC = createSync({ engine: await engine(), base });

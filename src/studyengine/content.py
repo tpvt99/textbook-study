@@ -51,6 +51,14 @@ class Book(Strict):
 # --------------------------------------------------------------------------- graph
 
 
+LEVELS = ("aware", "working", "master")   # study depths, shallow to deep
+
+
+class LevelAdvice(Strict):
+    level: Literal["master", "working", "aware"]
+    why: str = Field(min_length=1)
+
+
 class Topic(Strict):
     id: Id
     title: str
@@ -59,6 +67,7 @@ class Topic(Strict):
     pages: tuple[int, int] | None = None
     requires: list[Id] = []
     summary: str = ""
+    levels: dict[Id, LevelAdvice] = {}   # recommended depth per study goal (field id from books/goals.yaml)
 
 
 # --------------------------------------------------------------------------- questions
@@ -436,14 +445,57 @@ def load_book(root: Path) -> LoadedBook:
     return LoadedBook(root=root, book=book, topics=topics, lessons=lessons, cards=cards, exercises=exercises)
 
 
+class Goal(Strict):
+    id: Id
+    title: str
+    blurb: str = ""
+
+
+class Goals(Strict):
+    fields: list[Goal]
+    paths: list[Goal]
+
+
+def load_goals(books_dir: Path) -> Goals:
+    f = books_dir / "goals.yaml"
+    if not f.is_file():
+        return Goals(fields=[Goal(id="general", title="General (master everything)")], paths=[])
+    try:
+        return Goals.model_validate(_read_yaml(f))
+    except Exception as e:
+        raise ContentError([f"{f}: {e}"]) from None
+
+
+def check_levels(b: LoadedBook, goals: Goals) -> list[str]:
+    """Recommended depths must name known goals, and a topic to master must rest on topics at least at Working."""
+    problems: list[str] = []
+    fields = {g.id for g in goals.fields}
+    rank = {lv: i for i, lv in enumerate(LEVELS)}
+    level = lambda t, f: t.levels[f].level if f in t.levels else "master"
+    for t in b.topics.values():
+        for f in t.levels:
+            if f not in fields:
+                problems.append(f"{b.slug}: topic {t.id!r} recommends a depth for unknown goal {f!r}")
+        for f in fields:
+            if level(t, f) != "master":
+                continue
+            for r in t.requires:
+                if rank[level(b.topics[r], f)] < rank["working"]:
+                    problems.append(f"{b.slug}: for goal {f!r}, {t.id!r} is master but its prerequisite {r!r} is only "
+                                    f"{level(b.topics[r], f)!r} (must be at least working)")
+    return problems
+
+
 def load_library(books_dir: Path) -> dict[str, LoadedBook]:
     """Load every book under ``books_dir`` (folders starting with '_' are templates)."""
     library: dict[str, LoadedBook] = {}
     problems: list[str] = []
+    goals = load_goals(books_dir)
     for root in sorted(p for p in books_dir.iterdir() if p.is_dir() and not p.name.startswith(("_", "."))):
         try:
             b = load_book(root)
             library[b.slug] = b
+            problems.extend(check_levels(b, goals))
         except ContentError as e:
             problems.extend(e.problems)
     if problems:
