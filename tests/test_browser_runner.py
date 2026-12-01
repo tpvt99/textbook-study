@@ -77,6 +77,8 @@ EXPECTED_IN_OUTPUT = {
     "cs02-cone-membership": ["weights [2. 1.]", "in cone? True False"],
     "cs03-hyperplane-geometry": ["[1.2 1.6]", "and = 7: 2.0"],
     "cs04-affine-hull": ["affine dimension: 2", "as points: 1", "in the hull? True"],
+    "cs05-balls-ellipsoids": ["norms of (3,-4): 7.0 5.0 4.0", "ball: False True", "semi-axes: [2.8284 1.4142]",
+                              "unit ball: [0.6 0.8]", "(array([1.8, 2.4]), 3.0)"],
 }
 
 

@@ -437,7 +437,123 @@ function relint(container) {
   draw();
 }
 
-const WIDGETS = { segment, "convexity-tester": convexityTester, hull, cone, hyperplane, relint };
+// ---------------------------------------------------------------- norm balls {x | ||x - xc||_p <= r}
+const pnorm = (v, p) => p === Infinity ? Math.max(Math.abs(v[0]), Math.abs(v[1]))
+  : (Math.abs(v[0]) ** p + Math.abs(v[1]) ** p) ** (1 / p);
+function normBall(container, params) {
+  let p = params.p ?? 2, r = params.r ?? 2.5, xc = params.xc || [0, 0];
+  let x1 = params.x1 || [2.2, 0.4], x2 = params.x2 || [0.4, 2.2];
+  const PS = [0.5, 1, 1.5, 2, 3, Infinity];
+  const svg = board(container, "Norm ball {x : ||x - xc||_p <= r}, with two points and the segment between them");
+  const ball = el("path", { class: "hull" }, svg);
+  const seg = el("line", { "stroke-width": 2.5 }, svg);
+  const cdot = el("circle", { r: 4, fill: "var(--ink)" }, svg);
+  const labels = el("g", {}, svg), layer = el("g", {}, svg);
+  const ctl = controls(container);
+  ctl.innerHTML = `<label>p = <select>${PS.map((q) => `<option value="${q}"${q === p ? " selected" : ""}>${q === Infinity ? "∞" : q}</option>`).join("")}</select></label>
+    <label>radius r = <output>${r.toFixed(1)}</output><input type="range" min="0.5" max="4" step="0.1" value="${r}"></label>`;
+  const ro = readout(container);
+  const places = [];
+  const name = () => (p === Infinity ? "∞" : String(p));
+  const inside = (v) => pnorm([v[0] - xc[0], v[1] - xc[1]], p) <= r + 1e-9;
+  const draw = () => {
+    let d = "";
+    for (let k = 0; k <= 720; k++) {          // boundary: r·u/||u||_p for unit directions u (corners at multiples of 45° included)
+      const ang = (k / 720) * 2 * Math.PI, u = [Math.cos(ang), Math.sin(ang)], s = r / pnorm(u, p);
+      const [px, py] = toPx([xc[0] + s * u[0], xc[1] + s * u[1]]);
+      d += (k ? " L" : "M") + px.toFixed(1) + "," + py.toFixed(1);
+    }
+    ball.setAttribute("d", d + " Z");
+    const A = toPx(x1), B = toPx(x2), C = toPx(xc);
+    seg.setAttribute("x1", A[0]); seg.setAttribute("y1", A[1]); seg.setAttribute("x2", B[0]); seg.setAttribute("y2", B[1]);
+    cdot.setAttribute("cx", C[0]); cdot.setAttribute("cy", C[1]);
+    labels.innerHTML = "";
+    [[x1, "x₁"], [x2, "x₂"], [xc, "center"]].forEach(([q, t]) => { const [u, v] = toPx(q);
+      const n = el("text", { x: u + 12, y: v - 10, class: "lbl" }, labels); n.textContent = t; });
+    places.forEach((f) => f());
+    ctl.querySelector("output").textContent = r.toFixed(1);
+    const n1 = pnorm([x1[0] - xc[0], x1[1] - xc[1]], p), n2 = pnorm([x2[0] - xc[0], x2[1] - xc[1]], p);
+    let leaves = false;
+    for (let k = 1; k < 200; k++) { const t = k / 200; if (!inside([t * x1[0] + (1 - t) * x2[0], t * x1[1] + (1 - t) * x2[1]])) { leaves = true; break; } }
+    const both = n1 <= r + 1e-9 && n2 <= r + 1e-9;
+    seg.setAttribute("stroke", both && leaves ? "var(--outside)" : "var(--ink)");
+    ro.textContent = `‖x₁ − x_c‖_${name()} = ${n1.toFixed(2)}, ‖x₂ − x_c‖_${name()} = ${n2.toFixed(2)}, r = ${r.toFixed(1)}. `
+      + (!both ? "Move both points into the ball to test convexity."
+        : leaves ? "Both points are in the set but part of the segment is not: this set is NOT convex."
+        : "Both points and the whole segment between them are in the ball.")
+      + (p < 1 ? " (For p < 1 this formula is not a norm: the triangle inequality fails.)" : "");
+  };
+  places.push(handle(svg, layer, () => xc, (v) => { xc = v; draw(); }, "center x_c"));
+  places.push(handle(svg, layer, () => x1, (v) => { x1 = v; draw(); }, "x₁"));
+  places.push(handle(svg, layer, () => x2, (v) => { x2 = v; draw(); }, "x₂"));
+  ctl.querySelector("select").addEventListener("change", (e) => { p = +e.target.value; draw(); });
+  ctl.querySelector("input").addEventListener("input", (e) => { r = +e.target.value; draw(); });
+  draw();
+}
+
+// ---------------------------------------------------------------- ellipsoids {xc + A u | ||u||_2 <= 1}, A = P^{1/2}
+function ellipsoid(container, params) {
+  let s1 = params.s1 ?? 3, s2 = params.s2 ?? 1.5, deg = params.angle ?? 30, xc = params.xc || [0, 0], x = params.x || [2, 2];
+  const svg = board(container, "Ellipsoid with center xc, semi-axes along the eigenvectors of P");
+  const shape = el("path", { class: "hull" }, svg);
+  const ax1 = el("line", { stroke: "var(--ink)", "stroke-width": 2 }, svg);
+  const ax2 = el("line", { stroke: "var(--ink)", "stroke-width": 2, "stroke-dasharray": "6 4" }, svg);
+  const cdot = el("circle", { r: 4, fill: "var(--ink)" }, svg);
+  const labels = el("g", {}, svg), layer = el("g", {}, svg);
+  const ctl = controls(container);
+  ctl.innerHTML = `<label>semi-axis 1 = √λ₁ = <output>${s1.toFixed(1)}</output><input data-k="s1" type="range" min="0" max="4.5" step="0.1" value="${s1}"></label>
+    <label>semi-axis 2 = √λ₂ = <output>${s2.toFixed(1)}</output><input data-k="s2" type="range" min="0" max="4.5" step="0.1" value="${s2}"></label>
+    <label>rotation = <output>${deg}°</output><input data-k="deg" type="range" min="0" max="180" step="1" value="${deg}"></label>`;
+  const ro = readout(container);
+  const places = [];
+  const f2 = (v) => (Math.abs(v) < 0.005 ? 0 : v).toFixed(2);
+  const draw = () => {
+    const th = (deg * Math.PI) / 180, c = Math.cos(th), sn = Math.sin(th);
+    const e1 = [c, sn], e2 = [-sn, c];
+    // A = P^{1/2} = R diag(s1, s2) R^T, P = R diag(s1², s2²) R^T
+    const A = [[s1 * c * c + s2 * sn * sn, (s1 - s2) * c * sn], [(s1 - s2) * c * sn, s1 * sn * sn + s2 * c * c]];
+    const l1 = s1 * s1, l2 = s2 * s2;
+    const P = [[l1 * c * c + l2 * sn * sn, (l1 - l2) * c * sn], [(l1 - l2) * c * sn, l1 * sn * sn + l2 * c * c]];
+    let d = "";
+    for (let k = 0; k <= 240; k++) {
+      const a = (k / 240) * 2 * Math.PI, u = [Math.cos(a), Math.sin(a)];
+      const [px, py] = toPx([xc[0] + A[0][0] * u[0] + A[0][1] * u[1], xc[1] + A[1][0] * u[0] + A[1][1] * u[1]]);
+      d += (k ? " L" : "M") + px.toFixed(1) + "," + py.toFixed(1);
+    }
+    shape.setAttribute("d", d + " Z");
+    const seg = (ln, e, s) => { const P1 = toPx([xc[0] - s * e[0], xc[1] - s * e[1]]), P2 = toPx([xc[0] + s * e[0], xc[1] + s * e[1]]);
+      ln.setAttribute("x1", P1[0]); ln.setAttribute("y1", P1[1]); ln.setAttribute("x2", P2[0]); ln.setAttribute("y2", P2[1]); };
+    seg(ax1, e1, s1); seg(ax2, e2, s2);
+    const C = toPx(xc); cdot.setAttribute("cx", C[0]); cdot.setAttribute("cy", C[1]);
+    labels.innerHTML = "";
+    [[xc, "center", -58, 20], [x, "x", 12, -10]].forEach(([q, t, dx, dy]) => { const [u, v] = toPx(q);
+      const n = el("text", { x: u + dx, y: v + dy, class: "lbl" }, labels); n.textContent = t; });
+    places.forEach((f) => f());
+    const outs = ctl.querySelectorAll("output");
+    outs[0].textContent = s1.toFixed(1); outs[1].textContent = s2.toFixed(1); outs[2].textContent = `${deg}°`;
+    const rank = (s1 > 0) + (s2 > 0);
+    const Ptxt = `P = [${f2(P[0][0])} ${f2(P[0][1])}; ${f2(P[1][0])} ${f2(P[1][1])}], eigenvalues λ = ${f2(l1)}, ${f2(l2)}.`;
+    if (rank === 2) {
+      const det = P[0][0] * P[1][1] - P[0][1] * P[1][0], v = [x[0] - xc[0], x[1] - xc[1]];
+      const q = (P[1][1] * v[0] * v[0] - 2 * P[0][1] * v[0] * v[1] + P[0][0] * v[1] * v[1]) / det;   // vᵀ P⁻¹ v
+      ro.textContent = `${Ptxt} (x − x_c)ᵀP⁻¹(x − x_c) = ${q.toFixed(2)}: x is ${Math.abs(q - 1) < 0.02 ? "on the boundary" : q < 1 ? "inside" : "outside"}.`
+        + (Math.abs(s1 - s2) < 0.05 ? " Equal semi-axes: this is a ball, P = r²I." : "");
+    } else {
+      ro.textContent = `${Ptxt} P is singular, so the formula with P⁻¹ no longer applies. The set {x_c + Au : ‖u‖₂ ≤ 1} is a `
+        + (rank === 1 ? "line segment: a degenerate ellipsoid of affine dimension rank A = 1." : "single point: affine dimension rank A = 0.");
+    }
+  };
+  places.push(handle(svg, layer, () => xc, (v) => { xc = v; draw(); }, "center x_c"));
+  places.push(handle(svg, layer, () => x, (v) => { x = v; draw(); }, "x"));
+  ctl.querySelectorAll("input").forEach((inp) => inp.addEventListener("input", (e) => {
+    const k = e.target.dataset.k, v = +e.target.value;
+    if (k === "s1") s1 = v; else if (k === "s2") s2 = v; else deg = v;
+    draw();
+  }));
+  draw();
+}
+
+const WIDGETS = { segment, "convexity-tester": convexityTester, hull, cone, hyperplane, relint, "norm-ball": normBall, ellipsoid };
 
 export function mountWidget(container, name, params = {}) {
   const fn = WIDGETS[name];

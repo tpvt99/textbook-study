@@ -221,3 +221,59 @@ cards:
     back: |
       Interior: empty (balls leave the plane $x_3 = 0$). Relative interior: $|x_1| < 1,\ |x_2| < 1,\ x_3 = 0$.
       Relative boundary: the outline $\max\{|x_1|, |x_2|\} = 1,\ x_3 = 0$.
+
+  # ---------------------------------------------------------------- balls, ellipsoids, norm balls, norm cones
+  - id: bn.ball-two-forms
+    topic: cs.balls-norm-cones
+    kind: recall
+    front: Write the Euclidean ball $B(x_c, r)$ in two ways.
+    back: |
+      $\{x \mid \|x - x_c\|_2 \le r\}$ (test membership) and $\{x_c + r u \mid \|u\|_2 \le 1\}$ (generate the points).
+
+  - id: bn.ball-convex
+    topic: cs.balls-norm-cones
+    kind: proof
+    front: Prove that a norm ball $\{x \mid \|x - x_c\| \le r\}$ is convex. Which two properties of the norm do you use?
+    back: |
+      $\|\theta x_1 + (1-\theta)x_2 - x_c\| = \|\theta(x_1 - x_c) + (1-\theta)(x_2 - x_c)\| \le \theta\|x_1 - x_c\| + (1-\theta)\|x_2 - x_c\| \le r$.
+      Triangle inequality, then homogeneity with $\theta, 1 - \theta \ge 0$.
+
+  - id: bn.ellipsoid-def
+    topic: cs.balls-norm-cones
+    kind: recall
+    front: Define an ellipsoid with center $x_c$ using a matrix $P$. What must $P$ be, and what are the semi-axes?
+    back: |
+      $\{x \mid (x - x_c)^T P^{-1} (x - x_c) \le 1\}$ with $P$ symmetric positive definite. The semi-axes point along the
+      eigenvectors of $P$ with lengths $\sqrt{\lambda_i}$ (square roots of the eigenvalues). A ball is $P = r^2 I$.
+
+  - id: bn.ellipsoid-from-a
+    topic: cs.balls-norm-cones
+    kind: why
+    front: If $\mathcal{E} = \{x_c + Au \mid \|u\|_2 \le 1\}$ with $A$ nonsingular, what is $P$, and why?
+    back: |
+      $P = AA^T$. With $u = A^{-1}(x - x_c)$: $\|u\|_2^2 = (x - x_c)^T A^{-T}A^{-1}(x - x_c) = (x - x_c)^T (AA^T)^{-1}(x - x_c)$.
+      If $A$ is symmetric PSD but singular, the set is a degenerate ellipsoid of affine dimension $\operatorname{rank} A$.
+
+  - id: bn.norm-balls-shapes
+    topic: cs.balls-norm-cones
+    kind: recall
+    front: Sketch the unit balls of $\|\cdot\|_1$, $\|\cdot\|_2$ and $\|\cdot\|_\infty$ in $\mathbf{R}^2$.
+    back: |
+      $\ell_1$: diamond with corners $(\pm1, 0), (0, \pm1)$. $\ell_2$: disk. $\ell_\infty$: square with corners $(\pm1, \pm1)$.
+      They are nested: $\ell_1$-ball $\subseteq$ $\ell_2$-ball $\subseteq$ $\ell_\infty$-ball.
+
+  - id: bn.norm-cone
+    topic: cs.balls-norm-cones
+    kind: why
+    front: Define the norm cone, and explain why it is a convex cone.
+    back: |
+      $C = \{(x, t) \mid \|x\| \le t\}$. For $\theta_1, \theta_2 \ge 0$:
+      $\|\theta_1 x_1 + \theta_2 x_2\| \le \theta_1\|x_1\| + \theta_2\|x_2\| \le \theta_1 t_1 + \theta_2 t_2$, so it is closed under conic combinations.
+
+  - id: bn.soc
+    topic: cs.balls-norm-cones
+    kind: recall
+    front: What is the second-order cone, and what are its other names? What does a slice at height $t > 0$ look like?
+    back: |
+      $\{(x, t) \mid \|x\|_2 \le t\}$, the norm cone of the Euclidean norm, also called the quadratic, Lorentz or ice-cream cone.
+      The slice at height $t$ is the Euclidean ball of radius $t$ centered at $0$.

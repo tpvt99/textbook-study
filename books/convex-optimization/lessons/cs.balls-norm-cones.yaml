@@ -1,0 +1,402 @@
+topic: cs.balls-norm-cones
+title: Balls, ellipsoids, norm balls and norm cones
+minutes: 55
+objectives:
+  - Write a Euclidean ball in two ways, and prove it is convex using only two properties of the norm.
+  - Read an ellipsoid $\{x \mid (x - x_c)^T P^{-1} (x - x_c) \le 1\}$, find its semi-axes from $P$, and convert between $P$ and $A$ in $\{x_c + Au \mid \|u\|_2 \le 1\}$.
+  - Recognise the unit balls of the $\ell_1$, $\ell_2$, $\ell_\infty$ norms, and explain why every norm ball is convex.
+  - Define the norm cone and the second-order cone, and prove the norm cone is a convex cone.
+
+steps:
+  # ------------------------------------------------------------------ 1. guess first
+  - id: pre
+    type: prequestion
+    title: Before we start, a guess
+    question:
+      id: bn-pre-l1-shape
+      kind: mcq
+      prompt: What shape is the set $\{x \in \mathbf{R}^2 \mid |x_1| + |x_2| \le 1\}$?
+      options:
+        - {id: diamond, text: "A square turned 45°, with corners $(\\pm 1, 0)$ and $(0, \\pm 1)$"}
+        - {id: disk, text: "A disk of radius 1"}
+        - {id: square, text: "A square with corners $(\\pm 1, \\pm 1)$"}
+        - {id: star, text: "A four-pointed star with curved, inward-bending sides"}
+      answer: diamond
+      hints:
+        - "Look at the first quadrant only, where $x_1, x_2 \\ge 0$: the condition becomes $x_1 + x_2 \\le 1$."
+        - "$x_1 + x_2 \\le 1$ with $x_1, x_2 \\ge 0$ is a triangle with corners $(0,0)$, $(1,0)$, $(0,1)$. Now use the symmetry."
+      explanation: |
+        In each quadrant the condition is one linear inequality, e.g. $x_1 + x_2 \le 1$ in the first quadrant, so the
+        boundary is four straight edges joining $(1,0)$, $(0,1)$, $(-1,0)$, $(0,-1)$: a diamond. This is the unit ball of
+        the $\ell_1$-norm. "Balls" don't have to be round: each norm has its own shape of ball.
+
+  # ------------------------------------------------------------------ 2. Euclidean balls
+  - id: balls
+    type: read
+    title: Euclidean balls
+    pages: [29, 30]
+    body: |
+      A **(Euclidean) ball** in $\mathbf{R}^n$ with **center** $x_c$ and **radius** $r > 0$ is
+
+      $$B(x_c, r) = \{x \mid \|x - x_c\|_2 \le r\} = \{x \mid (x - x_c)^T (x - x_c) \le r^2\},$$
+
+      where $\|u\|_2 = (u^T u)^{1/2}$ is the Euclidean norm. It is every point within distance $r$ of $x_c$.
+      A second, equally useful description writes each point as the center plus a scaled vector of length at most one:
+
+      $$B(x_c, r) = \{x_c + r u \mid \|u\|_2 \le 1\}.$$
+
+      The first form *tests* membership (compute a distance); the second *generates* the points (pick any $u$ in the unit ball).
+
+      **A ball is convex.** The proof below uses only two properties of $\|\cdot\|_2$:
+
+      - **homogeneity:** $\|t u\|_2 = |t|\,\|u\|_2$ for every scalar $t$;
+      - **the triangle inequality:** $\|u + v\|_2 \le \|u\|_2 + \|v\|_2$.
+
+      Keep that in mind: since every norm has these two properties, the same proof will work for every norm ball.
+
+  - id: ball-worked
+    type: worked_example
+    title: "Worked example: a ball is convex"
+    problem: |
+      Let $\|x_1 - x_c\|_2 \le r$, $\|x_2 - x_c\|_2 \le r$ and $0 \le \theta \le 1$. Show that $\theta x_1 + (1 - \theta) x_2 \in B(x_c, r)$.
+    lines:
+      - text: $\theta x_1 + (1-\theta) x_2 - x_c = \theta (x_1 - x_c) + (1 - \theta)(x_2 - x_c)$.
+        why: This step writes $x_c$ as $\theta x_c + (1-\theta) x_c$. Why is that allowed?
+      - text: So $\|\theta x_1 + (1-\theta) x_2 - x_c\|_2 \le \theta \|x_1 - x_c\|_2 + (1-\theta)\|x_2 - x_c\|_2$.
+        why: This uses the triangle inequality and then homogeneity. Where does $0 \le \theta \le 1$ matter?
+      - text: $\le \theta r + (1-\theta) r = r$, so the point is in $B(x_c, r)$. ∎
+
+  - id: ball-check
+    type: question
+    title: Use it
+    question:
+      id: bn-ball-radius
+      kind: numeric
+      prompt: What is the smallest radius $r$ for which $(4, 3) \in B\big((1, -1),\, r\big)$?
+      answer: 5
+      tolerance: 0.000001
+      hints:
+        - "$(4,3)$ is in the ball exactly when $\\|(4,3) - (1,-1)\\|_2 \\le r$."
+      explanation: |
+        $(4,3) - (1,-1) = (3, 4)$ and $\|(3,4)\|_2 = 5$, so the point is in $B((1,-1), r)$ exactly when $r \ge 5$.
+        With $r = 5$ it lies on the boundary.
+
+  # ------------------------------------------------------------------ 3. ellipsoids
+  - id: ellipsoids
+    type: read
+    title: Ellipsoids
+    pages: [30, 30]
+    body: |
+      An **ellipsoid** is a ball stretched by different amounts in different directions:
+
+      $$\mathcal{E} = \{x \mid (x - x_c)^T P^{-1} (x - x_c) \le 1\},$$
+
+      where $P = P^T \succ 0$, i.e. $P$ is **symmetric and positive definite**, and $x_c$ is the **center**.
+
+      **Reading $P$.** Let $\lambda_1, \dots, \lambda_n > 0$ be the eigenvalues of $P$ with orthonormal eigenvectors
+      $q_1, \dots, q_n$. The **semi-axes** of $\mathcal{E}$ point along the $q_i$ and have **lengths $\sqrt{\lambda_i}$**.
+      For example, $P = \mathrm{diag}(9, 1)$ gives $\frac{x_1^2}{9} + x_2^2 \le 1$ (with $x_c = 0$): semi-axes $3$ and $1$, not $9$ and $1$.
+
+      A **ball is the ellipsoid with $P = r^2 I$**: then $(x - x_c)^T P^{-1}(x - x_c) = \|x - x_c\|_2^2 / r^2$, and every semi-axis has length $r$.
+
+      **The second description.** Just as for balls, an ellipsoid is the image of the unit ball:
+
+      $$\mathcal{E} = \{x_c + A u \mid \|u\|_2 \le 1\},$$
+
+      with $A$ square and nonsingular. Taking $A = P^{1/2}$ (the symmetric positive definite square root of $P$) gives
+      the ellipsoid above; for a general nonsingular $A$ you'll show next that the matrix is $P = AA^T$.
+
+      **Degenerate ellipsoids.** If $A$ is symmetric positive semidefinite but **singular**, the set
+      $\{x_c + Au \mid \|u\|_2 \le 1\}$ is called a **degenerate ellipsoid**. It is flattened: its affine dimension is
+      $\operatorname{rank} A$. For example, in $\mathbf{R}^2$ with $A = \mathrm{diag}(1, 0)$ it is a line segment. Degenerate
+      ellipsoids are also convex.
+
+  - id: ellipsoid-widget
+    type: widget
+    title: "Shape an ellipsoid"
+    widget: ellipsoid
+    params: {s1: 3, s2: 1.5, angle: 30, x: [2, 2]}
+    task: |
+      Set the two semi-axis lengths and the rotation, and read $P$ and its eigenvalues below the figure. Check that each
+      eigenvalue is the **square** of a semi-axis. Make the two semi-axes equal: what is $P$? Then drag semi-axis 2 down to
+      $0$: what happens to the set, and why can't we use $P^{-1}$ any more? Drag $x$ across the boundary and watch
+      $(x - x_c)^T P^{-1} (x - x_c)$ pass through $1$.
+    question:
+      id: bn-semi-axis
+      kind: numeric
+      prompt: |
+        For the ellipsoid $\{x \in \mathbf{R}^2 \mid x^T P^{-1} x \le 1\}$ with $P = \begin{bmatrix} 5 & 3 \\ 3 & 5 \end{bmatrix}$,
+        how long is the **longest** semi-axis? (3 decimals is enough.)
+      answer: 2.8284271
+      tolerance: 0.001
+      hints:
+        - "Try the vectors $(1, 1)$ and $(1, -1)$: are they eigenvectors of $P$?"
+        - "$P(1,1) = (8, 8)$ and $P(1,-1) = (2, -2)$, so the eigenvalues are $8$ and $2$. A semi-axis length is the square root of an eigenvalue."
+      explanation: |
+        $P(1,1)^T = 8\,(1,1)^T$ and $P(1,-1)^T = 2\,(1,-1)^T$, so the eigenvalues are $8$ and $2$. The semi-axes have lengths
+        $\sqrt 8 = 2\sqrt 2 \approx 2.828$ along $(1,1)$ and $\sqrt 2 \approx 1.414$ along $(1,-1)$. A common slip is to answer
+        $8$: the eigenvalue is the *squared* length.
+
+  - id: ellipsoid-faded
+    type: faded_example
+    title: "Your turn, with scaffolding: from A to P"
+    problem: |
+      Let $A$ be square and nonsingular. Show that $\{x_c + Au \mid \|u\|_2 \le 1\} = \{x \mid (x - x_c)^T P^{-1} (x - x_c) \le 1\}$
+      with $P = AA^T$, and that this $P$ is symmetric positive definite.
+    lines:
+      - text: For any $x$, the only $u$ with $x = x_c + Au$ is $u = A^{-1}(x - x_c)$.
+        why: Which assumption on $A$ makes this $u$ exist and be unique?
+      - text: $\|u\|_2^2 = u^T u = (x - x_c)^T A^{-T} A^{-1} (x - x_c) = (x - x_c)^T (AA^T)^{-1} (x - x_c)$.
+        question:
+          id: bn-faded-inverse
+          kind: mcq
+          prompt: Which facts justify $A^{-T}A^{-1} = (AA^T)^{-1}$? (Here $A^{-T}$ means $(A^{-1})^T$.)
+          options:
+            - {id: a, text: "$(MN)^{-1} = N^{-1}M^{-1}$, and $(A^T)^{-1} = (A^{-1})^T$"}
+            - {id: b, text: "$(MN)^{-1} = M^{-1}N^{-1}$"}
+            - {id: c, text: "$A^{-T} = A$ because $A$ is symmetric"}
+          answer: a
+          hints:
+            - The inverse of a product reverses the order. Apply it to $M = A$, $N = A^T$.
+          explanation: |
+            $(AA^T)^{-1} = (A^T)^{-1} A^{-1}$ (the order reverses), and $(A^T)^{-1} = (A^{-1})^T = A^{-T}$. So $(AA^T)^{-1} = A^{-T}A^{-1}$.
+            Option (b) has the wrong order, and (c) assumes a symmetry that a general $A$ doesn't have.
+      - text: So $x$ is in the first set $\iff \|u\|_2 \le 1 \iff (x - x_c)^T P^{-1} (x - x_c) \le 1$ with $P = AA^T$.
+      - text: $P^T = (AA^T)^T = AA^T = P$, and for $v \ne 0$, $v^T P v = \|A^T v\|_2^2 > 0$. So $P \succ 0$. ∎
+        why: Why is $A^T v \ne 0$ when $v \ne 0$? And if $A = P^{1/2}$, what is $AA^T$?
+
+  - id: ellipsoid-facts
+    type: question
+    title: Check your picture
+    question:
+      id: bn-ellipsoid-facts
+      kind: multi
+      prompt: Which statements are true? (Select all that apply.)
+      options:
+        - {id: ball, text: "The ball $B(x_c, r)$ is the ellipsoid with $P = r^2 I$."}
+        - {id: axes, text: "The ellipsoid $\\{x \\mid x^T P^{-1} x \\le 1\\}$ with $P = \\mathrm{diag}(4, 1)$ has semi-axes of lengths $4$ and $1$."}
+        - {id: segment, text: "With $A = \\mathrm{diag}(1, 0)$, the set $\\{x_c + Au \\mid \\|u\\|_2 \\le 1\\} \\subseteq \\mathbf{R}^2$ is a line segment."}
+        - {id: convex, text: "Every ellipsoid, degenerate or not, is convex."}
+        - {id: affine, text: "A nondegenerate ellipsoid in $\\mathbf{R}^2$ is an affine set."}
+      answer: [ball, segment, convex]
+      hints:
+        - Semi-axis lengths are square roots of eigenvalues.
+        - "For the last one: does an ellipsoid contain the whole line through two of its points?"
+      explanation: |
+        - **True:** with $P = r^2 I$, $(x - x_c)^T P^{-1}(x - x_c) = \|x - x_c\|_2^2 / r^2 \le 1$ is the ball.
+        - **False:** the lengths are $\sqrt 4 = 2$ and $\sqrt 1 = 1$.
+        - **True:** $Au = (u_1, 0)$ with $|u_1| \le 1$, so the set is the segment from $x_c - e_1$ to $x_c + e_1$, of affine dimension $\operatorname{rank} A = 1$.
+        - **True:** the book states that ellipsoids, including degenerate ones, are convex.
+        - **False:** an ellipsoid is bounded, so it can't contain the whole line through two of its distinct points.
+
+  # ------------------------------------------------------------------ 4. norms and norm balls
+  - id: norms
+    type: read
+    title: Norms and norm balls
+    pages: [30, 30]
+    body: |
+      A **norm** on $\mathbf{R}^n$ is a function $\|\cdot\|$ with, for all $x, y$ and every scalar $t$ (book §A.1.2, p. 634):
+
+      - $\|x\| \ge 0$, and $\|x\| = 0$ only if $x = 0$;
+      - **homogeneity:** $\|t x\| = |t|\,\|x\|$;
+      - **the triangle inequality:** $\|x + y\| \le \|x\| + \|y\|$.
+
+      The ones you'll meet most (§A.1.3, p. 635):
+
+      - $\ell_1$: $\|x\|_1 = |x_1| + \cdots + |x_n|$. Unit ball in $\mathbf{R}^2$: the diamond with corners $(\pm 1, 0), (0, \pm 1)$.
+      - $\ell_2$ (Euclidean): $\|x\|_2 = (x_1^2 + \cdots + x_n^2)^{1/2}$. Unit ball: the disk.
+      - $\ell_\infty$ (Chebyshev): $\|x\|_\infty = \max_i |x_i|$. Unit ball: the square with corners $(\pm 1, \pm 1)$.
+      - $\ell_p$ for $p \ge 1$: $\|x\|_p = (|x_1|^p + \cdots + |x_n|^p)^{1/p}$. Its unit ball lies between the diamond and the square.
+      - quadratic, for $P \succ 0$: $\|x\|_P = (x^T P x)^{1/2}$. Its unit ball is an ellipsoid.
+
+      The $\ell_p$ family gives $\ell_1$ at $p = 1$, $\ell_2$ at $p = 2$, and $\|x\|_p \to \|x\|_\infty$ as $p \to \infty$.
+
+      A **norm ball** with center $x_c$ and radius $r$ is $\{x \mid \|x - x_c\| \le r\}$. **Every norm ball is convex**: the
+      worked example for the Euclidean ball used only homogeneity and the triangle inequality, which every norm has. You'll
+      write that proof yourself in a moment.
+
+      The restriction $p \ge 1$ matters. For $p < 1$, the same formula fails the triangle inequality, so it is not a norm,
+      and its "unit ball" is not convex: you'll see it in the figure next.
+
+  - id: norm-widget
+    type: widget
+    title: Norm balls, from diamond to square
+    widget: norm-ball
+    params: {p: 2, r: 2.5, x1: [2.2, 0.4], x2: [0.4, 2.2]}
+    task: |
+      Step $p$ through $1, 1.5, 2, 3, \infty$ and watch the ball grow from the diamond to the square. With both points inside the
+      ball, the segment between them always stays inside. Now choose $p = 0.5$ and place both points near the tips on two
+      different axes: the segment leaves the set. That is exactly what fails when the triangle inequality fails.
+    question:
+      id: bn-l1-membership
+      kind: multi
+      prompt: Which points are in the unit $\ell_1$-ball $\{x \in \mathbf{R}^2 \mid \|x\|_1 \le 1\}$? (Select all that apply.)
+      options:
+        - {id: half, text: "$(0.5,\\ 0.5)$"}
+        - {id: six, text: "$(0.6,\\ 0.6)$"}
+        - {id: axis, text: "$(1,\\ 0)$"}
+        - {id: mixed, text: "$(0.3,\\ -0.6)$"}
+        - {id: far, text: "$(-0.8,\\ 0.8)$"}
+      answer: [half, axis, mixed]
+      hints:
+        - "Add the absolute values of the coordinates and compare with $1$."
+      explanation: |
+        $\|x\|_1$ is $1,\ 1.2,\ 1,\ 0.9,\ 1.6$ respectively. $(0.5, 0.5)$ and $(1, 0)$ are on the boundary, which belongs to the
+        closed ball. Notice $(0.6, 0.6)$ *is* in the Euclidean unit ball ($\|x\|_2 \approx 0.85$): the $\ell_1$-ball is smaller.
+
+  - id: norm-ball-proof
+    type: question
+    title: "Prove it yourself: every norm ball is convex"
+    question:
+      id: bn-norm-ball-proof
+      kind: proof
+      prompt: |
+        Let $\|\cdot\|$ be any norm on $\mathbf{R}^n$, $x_c \in \mathbf{R}^n$ and $r > 0$. Prove that $\{x \mid \|x - x_c\| \le r\}$ is convex.
+      rubric:
+        - "Starts from two points $x_1, x_2$ of the ball and $\\theta \\in [0, 1]$, and aims to show $\\|\\theta x_1 + (1-\\theta)x_2 - x_c\\| \\le r$."
+        - "Rewrites $\\theta x_1 + (1-\\theta) x_2 - x_c = \\theta(x_1 - x_c) + (1-\\theta)(x_2 - x_c)$."
+        - "Applies the triangle inequality, then homogeneity, using $|\\theta| = \\theta$ and $|1 - \\theta| = 1 - \\theta$ because $0 \\le \\theta \\le 1$."
+        - "Concludes with $\\le \\theta r + (1-\\theta) r = r$."
+      model_answer: |
+        Let $\|x_1 - x_c\| \le r$, $\|x_2 - x_c\| \le r$ and $0 \le \theta \le 1$. Since $x_c = \theta x_c + (1-\theta)x_c$,
+
+        $$\|\theta x_1 + (1-\theta)x_2 - x_c\| = \|\theta(x_1 - x_c) + (1-\theta)(x_2 - x_c)\| \le \|\theta(x_1 - x_c)\| + \|(1-\theta)(x_2 - x_c)\|$$
+
+        by the triangle inequality. By homogeneity, and because $\theta \ge 0$ and $1 - \theta \ge 0$, the right side is
+        $\theta\|x_1 - x_c\| + (1-\theta)\|x_2 - x_c\| \le \theta r + (1-\theta) r = r$. So $\theta x_1 + (1-\theta)x_2$ is in the ball. ∎
+      hints:
+        - Copy the Euclidean-ball proof from the worked example. Which properties of $\|\cdot\|_2$ did it use?
+        - "Write $\\theta x_1 + (1-\\theta)x_2 - x_c$ as a combination of $x_1 - x_c$ and $x_2 - x_c$."
+      explanation: Check that you used $\theta \ge 0$ and $1 - \theta \ge 0$ when taking the scalars out of the norm; homogeneity gives $|\theta|$, not $\theta$.
+
+  # ------------------------------------------------------------------ 5. norm cones
+  - id: norm-cones
+    type: read
+    title: Norm cones and the second-order cone
+    pages: [30, 31]
+    body: |
+      Add one coordinate $t$ and require the norm of $x$ to be at most $t$. The **norm cone** of a norm $\|\cdot\|$ is
+
+      $$C = \{(x, t) \mid \|x\| \le t\} \subseteq \mathbf{R}^{n+1}.$$
+
+      As the name suggests, it is a **convex cone** (you'll see the proof next). Two things to notice:
+
+      - every point has $t \ge \|x\| \ge 0$, so the cone sits above $t = 0$;
+      - slicing at a height $t > 0$, the points $x$ with $(x, t) \in C$ form the norm ball of radius $t$ centered at $0$.
+        So the norm cone is a stack of norm balls whose radius grows linearly with the height.
+
+      The **second-order cone** is the norm cone of the Euclidean norm:
+
+      $$C = \{(x, t) \in \mathbf{R}^{n+1} \mid \|x\|_2 \le t\}
+          = \left\{ (x, t) \;\middle|\; \begin{bmatrix} x \\ t \end{bmatrix}^T \begin{bmatrix} I & 0 \\ 0 & -1 \end{bmatrix} \begin{bmatrix} x \\ t \end{bmatrix} \le 0,\ t \ge 0 \right\}.$$
+
+      The second form says $\|x\|_2^2 - t^2 \le 0$ with $t \ge 0$, a quadratic inequality, so it is also called the **quadratic cone**.
+      Its other names are the **Lorentz cone** and the **ice-cream cone**: in $\mathbf{R}^3$, $\{(x_1, x_2, t) \mid (x_1^2 + x_2^2)^{1/2} \le t\}$
+      is an upright round cone with its tip at the origin, and each horizontal slice is a disk of radius $t$.
+
+  - id: cone-worked
+    type: worked_example
+    title: "Worked example: the norm cone is a convex cone"
+    problem: |
+      Let $(x_1, t_1), (x_2, t_2) \in C = \{(x, t) \mid \|x\| \le t\}$ and $\theta_1, \theta_2 \ge 0$. Show that
+      $\theta_1 (x_1, t_1) + \theta_2 (x_2, t_2) \in C$.
+    lines:
+      - text: We need $\|\theta_1 x_1 + \theta_2 x_2\| \le \theta_1 t_1 + \theta_2 t_2$.
+      - text: $\|\theta_1 x_1 + \theta_2 x_2\| \le \|\theta_1 x_1\| + \|\theta_2 x_2\| = \theta_1 \|x_1\| + \theta_2 \|x_2\|$.
+        why: The equality is homogeneity. Where is $\theta_i \ge 0$ used?
+      - text: $\le \theta_1 t_1 + \theta_2 t_2$, because $\|x_i\| \le t_i$ and $\theta_i \ge 0$. ∎
+        why: In the cones lesson, a set closed under such combinations is a convex cone. Which definition is that?
+
+  - id: soc-membership
+    type: question
+    title: Inside the ice-cream cone?
+    question:
+      id: bn-soc-membership
+      kind: multi
+      prompt: Which points $(x_1, x_2, t)$ are in the second-order cone $\{(x_1, x_2, t) \mid (x_1^2 + x_2^2)^{1/2} \le t\}$? (Select all that apply.)
+      options:
+        - {id: edge, text: "$(3,\\ 4,\\ 5)$"}
+        - {id: below, text: "$(3,\\ 4,\\ 4.9)$"}
+        - {id: tip, text: "$(0,\\ 0,\\ 0)$"}
+        - {id: negative, text: "$(1,\\ 1,\\ -2)$"}
+        - {id: axis, text: "$(0,\\ 0,\\ 2)$"}
+        - {id: side, text: "$(-1,\\ 0,\\ 1)$"}
+      answer: [edge, tip, axis, side]
+      hints:
+        - "Compute $\\|(x_1, x_2)\\|_2$ and compare it with $t$."
+      explanation: |
+        $\|(x_1, x_2)\|_2$ is $5,\ 5,\ 0,\ \sqrt2,\ 0,\ 1$, compared with $t = 5,\ 4.9,\ 0,\ -2,\ 2,\ 1$. So $(3,4,5)$, the tip and
+        $(-1, 0, 1)$ are on the boundary, $(0,0,2)$ is inside, $(3,4,4.9)$ is just outside, and $(1,1,-2)$ has $t < 0$,
+        which no point of the cone can have.
+
+  # ------------------------------------------------------------------ 6. code
+  - id: code
+    type: code
+    title: "Code it: norm balls, ellipsoids and the second-order cone"
+    exercise: cs05-balls-ellipsoids
+    intro: |
+      Turn this lesson into code: $\ell_p$-norms and norm balls, $P$ from $A$, semi-axes from the eigenvalues of $P$, and
+      closed-form projections onto a ball and onto the second-order cone. NumPy only.
+
+  # ------------------------------------------------------------------ 7. exit quiz
+  - id: exit
+    type: exit_quiz
+    title: Exit quiz
+    questions:
+      - id: bn-exit-shortest-axis
+        kind: numeric
+        prompt: How long is the **shortest** semi-axis of $\{x \in \mathbf{R}^2 \mid x^T P^{-1} x \le 1\}$ with $P = \mathrm{diag}(16, 9)$?
+        answer: 3
+        tolerance: 0.000001
+        hints:
+          - Semi-axis lengths are $\sqrt{\lambda_i}$.
+        explanation: The eigenvalues are $16$ and $9$, so the semi-axes are $4$ and $3$. The shortest is $3$.
+      - id: bn-exit-soc-t
+        kind: numeric
+        prompt: What is the smallest $t$ such that $\big((1, 2, 2),\, t\big)$ is in the second-order cone $\{(x, t) \in \mathbf{R}^4 \mid \|x\|_2 \le t\}$?
+        answer: 3
+        tolerance: 0.000001
+        hints:
+          - "The condition is $t \\ge \\|(1,2,2)\\|_2$."
+        explanation: $\|(1,2,2)\|_2 = \sqrt{1 + 4 + 4} = 3$, so the smallest $t$ is $3$.
+      - id: bn-exit-linf-ball
+        kind: mcq
+        prompt: What is the unit ball $\{x \in \mathbf{R}^2 \mid \|x\|_\infty \le 1\}$?
+        options:
+          - {id: square, text: "The square $[-1, 1] \\times [-1, 1]$"}
+          - {id: diamond, text: "The diamond with corners $(\\pm 1, 0)$, $(0, \\pm 1)$"}
+          - {id: disk, text: "The disk of radius 1"}
+          - {id: cross, text: "The two segments $[-1,1] \\times \\{0\\}$ and $\\{0\\} \\times [-1, 1]$"}
+        answer: square
+        hints:
+          - "$\\max(|x_1|, |x_2|) \\le 1$ means both coordinates are at most 1 in absolute value."
+        explanation: $\max(|x_1|, |x_2|) \le 1 \iff |x_1| \le 1$ and $|x_2| \le 1$, the square $[-1,1]^2$ with corners $(\pm1, \pm1)$.
+      - id: bn-exit-facts
+        kind: multi
+        prompt: Which statements are true? (Select all that apply.)
+        options:
+          - {id: ball, text: "For every norm, $\\{x \\mid \\|x - x_c\\| \\le r\\}$ is convex."}
+          - {id: cone, text: "For every norm, $\\{(x, t) \\mid \\|x\\| \\le t\\}$ is a convex cone."}
+          - {id: negative, text: "The second-order cone contains points with $t < 0$."}
+          - {id: quadratic, text: "For $P \\succ 0$, the unit ball of the quadratic norm $\\|x\\|_P = (x^T P x)^{1/2}$ is an ellipsoid."}
+          - {id: half, text: "$\\{x \\in \\mathbf{R}^2 \\mid |x_1|^{1/2} + |x_2|^{1/2} \\le 1\\}$ is convex."}
+        answer: [ball, cone, quadratic]
+        hints:
+          - "For the last one, test $(1, 0)$, $(0, 1)$ and their midpoint."
+        explanation: |
+          - **True** and **true:** both proofs use only homogeneity and the triangle inequality.
+          - **False:** $t \ge \|x\|_2 \ge 0$ for every point of the cone.
+          - **True:** $\{x \mid x^T P x \le 1\}$ is the ellipsoid with matrix $P^{-1}$ in the form $\{x \mid x^T (P^{-1})^{-1} x \le 1\}$.
+          - **False:** $(1,0)$ and $(0,1)$ are in the set, but their midpoint has $2\sqrt{0.5} \approx 1.41 > 1$.
+      - id: bn-exit-p-from-a
+        kind: numeric
+        prompt: |
+          With $A = \begin{bmatrix} 1 & 1 \\ 0 & 1 \end{bmatrix}$, the set $\{Au \mid \|u\|_2 \le 1\}$ equals $\{x \mid x^T P^{-1} x \le 1\}$.
+          What is the top-left entry $P_{11}$?
+        answer: 2
+        tolerance: 0.000001
+        hints:
+          - "$P = AA^T$."
+        explanation: |
+          $P = AA^T = \begin{bmatrix} 1 & 1 \\ 0 & 1 \end{bmatrix}\begin{bmatrix} 1 & 0 \\ 1 & 1 \end{bmatrix} = \begin{bmatrix} 2 & 1 \\ 1 & 1 \end{bmatrix}$, so $P_{11} = 2$.
+          (Using $A^TA$ instead gives $1$: the order matters.)

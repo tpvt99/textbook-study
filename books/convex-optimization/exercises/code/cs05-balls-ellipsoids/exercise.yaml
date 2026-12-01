@@ -1,0 +1,15 @@
+topic: cs.balls-norm-cones
+title: Norm balls, ellipsoids and the second-order cone
+playground: |
+  import numpy as np
+  from solution import norm_p, in_norm_ball, ellipsoid_P, semi_axes, project_onto_ball, project_onto_soc
+
+  x = np.array([3.0, -4.0])
+  print("norms of (3,-4):", norm_p(x, 1), norm_p(x, 2), norm_p(x, np.inf))           # expect 7.0 5.0 4.0
+  p = np.array([0.6, 0.6])
+  print("(0.6,0.6) in unit l1 / l2 ball:", in_norm_ball(p, np.zeros(2), 1.0, 1), in_norm_ball(p, np.zeros(2), 1.0, 2))  # False True
+  print("P from A:\n", ellipsoid_P(np.array([[2.0, 0.0], [1.0, 1.0]])))                # expect [[4 2] [2 2]]
+  lengths, dirs = semi_axes(np.array([[5.0, 3.0], [3.0, 5.0]]))
+  print("semi-axes:", np.round(lengths, 4))                                              # expect [2.8284 1.4142]
+  print("project (3,4) onto unit ball:", project_onto_ball(np.array([3.0, 4.0]), np.zeros(2), 1.0))   # [0.6 0.8]
+  print("project ((3,4), 1) onto the SOC:", project_onto_soc(np.array([3.0, 4.0]), 1.0))  # ([1.8 2.4], 3.0)

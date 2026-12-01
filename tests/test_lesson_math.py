@@ -284,3 +284,86 @@ def test_ad_circle_relint_empty():
             y = (1 + r / 2) * p
             assert np.linalg.norm(y - p) <= r and abs(np.linalg.norm(y) - 1) > 0
     assert q("ad-exit-circle").answer == "a"
+
+
+# ---------------------------------------------------------------- cs.balls-norm-cones
+
+def test_bn_numeric_answers():
+    assert q("bn-ball-radius").answer == pytest.approx(np.linalg.norm(np.array([4, 3]) - np.array([1, -1])))
+    P = np.array([[5.0, 3.0], [3.0, 5.0]])
+    assert q("bn-semi-axis").answer == pytest.approx(np.sqrt(np.linalg.eigvalsh(P).max()), abs=1e-6)
+    assert q("bn-exit-shortest-axis").answer == pytest.approx(np.sqrt(np.linalg.eigvalsh(np.diag([16.0, 9.0])).min()))
+    assert q("bn-exit-soc-t").answer == pytest.approx(np.linalg.norm([1, 2, 2]))
+    A = np.array([[1.0, 1.0], [0.0, 1.0]])
+    assert q("bn-exit-p-from-a").answer == pytest.approx((A @ A.T)[0, 0])
+
+
+def test_bn_semi_axis_by_boundary_search():
+    """The longest semi-axis is the farthest boundary point of the ellipsoid from its center."""
+    P = np.array([[5.0, 3.0], [3.0, 5.0]])
+    Pinv = np.linalg.inv(P)
+    angles = np.linspace(0, 2 * np.pi, 200001)
+    U = np.stack([np.cos(angles), np.sin(angles)])
+    radii = 1 / np.sqrt(np.einsum("in,ij,jn->n", U, Pinv, U))      # boundary distance in each direction
+    assert radii.max() == pytest.approx(q("bn-semi-axis").answer, abs=1e-6)
+    assert radii.min() == pytest.approx(np.sqrt(2), abs=1e-6)
+
+
+def test_bn_ellipsoid_from_a_by_sampling():
+    """{Au : ||u|| <= 1} = {x : x^T (AA^T)^{-1} x <= 1}: the image of the unit circle has quadratic form value 1."""
+    for A in [np.array([[1.0, 1.0], [0.0, 1.0]]), RNG.normal(size=(3, 3)) + 2 * np.eye(3)]:
+        Pinv = np.linalg.inv(A @ A.T)
+        U = RNG.normal(size=(A.shape[0], 500)); U /= np.linalg.norm(U, axis=0)
+        X = A @ U
+        assert np.allclose(np.einsum("in,ij,jn->n", X, Pinv, X), 1.0)
+        assert not np.allclose(np.einsum("in,ij,jn->n", X, np.linalg.inv(A.T @ A), X), 1.0)  # the wrong order differs
+
+
+def test_bn_prequestion_key():
+    assert q("bn-pre-l1-shape").answer == "diamond"
+    # the boundary of the l1 ball passes through (1,0), (0,1), and the midpoint (0.5, 0.5) of that edge: straight edges
+    l1 = lambda p: abs(p[0]) + abs(p[1])
+    assert l1((1, 0)) == l1((0, 1)) == l1((0.5, 0.5)) == 1
+
+
+def test_bn_l1_membership_key():
+    pts = {"half": (0.5, 0.5), "six": (0.6, 0.6), "axis": (1, 0), "mixed": (0.3, -0.6), "far": (-0.8, 0.8)}
+    assert set(q("bn-l1-membership").answer) == {k for k, p in pts.items() if abs(p[0]) + abs(p[1]) <= 1}
+
+
+def test_bn_soc_membership_key():
+    pts = {"edge": (3, 4, 5), "below": (3, 4, 4.9), "tip": (0, 0, 0), "negative": (1, 1, -2), "axis": (0, 0, 2), "side": (-1, 0, 1)}
+    assert set(q("bn-soc-membership").answer) == {k for k, p in pts.items() if np.hypot(p[0], p[1]) <= p[2] + 1e-12}
+
+
+def test_bn_ellipsoid_facts_key():
+    key = set(q("bn-ellipsoid-facts").answer)
+    # semi-axes of diag(4,1) are 2 and 1 (not 4 and 1)
+    assert np.allclose(np.sqrt(np.linalg.eigvalsh(np.diag([4.0, 1.0]))), [1, 2]) and "axes" not in key
+    # A = diag(1, 0): image of the unit disk is the segment [-1, 1] x {0}
+    U = RNG.normal(size=(2, 1000)); U /= np.linalg.norm(U, axis=0); U *= RNG.uniform(0, 1, 1000)
+    img = np.diag([1.0, 0.0]) @ U
+    assert np.allclose(img[1], 0) and img[0].min() < -0.95 and img[0].max() > 0.95 and "segment" in key
+    # a nondegenerate ellipsoid is not affine: the line through two of its points leaves it
+    member = lambda p: p[0] ** 2 / 4 + p[1] ** 2 <= 1
+    assert member((1, 0)) and member((-1, 0)) and not member((3, 0)) and "affine" not in key
+    assert {"ball", "convex"} <= key
+
+
+def test_bn_exit_facts_key():
+    key = set(q("bn-exit-facts").answer)
+    half = lambda p: np.sqrt(abs(p[0])) + np.sqrt(abs(p[1])) <= 1
+    assert finds_nonconvex_pair(half) and "half" not in key
+    for name, ord_ in [("l1", 1), ("linf", np.inf), ("l3", 3)]:      # norm balls are convex: no counterexample
+        assert not finds_nonconvex_pair(lambda p: np.linalg.norm(np.asarray(p) - [0.5, -0.3], ord_) <= 1.7), name
+    soc = lambda p: np.linalg.norm(p[:2]) <= p[2]
+    assert not finds_nonconvex_pair(soc, dim=3) and "cone" in key
+    P = np.array([[2.0, 0.5], [0.5, 1.0]])
+    quad = lambda p: p @ P @ p <= 1
+    assert not finds_nonconvex_pair(quad) and "quadratic" in key
+    assert "negative" not in key and "ball" in key
+
+
+def test_bn_exit_linf_key():
+    assert q("bn-exit-linf-ball").answer == "square"
+    assert max(abs(0.99), abs(-0.99)) <= 1 and max(abs(1.0), abs(1.0)) <= 1   # corners (±1, ±1) are in the l_inf ball

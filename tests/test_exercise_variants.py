@@ -96,3 +96,26 @@ def test_cs04_rejects_mistake(tmp_path, label):
     (tmp_path / "solution.py").write_text(REF4.replace(old, new))
     r = ex.run(LIB.exercises["cs04-affine-hull"], tmp_path)
     assert not r.all_passed, f"tests accepted a wrong solution ({label})"
+
+
+# ---------------------------------------------------------------- cs05: norm balls, ellipsoids, SOC
+REF5 = (REPO / "books" / BOOK / "exercises" / "code" / "cs05-balls-ellipsoids" / "solution_reference.py").read_text()
+MISTAKES5 = {
+    "P = A^T A instead of A A^T": ("return A @ A.T", "return A.T @ A"),
+    "eigenvalues instead of their square roots": ("return np.sqrt(lam[order]), V[:, order]", "return lam[order], V[:, order]"),
+    "smallest semi-axis first": ("order = np.argsort(lam)[::-1]", "order = np.argsort(lam)"),
+    "forgets the absolute value in l_p": ("np.sum(np.abs(x) ** p)", "np.sum(x ** p)"),
+    "projects inside points too": ("return x0.copy() if n <= r else", "return x0.copy() if False else"),
+    "SOC: scales by s instead of (s + t) / 2": ("a = (s + t) / 2", "a = s"),
+    "SOC: misses the negative-cone case": ("if s <= -t:\n        return np.zeros_like(x), 0.0", "if False:\n        pass"),
+    "accepts p < 1": ('if p < 1:\n        raise ValueError("p must be at least 1")', "pass"),
+}
+
+
+@pytest.mark.parametrize("label", MISTAKES5)
+def test_cs05_rejects_mistake(tmp_path, label):
+    old, new = MISTAKES5[label]
+    assert old in REF5, label
+    (tmp_path / "solution.py").write_text(REF5.replace(old, new))
+    r = ex.run(LIB.exercises["cs05-balls-ellipsoids"], tmp_path)
+    assert not r.all_passed, f"tests accepted a wrong solution ({label})"
