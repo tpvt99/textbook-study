@@ -18,6 +18,7 @@ Other commands:
 
 ```bash
 uv run study validate       # check book content after editing
+uv run study test cs01-hull-projection   # run an exercise's tests on your workspace solution
 uv run study build-static   # build the public site into dist/
 uv run pytest               # run the test suite
 ```

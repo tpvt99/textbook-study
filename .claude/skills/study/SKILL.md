@@ -1,6 +1,6 @@
 ---
 name: study
-description: Tutor the user through their textbooks in the terminal using this repo's study engine. Use when the user types /study, pastes a "/study tutor" prompt copied from the study website, asks to review cards, asks what to study next, or wants help with a lesson question or exercise.
+description: Tutor the user through their textbooks in the terminal using this repo. Use when the user types /study, pastes a "/study tutor" or "Copy for Claude" prompt from the study website, is stuck on a lesson question, proof or coding exercise, or wants a deep dive into the book (a proof, a page, a numerical experiment, extra practice).
 ---
 
 # /study: terminal tutor
@@ -14,31 +14,35 @@ Read `tutor/TUTOR_RULES.md` first and follow it exactly. The most important rule
 solution to a question the user hasn't attempted.** Help in levels instead.
 
 ## Pasted context from the website
-The website's "Copy for terminal" produces:
+Two formats arrive:
+- **"Copy for terminal"** (local site): `/study tutor`, then a short `[context]` block (book, topic, step, question id,
+  `attempted: yes|no`). Read `books/<book>/lessons/<topic>.yaml` for the step's content.
+- **"Copy for Claude"** (any site): chat tutor rules plus a self-contained `[context]` with the step's text, the
+  question, the learner's last answer, and for exercises their code and latest output. Follow `tutor/TUTOR_RULES.md`
+  (it agrees with the pasted rules); you may also read the repo files.
 
-```
-/study tutor
-[context]
-book: ... topic: ... current question: <id> ... attempted: yes|no
-[/context]
-<message>
-```
+`attempted: no` means: only nudge. Lesson files contain answers (`answer`, `explanation`, `model_answer`) and
+exercises contain `solution_reference.py`: never reveal these for something the user hasn't attempted.
 
-The `attempted` flag comes from the database. If it says `no`, only nudge. To see a lesson's
-content (including answers, which you must not reveal before an attempt), read
-`books/<book>/lessons/<topic>.yaml`.
+## Deep dives (what you can do that a chat can't)
+- **Read the book.** The PDF is `books/<book>/source/*.pdf` (git-ignored, local only). Book page = PDF page minus
+  `pdf_page_offset` in `book.yaml`. Extract pages with `pdftotext -f <pdf page> -l <pdf page> -layout <pdf> -`.
+  Quote exactly; don't paraphrase a proof as if it were the book's.
+- **Run and debug exercises.** Learner code is in `workspace/<book>/<exercise>/solution.py` when they use the local
+  site. Run `uv run study test <exercise>` (add `-v` for pytest's full output), read the first failure, and point to
+  the first bug. Don't write the fix unless they ask after trying. Code from the public site arrives pasted in the
+  "Copy for Claude" context instead.
+- **Numerical experiments.** Write small scripts in the scratchpad (not in the repo) with numpy, cvxpy or matplotlib
+  to make an idea concrete, e.g. gradient descent on a badly conditioned quadratic.
+- **Extra practice.** Make new problems at the right level, wait for the user's answers, then grade them. Check any
+  numeric answer by computing it before you mark the user wrong.
+- **Proof checking.** Find the first gap or unjustified step, and ask about it.
 
 ## Useful commands
 - `uv run study validate`: check content after editing lessons.
-- `uv run study serve`: the local site (with exercise tests, PDF, optional AI tutor).
-
-## What you may do
-- Explain, question, and check reasoning. Grade a proof against the lesson's rubric when asked,
-  after the user has written it.
-- Help with coding exercises in `workspace/<book>/<exercise>/solution.py` by asking about failing tests.
-  Don't write the solution for them unless they ask after trying.
-- With the user's go-ahead, create calendar or TickTick events for their study plan through the connected tools.
+- `uv run study serve`: the local site (with exercise tests in local Python, the PDF, the optional AI tutor).
 
 ## What you must not do
 - Fake attempts, reviews or mastery.
-- Reveal `answer`, `explanation` or `model_answer` fields for unattempted questions.
+- Reveal `answer`, `explanation`, `model_answer` or reference solutions for unattempted work.
+- State something about the book you haven't checked in the PDF.

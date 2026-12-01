@@ -34,6 +34,28 @@ def cmd_validate(repo: Path, _args) -> int:
     return 0
 
 
+def cmd_test(repo: Path, args) -> int:
+    """Run an exercise's tests on your workspace solution (same isolated runner as the website's Submit)."""
+    from . import exercises as ex
+
+    lib = load_library(repo / "books")
+    matches = [(b, e) for b in lib.values() for eid, e in b.exercises.items()
+               if eid == args.exercise and (args.book is None or b.slug == args.book)]
+    if not matches:
+        known = ", ".join(sorted(eid for b in lib.values() for eid in b.exercises))
+        print(f"unknown exercise {args.exercise!r}; known: {known}", file=sys.stderr)
+        return 2
+    b, e = matches[0]
+    sol = ex.ensure_solution(repo / "workspace", b.slug, e)
+    r = ex.run(e, sol.parent)
+    for t in r.tests:
+        print(f"{'PASS' if t.passed else 'FAIL'}  {t.name}" + (f"\n      {t.message}" if t.message and not t.passed else ""))
+    print(f"\n{r.passed}/{r.total} tests passed" + (" (timed out)" if r.timed_out else "") + f"  [{sol.relative_to(repo)}]")
+    if args.verbose:
+        print(r.output)
+    return 0 if r.all_passed else 1
+
+
 def cmd_build_static(repo: Path, args) -> int:
     from .static_build import main as build_main
 
@@ -62,12 +84,16 @@ def main(argv: list[str] | None = None) -> int:
     sv.add_argument("--host", default="127.0.0.1")
     sv.add_argument("--port", type=int, default=8000)
     sv.add_argument("--i-know-this-is-exposed", action="store_true", help=argparse.SUPPRESS)
+    te = sub.add_parser("test", help="run an exercise's tests on your workspace solution")
+    te.add_argument("exercise", help="exercise id, e.g. cs01-hull-projection")
+    te.add_argument("--book", help="book slug (if several books share an exercise id)")
+    te.add_argument("-v", "--verbose", action="store_true", help="also print the full pytest output")
     bs = sub.add_parser("build-static", help="build the public static site")
     bs.add_argument("-o", "--output", default="dist")
     bs.add_argument("--serve", type=int, metavar="PORT", help="preview the build on this port")
     args = ap.parse_args(argv)
     repo = find_repo()
-    return {"validate": cmd_validate, "serve": cmd_serve, "build-static": cmd_build_static}[args.cmd](repo, args)
+    return {"validate": cmd_validate, "serve": cmd_serve, "test": cmd_test, "build-static": cmd_build_static}[args.cmd](repo, args)
 
 
 if __name__ == "__main__":
