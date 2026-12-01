@@ -60,11 +60,15 @@ def page(tmp_path_factory):
     fn = out / "functions" / "api" / "sync"
     fn.mkdir(parents=True)
     (fn / "key.js").write_text((REPO / "functions" / "api" / "sync" / "[key].js").read_text())
+    (out / "worker").mkdir()
+    for f in ("sync.js", "index.js"):
+        (out / "worker" / f).write_text((REPO / "worker" / f).read_text())
     with StaticServer(out) as srv:
         b = Browser(srv.url + "/t")
         try:
             b.js("""(async () => {
               window.fn = await import('/functions/api/sync/key.js');
+              window.workerMod = await import('/worker/index.js');
               window.eng = await import('/static/engine/engine.js');
               window.syncMod = await import('/static/sync.js');
               window.LIB = await (await fetch('/data/library.json')).json();
@@ -234,3 +238,24 @@ def test_simultaneous_saves_conflict_and_merge(page):
     assert 409 in r["puts"], r["puts"]                     # the race really happened
     assert r["a"] == r["b"] == "ac-pre-union,ac-theta-value"
     assert r["status"] == "ok"
+
+
+def test_worker_routes(page):
+    """The Workers entry: /api/sync/* goes to the sync handler, other /api/* is 404, everything else is static assets."""
+    r = page.js(f"""(async () => {{
+        const env = {{ DB: window.fakeD1(), ASSETS: {{ fetch: async (req) => new Response('asset:' + new URL(req.url).pathname) }} }};
+        const w = window.workerMod.default;
+        const get = async (path, init) => {{ const res = await w.fetch(new Request('https://site' + path, init), env); return [res.status, await res.text()]; }};
+        return {{
+          health: await get('/api/sync/health'),
+          put: await get('/api/sync/{KEY}', {{ method: 'PUT', body: JSON.stringify({{ state: {{ v: 1 }}, base_version: 0 }}) }}),
+          got: await get('/api/sync/{KEY}'),
+          other: await get('/api/nope'),
+          page: await get('/lesson/convex-optimization/cs.cones'),
+          asset: await get('/static/app.js'),
+        }};
+    }})()""")
+    assert r["health"][0] == 200 and json.loads(r["health"][1])["storage"] is True
+    assert r["put"][0] == 200 and r["got"][0] == 200 and json.loads(r["got"][1])["version"] == 1
+    assert r["other"][0] == 404
+    assert r["page"] == [200, "asset:/lesson/convex-optimization/cs.cones"] and r["asset"] == [200, "asset:/static/app.js"]

@@ -66,22 +66,27 @@ PYTHONPATH=src python -m studyengine.static_build --out dist              # buil
 PYTHONPATH=src python -m studyengine.static_build --out dist --serve 8770 # build and preview
 ```
 
-**Cloudflare Pages** (Workers & Pages → Create → Pages → Connect to Git):
+**Cloudflare (Workers with static assets)**: Workers & Pages → Create → import this Git repository:
 
 | Setting | Value |
 |---|---|
+| Worker name | `convex-optimization-study` (must match `name` in `wrangler.jsonc`) |
 | Build command | `pip install pyyaml "pydantic>=2" && PYTHONPATH=src python -m studyengine.static_build --out dist` |
-| Build output directory | `dist` |
-| Environment variable | `PYTHON_VERSION` = `3.12` |
+| Deploy command | `npx wrangler deploy` |
+| Preview command | `npx wrangler versions upload` |
+
+Python comes from `.python-version` (3.12). `wrangler.jsonc` serves `dist/` as a single-page app and sends `/api/*` to
+`worker/index.js`.
 
 **Sync across devices** (one-time, free tier):
-1. Cloudflare dashboard → **Storage & Databases → D1 → Create database**, name it `study-sync`.
+1. Cloudflare dashboard → **Storage & Databases → D1 → Create database**, name it `study-sync`, and copy its **database ID**.
 2. Open it → **Console**, paste the contents of `functions/schema.sql`, run it.
-3. Your Pages project → **Settings → Bindings → Add → D1 database**: variable name `DB`, database `study-sync`. Redeploy.
+3. In `wrangler.jsonc`, uncomment the `d1_databases` line, paste the ID, then commit and push. (With Workers, bindings live in
+   `wrangler.jsonc`; a binding added only in the dashboard is replaced on the next deploy.)
 
-The sync function is `functions/api/sync/[key].js` (deployed with the site automatically). It stores only a hash of each
-sync key. Locally, `study serve` provides the same sync API (in `progress/sync.db`); set `STUDY_SYNC_URL` to your public
-site's address to sync your local site with your public progress instead.
+The sync code is `worker/sync.js`. It stores only a hash of each sync key. Locally, `study serve` provides the same sync API (in
+`progress/sync.db`); set `STUDY_SYNC_URL` to your public site's address to sync your local site with your public progress instead.
+(`functions/` keeps the same API working if you deploy with legacy Cloudflare Pages instead.)
 
 Every push to `main` rebuilds the site. Tests in `tests/test_static_parity.py` check that the browser engine behaves
 exactly like the Python app.
