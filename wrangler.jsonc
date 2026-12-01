@@ -13,5 +13,5 @@
     "run_worker_first": ["/api/*"]
   }
   // Progress sync: after creating the D1 database "study-sync", add its id here and redeploy:
-  // ,"d1_databases": [{ "binding": "DB", "database_name": "study-sync", "database_id": "<your database id>" }]
+  ,"d1_databases": [{ "binding": "DB", "database_name": "study-sync", "database_id": "305fa0ea-780c-4841-82f9-7ac310ed5cc9"}]
 }
