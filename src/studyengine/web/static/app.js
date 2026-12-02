@@ -12,11 +12,31 @@ import { initSyllabusToggle, renderSyllabus, showSyllabus } from "./syllabus.js"
 let BOOK = null;
 let BOOKS = [];
 const BOOK_KEY = "textbook-study-book";
+// Each book has its own look. "atlas" is the original; "typeset" is a math-book look: one reading column with side
+// notes in the margin, a top bar instead of the left rail, and the outline and tutor as drawers.
+const THEME_ICON = { atlas: "/static/icon.svg", typeset: "/static/icon-typeset.svg" };
+const THEME_FONTS = { typeset: "https://fonts.googleapis.com/css2?family=STIX+Two+Text:ital,wght@0,400;0,600;1,400;1,600&family=Source+Sans+3:wght@400;500;600;700&display=swap" };
+const ATLAS_BRAND = document.querySelector(".rail .brand")?.innerHTML || "";
+const theme = () => document.body.dataset.bookTheme || "atlas";
+function applyTheme(b) {
+  const t = THEME_ICON[b.theme] ? b.theme : "atlas";
+  document.body.dataset.bookTheme = t;
+  document.querySelector('link[rel="icon"]')?.setAttribute("href", THEME_ICON[t]);
+  if (THEME_FONTS[t] && !document.querySelector(`link[data-theme-fonts="${t}"]`)) {
+    const l = document.createElement("link");
+    l.rel = "stylesheet"; l.href = THEME_FONTS[t]; l.dataset.themeFonts = t;
+    document.head.appendChild(l);
+  }
+  const brand = document.querySelector(".rail .brand");
+  if (brand) brand.innerHTML = t === "typeset"
+    ? `<img src="${THEME_ICON.typeset}" alt="" width="30" height="30"><span class="brand-name">${esc(b.title)}</span>` : ATLAS_BRAND;
+}
 function setBook(slug) {
   if (!BOOKS.some((b) => b.slug === slug)) return;
   BOOK = slug;
   try { localStorage.setItem(BOOK_KEY, slug); } catch { /* storage blocked */ }
   const b = BOOKS.find((x) => x.slug === slug);
+  applyTheme(b);
   document.title = b.title;
   document.querySelector('[data-nav="map"]')?.setAttribute("href", `/roadmap/${slug}`);
   const sel = document.getElementById("book-switch");
@@ -381,6 +401,17 @@ function stepBar(idx, n, done, optional = () => false) {
       : `<i class="${[i === idx ? "cur" : "", optional(i) ? "opt" : ""].join(" ").trim()}"></i>`).join("")}</div>`;
 }
 
+// Typeset: the steps as a numbered ribbon. Reached steps are buttons; done ones are filled.
+function stepRibbon(idx, steps, done, optional, reachable) {
+  return `<ol class="ribbon" aria-label="Steps in this lesson">${steps.map((st, i) => {
+    const cls = [i === idx ? "cur" : "", done(i) ? "done" : "", optional(i) ? "opt" : ""].join(" ").trim();
+    const label = `Step ${i + 1}: ${st.title || STEP_LABEL[st.type]}${done(i) ? ", done" : ""}`;
+    return `<li>${reachable(i) && i !== idx
+      ? `<button type="button" class="${cls}" data-goto-step="${i}" aria-label="${esc(label)}">${i + 1}</button>`
+      : `<span class="${cls}" ${i === idx ? 'aria-current="step"' : ""} aria-label="${esc(label)}">${i + 1}</span>`}</li>`;
+  }).join("")}</ol>`;
+}
+
 const STEP_LABEL = { prequestion: "Guess first", read: "Read", worked_example: "Worked example", faded_example: "Fill the gaps",
   widget: "Explore", question: "Question", code: "Code", exit_quiz: "Exit quiz" };
 
@@ -425,16 +456,21 @@ async function viewLesson(book, topic) {
     setContextProvider(null);   // only the code step adds live code/output
     setContext({ ...context, step_id: s.id, question_id: null });
     const doneCount = steps.filter((_, i) => stepDone(i)).length;
-    main.innerHTML = `<div class="page lesson-page">
+    const typeset = theme() === "typeset";
+    const link = pdfLink(book, s.pages || data.topic.pages, data.pdf_page_offset);
+    const pages = s.pages || data.topic.pages;
+    const layout = typeset ? (s.type === "widget" ? " spread" : s.type === "code" ? " wide" : "") : "";
+    main.innerHTML = `<div class="page lesson-page${layout}">
       <div class="lesson-top">
         <div>
-          <p class="meta crumbs"><button type="button" class="outline-btn" data-outline-toggle>Outline</button>
+          <p class="meta crumbs"><button type="button" class="outline-btn" data-outline-toggle>${typeset ? "Contents" : "Outline"}</button>
             <a href="/roadmap/${book}" data-link>Roadmap</a> / §${data.topic.sections.join(", §")}</p>
           <h1>${esc(L.title)}</h1>
-          ${stepBar(idx, steps.length, stepDone, optional)}
-          <div data-depth></div>
+          ${typeset ? stepRibbon(idx, steps, stepDone, optional, (i) => i <= furthest) : stepBar(idx, steps.length, stepDone, optional)}
+          ${typeset ? "" : `<div data-depth></div>`}
         </div>
       </div>
+
       <p class="step-kicker">Step ${idx + 1} of ${steps.length} · ${STEP_LABEL[s.type]}${optional(idx)
         ? ` · <span class="opt-tag">Optional at ${LEVEL_NAME[study.level]} depth</span>` : ""}</p>
       ${study.level === "aware" && s.type === "exit_quiz" ? `<div class="sheet aware-done" data-aware></div>` : ""}
@@ -447,8 +483,14 @@ async function viewLesson(book, topic) {
         <button class="btn secondary" data-prev ${idx === 0 ? "disabled" : ""}>Back</button>
         <span class="meta">${doneCount} of ${steps.length} steps done</span>
         ${idx < steps.length - 1 ? `<button class="btn" data-next>Next</button>` : `<span></span>`}
-      </nav></div>`;
+      </nav>
+      <aside class="margin" aria-label="Side notes">
+        ${(s.notes || []).map((n) => `<div class="side-note">${md(n)}</div>`).join("")}
+        ${typeset && pages ? `<p class="side-note side-ref">Book §${esc(data.topic.sections.join(", §"))}, pp. ${pages.join("–")}${link ? `. <a href="${link}" target="_blank" rel="noopener">Open in the PDF</a>` : ""}</p>` : ""}
+        ${typeset ? `<div data-depth></div>` : ""}
+      </aside></div>`;
     depthPicker(main.querySelector("[data-depth]"), book, topic, study, () => route());
+    main.querySelectorAll("[data-goto-step]").forEach((b) => b.addEventListener("click", () => { idx = +b.dataset.gotoStep; render(); window.scrollTo(0, 0); }));
     const aw = main.querySelector("[data-aware]");
     if (aw) {
       aw.innerHTML = study.skimmed || data.status === "mastered"
@@ -561,11 +603,12 @@ function renderStep(host, s, { book, data, context, record }) {
       break;
     }
     case "widget": {
-      host.innerHTML = `<h2>${esc(s.title)}</h2><div class="task">${md(s.task)}</div><div data-w></div>`;
+      host.innerHTML = `<div class="w-text"><h2>${esc(s.title)}</h2><div class="task">${md(s.task)}</div></div><div class="w-figure" data-w></div>`;
       mountWidget(host.querySelector("[data-w]"), s.widget, s.params);
       if (s.question) {
-        host.appendChild(node(`<h3 style="margin-top:1.5rem">Check yourself</h3>`));
-        ask(host, s.question);
+        const text = host.querySelector(".w-text");
+        text.appendChild(node(`<h3 style="margin-top:1.5rem">Check yourself</h3>`));
+        ask(text, s.question);
       }
       break;
     }

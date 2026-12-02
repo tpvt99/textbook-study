@@ -109,7 +109,7 @@ class StudyService:
             st = self.statuses(b.slug)
             out.append({
                 "slug": b.slug, "title": b.book.title, "authors": b.book.authors,
-                "topics": len(b.topics), "lessons": len(b.lessons),
+                "topics": len(b.topics), "lessons": len(b.lessons), "theme": b.book.theme,
                 "mastered": sum(s == Status.MASTERED for s in st.values()),
                 "started": sum(s in (Status.LEARNING, Status.PRACTISING, Status.MASTERED) for s in st.values()),
             })

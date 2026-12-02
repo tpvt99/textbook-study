@@ -44,6 +44,7 @@ class Book(Strict):
     pdf_page_offset: int = 0
     homepage: str | None = None
     code_language: str = "python"
+    theme: Literal["atlas", "typeset"] = "atlas"   # the site's look; one site per book, so each book picks its own
     chapters: list[Chapter] = []
     gate: Gate = Gate()
 
@@ -141,6 +142,7 @@ SECRET_FIELDS = frozenset({"answer", "explanation", "rubric", "model_answer", "t
 class StepBase(Strict):
     id: Id
     title: str = ""
+    notes: list[str] = []   # side notes (markdown), shown in the margin where the theme has one
 
 
 class PrequestionStep(StepBase):

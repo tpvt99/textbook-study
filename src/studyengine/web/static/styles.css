@@ -558,3 +558,120 @@ textarea.code.play { min-height: 12rem; }
   border: 1px solid rgba(255,255,255,.25); border-radius: 8px; padding: .4rem .45rem; }
 .book-switch option { color: #0e1726; }
 @media (max-width: 900px) { .book-switch { margin: 0 .25rem; max-width: 11rem; } }
+
+/* ======================================================================= theme: Typeset
+   A math-book look for books that set `theme: typeset`. STIX Two for reading and math-adjacent text, Source Sans for the
+   interface, one crimson accent. Layout: a top bar instead of the rail; lessons in one reading column with side notes
+   in the margin; interactive steps as a two-page spread; the outline ("Contents") and the tutor as drawers. */
+body[data-book-theme="typeset"] {
+  --sheet: #ffffff; --vellum: #f7f5f1; --ink: #17181f; --graphite: #5f6370; --rule: #e4e2dc;
+  --e1: #17181f; --e2: #3d3f4a; --e3: #8f1d2c; --e4: #b04a58; --e5: #d98a94;
+  --inside: #2f7d4f; --inside-wash: #edf6f0; --outside: #b3261e; --outside-wash: #fbeceb;
+  --accent: #8f1d2c;
+  --display: "STIX Two Text", "Times New Roman", serif;
+  --serif: "STIX Two Text", "Times New Roman", serif;
+  --sans: "Source Sans 3", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --measure: 40rem; --r: 2px; --step-0: 1.1875rem;
+  font: 400 var(--step-0)/1.7 var(--serif);
+}
+body[data-book-theme="typeset"] h1, body[data-book-theme="typeset"] h2, body[data-book-theme="typeset"] h3 { font-weight: 600; letter-spacing: 0; }
+body[data-book-theme="typeset"] h1 { font-weight: 400; font-size: clamp(2.1rem, 4vw, 2.75rem); line-height: 1.12; letter-spacing: -.01em; }
+
+/* top bar */
+body[data-book-theme="typeset"] .shell,
+body[data-book-theme="typeset"].has-syllabus .shell { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto 1fr; --syl: 0px; --tut: 0px; }
+body[data-book-theme="typeset"] .rail { position: sticky; top: 0; z-index: 12; height: auto; flex-direction: row; flex-wrap: wrap; align-items: center;
+  gap: .25rem 1.5rem; padding: .65rem max(16px, 2.5rem); background: var(--sheet); border-bottom: 1px solid var(--rule); }
+body[data-book-theme="typeset"] .rail a, body[data-book-theme="typeset"] .rail button { color: var(--graphite); font: 500 .95rem/1 var(--sans); padding: .55rem 0; border-radius: 0; background: none; }
+body[data-book-theme="typeset"] .rail a:hover { color: var(--ink); }
+body[data-book-theme="typeset"] .rail a[aria-current="page"] { color: var(--ink); background: none; box-shadow: inset 0 -2px 0 var(--accent); }
+body[data-book-theme="typeset"] .rail .brand { display: flex; align-items: center; gap: .6rem; padding: 0; margin-right: .75rem; box-shadow: none !important; }
+body[data-book-theme="typeset"] .rail .brand img { display: block; border-radius: 6px; }
+.brand-name { font: 700 .95rem/1.2 var(--sans); color: var(--ink); white-space: nowrap; }
+body[data-book-theme="typeset"] .tutor-toggle { margin: 0 0 0 auto; border: 1px solid var(--ink) !important; color: var(--ink) !important; padding: .5rem .95rem !important; }
+body[data-book-theme="typeset"] .badge { background: var(--accent); color: #fff; }
+body[data-book-theme="typeset"] .book-switch { color: var(--ink); background: var(--sheet); border-color: var(--rule); margin: 0; }
+
+/* drawers: Contents (outline) and the tutor */
+body[data-book-theme="typeset"].has-syllabus .syllabus { display: none; }
+body[data-book-theme="typeset"].has-syllabus.syllabus-open .syllabus { display: block; position: fixed; left: 0; top: 0; bottom: 0; z-index: 20;
+  width: min(340px, 90vw); overflow-y: auto; background: var(--sheet); box-shadow: 8px 0 24px rgba(23,24,31,.16); }
+body[data-book-theme="typeset"].syllabus-open .scrim { display: block; }
+body[data-book-theme="typeset"] .outline-btn { display: inline-block; font-family: var(--sans); border-radius: 0; border-color: var(--ink); }
+body[data-book-theme="typeset"] .tutor { position: fixed; right: 0; top: 0; z-index: 20; height: 100vh; width: min(420px, 100vw); display: none;
+  box-shadow: -8px 0 24px rgba(23,24,31,.16); }
+body[data-book-theme="typeset"].tutor-open .tutor { display: block; }
+body[data-book-theme="typeset"].tutor-open .tutor-panel { display: grid; }
+body[data-book-theme="typeset"] .tutor-strip { display: none !important; }
+body[data-book-theme="typeset"].tutor-open .scrim { display: block; }
+
+body[data-book-theme="typeset"] main { padding: 2.5rem max(16px, 2.5rem) 5rem; }
+body[data-book-theme="typeset"] .sheet { border-color: var(--rule); }
+body[data-book-theme="typeset"] .btn { border-radius: 0; font-family: var(--sans); }
+
+/* lesson: one column, side notes in the margin */
+body[data-book-theme="typeset"] .lesson-page { display: grid; grid-template-columns: minmax(0, 40rem) minmax(0, 15rem); column-gap: 3.5rem;
+  align-content: start; max-width: 60rem; margin: 0 auto; }
+body[data-book-theme="typeset"] .lesson-page > * { grid-column: 1; }
+body[data-book-theme="typeset"] .lesson-page > .lesson-top { grid-column: 1 / -1; display: block; max-width: none; margin-bottom: 1.5rem; }
+body[data-book-theme="typeset"] .lesson-page > .margin { grid-column: 2; grid-row: 2 / span 8; align-self: start; position: sticky; top: 5.5rem; }
+body[data-book-theme="typeset"] .lesson-page #step.sheet { border: 0; padding: 0; background: none; border-radius: 0; max-width: none; }
+body[data-book-theme="typeset"] .lesson-page #step h2 { font-size: 1.6rem; }
+body[data-book-theme="typeset"] .prose { max-width: none; }
+body[data-book-theme="typeset"] #step .pages { display: none; }          /* the margin carries the book reference */
+body[data-book-theme="typeset"] .step-kicker { font-family: var(--sans); letter-spacing: .02em; }
+body[data-book-theme="typeset"] .step-nav { border-top-color: var(--ink); }
+
+.margin { display: grid; gap: 1.1rem; align-content: start; font: 400 .95rem/1.55 var(--serif); color: var(--graphite); }
+.margin:not(:has(*)) { display: none; }
+.margin .side-note p { margin: 0 0 .5em; }
+.margin .side-note p:last-child { margin-bottom: 0; }
+.margin .side-ref { font: 400 .85rem/1.45 var(--sans); }
+body[data-book-theme="typeset"] .margin .side-note:not(.side-ref) { padding-left: .8rem; border-left: 2px solid var(--accent); }
+body[data-book-theme="typeset"] .margin .depth { margin-top: .4rem; padding-top: 1rem; border-top: 1px solid var(--rule); }
+body[data-book-theme="typeset"] .margin .depth-why { font-size: .82rem; }
+body[data-book-theme="typeset"] .margin .seg { flex-wrap: wrap; border-radius: 0; }
+body[data-book-theme="typeset"] .margin .seg button { border-radius: 0; }
+
+/* the step ribbon */
+.ribbon { list-style: none; margin: 1rem 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; }
+.ribbon span, .ribbon button { width: 30px; height: 30px; display: grid; place-items: center; font: 600 .8rem/1 var(--sans);
+  border: 1px solid #d8d5cd; background: var(--sheet); color: var(--graphite); font-variant-numeric: tabular-nums; }
+.ribbon button { cursor: pointer; }
+.ribbon button:hover { border-color: var(--ink); color: var(--ink); }
+.ribbon .done { background: var(--ink); border-color: var(--ink); color: #fff; }
+.ribbon .cur { background: var(--accent); border-color: var(--accent); color: #fff; }
+.ribbon .opt:not(.done):not(.cur) { border-style: dashed; }
+
+/* interactive steps as a two-page spread: read on the left, the figure on the right */
+body[data-book-theme="typeset"] .lesson-page.spread,
+body[data-book-theme="typeset"] .lesson-page.wide { grid-template-columns: minmax(0, 1fr); max-width: 72rem; }
+body[data-book-theme="typeset"] .lesson-page.spread > .margin,
+body[data-book-theme="typeset"] .lesson-page.wide > .margin { grid-column: 1; grid-row: auto; position: static; margin-top: 1.5rem; max-width: 40rem; }
+body[data-book-theme="typeset"] .spread #step { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); gap: 0 2.75rem; align-items: start; }
+body[data-book-theme="typeset"] .spread .w-figure { position: sticky; top: 5.5rem; background: var(--vellum); padding: 1rem; }
+body[data-book-theme="typeset"] .spread .w-text { min-width: 0; }
+
+@media (max-width: 900px) {
+  body[data-book-theme="typeset"] .lesson-page { grid-template-columns: minmax(0, 1fr); }
+  body[data-book-theme="typeset"] .lesson-page > .margin { grid-column: 1; grid-row: auto; position: static; margin-top: 1.5rem; }
+  body[data-book-theme="typeset"] .spread #step { grid-template-columns: minmax(0, 1fr); }
+  body[data-book-theme="typeset"] .spread .w-figure { position: static; }
+  body[data-book-theme="typeset"] .rail { padding: .5rem 1rem; gap: .25rem 1rem; overflow-x: auto; flex-wrap: nowrap; }
+  body[data-book-theme="typeset"] .brand-name { display: none; }
+  body[data-book-theme="typeset"] main { padding: 1.5rem 1rem 5rem; }
+}
+/* Typeset places the bar above the page (the Atlas rule above pins columns side by side) */
+body[data-book-theme="typeset"] .rail { grid-column: 1; grid-row: 1; }
+body[data-book-theme="typeset"] main { grid-column: 1; grid-row: 2; min-width: 0; }
+/* Typeset reads in the serif: lesson prose, questions, proofs, figure tasks, review cards and tutor messages */
+body[data-book-theme="typeset"] :is(.prose, .q-prompt, .card-face, .card-back, .proof, .task, .msg) { font-family: var(--serif); }
+/* Typeset tutor button: in the top bar on wider screens (there is no docked column), a floating button on phones */
+@media (min-width: 901px) {
+  body[data-book-theme="typeset"] .tutor-toggle { display: inline-flex !important; position: static !important; margin: 0 0 0 auto !important;
+    background: var(--sheet) !important; color: var(--ink) !important; border: 1px solid var(--ink) !important; border-radius: 0 !important;
+    box-shadow: none !important; padding: .5rem .95rem !important; }
+}
+@media (max-width: 900px) {
+  body[data-book-theme="typeset"] .tutor-toggle { background: var(--ink) !important; color: #fff !important; border: 0 !important; }
+}

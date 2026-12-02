@@ -534,6 +534,7 @@ export function createEngine({ library, storage = browserStorage(), now = () => 
   H["GET /api/books"] = () => Object.entries(books).map(([slug, b]) => {
     const st = statuses(slug), vals = Object.values(st);
     return { slug, title: b.book.title, authors: b.book.authors, topics: b.topics.length, lessons: Object.keys(b.lessons).length,
+      theme: b.book.theme || "atlas",
       mastered: vals.filter((s) => s === STATUS.MASTERED).length,
       started: vals.filter((s) => [STATUS.LEARNING, STATUS.PRACTISING, STATUS.MASTERED].includes(s)).length };
   });

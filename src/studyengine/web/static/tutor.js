@@ -82,8 +82,11 @@ function setDocked(collapsed) {
   syncToggle();
 }
 
+// The tutor docks as a column on wide screens, except in the Typeset theme, where it is always a drawer.
+const docked = () => WIDE.matches && document.body.dataset.bookTheme !== "typeset";
+
 function syncToggle() {
-  const expanded = WIDE.matches ? !document.body.classList.contains("tutor-collapsed") : document.body.classList.contains("tutor-open");
+  const expanded = docked() ? !document.body.classList.contains("tutor-collapsed") : document.body.classList.contains("tutor-open");
   document.getElementById("tutor-toggle")?.setAttribute("aria-expanded", String(expanded));
 }
 
@@ -151,13 +154,13 @@ export async function initTutor() {
   // Wide screens: a docked column you can collapse to a thin strip. Narrow screens: a drawer.
   document.body.classList.toggle("tutor-collapsed", storedCollapsed());
   const toggle = () => {
-    if (WIDE.matches) setDocked(!document.body.classList.contains("tutor-collapsed"));
+    if (docked()) setDocked(!document.body.classList.contains("tutor-collapsed"));
     else { document.body.classList.toggle("tutor-open"); syncToggle(); }
     if (!document.body.classList.contains("tutor-collapsed") || document.body.classList.contains("tutor-open")) ta.focus();
   };
   document.getElementById("tutor-toggle")?.addEventListener("click", toggle);
   aside.querySelector("[data-collapse]").addEventListener("click", () => {
-    if (WIDE.matches) setDocked(true); else { document.body.classList.remove("tutor-open"); syncToggle(); }
+    if (docked()) setDocked(true); else { document.body.classList.remove("tutor-open"); syncToggle(); }
   });
   aside.querySelector("[data-expand]").addEventListener("click", () => { setDocked(false); ta.focus(); });
   WIDE.addEventListener("change", () => { document.body.classList.remove("tutor-open"); syncToggle(); });

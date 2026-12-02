@@ -34,6 +34,9 @@ steps:
   - id: systems
     type: read
     title: Systems of linear equations
+    notes:
+      - 'A candidate solution is easy to check: substitute it into **every** equation.'
+      - 'Two equations in two unknowns can still have no solution or infinitely many; counting equations isn''t enough.'
     pages: [19, 21]
     body: |
       Many problems come down to several linear conditions on several unknowns at once. For example, a workshop makes
@@ -64,6 +67,8 @@ steps:
   - id: matrix-form
     type: worked_example
     title: "Worked example: the matrix form, and the column picture"
+    notes:
+      - 'In NumPy, `A @ x` computes $Ax$, and `np.linalg.solve(A, b)` solves a square system with exactly one solution.'
     problem: |
       Write the system $\;2x_1 + x_2 = 5,\;\; x_1 - 3x_2 = -1\;$ as $Ax = b$, and read $Ax$ in terms of the columns of $A$.
     lines:
@@ -126,6 +131,9 @@ steps:
   - id: matrices
     type: read
     title: Matrix arithmetic
+    notes:
+      - 'Inner sizes must match: $(m \times n)(n \times k) = (m \times k)$.'
+      - '`A @ B` is the matrix product; `A * B` multiplies entry by entry.'
     pages: [22, 24]
     body: |
       An $m \times n$ matrix $A \in \mathbf{R}^{m \times n}$ has $m$ rows and $n$ columns, with entry $a_{ij}$ in row $i$, column $j$.
@@ -154,6 +162,8 @@ steps:
   - id: product-entry
     type: question
     title: Multiply by hand
+    notes:
+      - '$(AB)_{ij}$ uses **row $i$** of $A$ and **column $j$** of $B$.'
     question:
       id: lsm-product-entry
       kind: numeric
@@ -264,6 +274,9 @@ steps:
   - id: inverse
     type: read
     title: Inverse, transpose and symmetric matrices
+    notes:
+      - 'In code, don''t compute $A^{-1}$ just to solve $Ax = b$: `np.linalg.solve` is faster and more accurate.'
+      - 'Transposing reverses the order of a product, just like inverting.'
     pages: [24, 26]
     body: |
       A square matrix $A \in \mathbf{R}^{n \times n}$ is **invertible** (also called regular or nonsingular) if some $B$ satisfies

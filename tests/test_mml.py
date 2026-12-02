@@ -205,3 +205,41 @@ def test_lsm_defined_products_key():
         except ValueError:
             pass
     assert set(q("lsm-defined").answer) == defined
+
+
+@pytest.mark.skipif(CHROME is None, reason="needs Chrome")
+def test_typeset_theme_on_mml_and_atlas_on_convex(tmp_path):
+    """Each book's site wears its own theme: Typeset (margin layout, ribbon, spread) for MML; Atlas stays for Convex."""
+    for slug, expect in [(MML, "typeset"), ("convex-optimization", "atlas")]:
+        out = build(REPO, tmp_path / slug, [slug])
+        with StaticServer(out) as srv:
+            b = Browser(srv.url + "/plan")
+            try:
+                b.call("Emulation.setDeviceMetricsOverride", width=1440, height=1000, deviceScaleFactor=1, mobile=False)
+                b.wait("document.querySelector('main .page')", timeout=20)
+                assert b.js("document.body.dataset.bookTheme") == expect
+                icon = b.js("document.querySelector('link[rel=icon]').getAttribute('href')")
+                assert icon == ("/static/icon-typeset.svg" if expect == "typeset" else "/static/icon.svg")
+                if expect == "atlas":
+                    assert b.js("getComputedStyle(document.querySelector('.rail')).flexDirection") == "column"
+                    continue
+                # top bar, tutor button visible in it
+                assert b.js("getComputedStyle(document.querySelector('.rail')).flexDirection") == "row"
+                assert b.js("getComputedStyle(document.getElementById('tutor-toggle')).display") != "none"
+                # the review count stays readable: white on the crimson accent
+                assert b.js("getComputedStyle(document.getElementById('due-badge')).color") == "rgb(255, 255, 255)"
+                b.js(f"""(async () => {{ const u = await import('/static/util.js'); const e = await u.engine();
+                    e.handle('POST', '/api/books/{MML}/lessons/la.systems-matrices/progress', {{ step_index: 6 }}); return 1; }})()""")
+                b.call("Page.navigate", url=srv.url + f"/lesson/{MML}/la.systems-matrices")
+                b.wait("document.querySelector('.ribbon')", timeout=20)
+                b.js("[...document.querySelectorAll('[data-goto-step]')].find((x) => x.textContent === '6').click()")
+                b.wait("document.querySelector('.step-kicker').textContent.includes('Step 6')", timeout=10)
+                assert b.js("document.querySelectorAll('.margin .side-note:not(.side-ref)').length") == 2, "the step's notes sit in the margin"
+                assert b.js("getComputedStyle(document.querySelector('.prose')).fontFamily").startswith('"STIX Two Text"')
+                assert b.js("document.querySelector('.margin').getBoundingClientRect().left > document.querySelector('#step').getBoundingClientRect().right")
+                b.js("[...document.querySelectorAll('[data-goto-step]')].find((x) => x.textContent === '4').click()")
+                b.wait("document.querySelector('.lesson-page.spread')", timeout=10)
+                assert b.js("document.querySelector('.w-figure').getBoundingClientRect().left > document.querySelector('.w-text').getBoundingClientRect().right"), "figure beside the text"
+                assert not b.js("document.documentElement.scrollWidth > document.documentElement.clientWidth")
+            finally:
+                b.close()

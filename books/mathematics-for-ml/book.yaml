@@ -5,6 +5,7 @@ pdf: source/mml-book.pdf
 pdf_page_offset: 6           # PDF page = book page + 6 (book p. 14 = PDF p. 20)
 homepage: https://mml-book.com
 code_language: python
+theme: typeset              # Typeset: STIX Two type, one reading column with side notes in the margin
 gate:
   passes: 2                  # unaided exit-quiz passes on different days to master a topic
   threshold: 0.8
