@@ -57,3 +57,264 @@ cards:
     front: In NumPy, what do `A @ B` and `A * B` compute?
     back: |
       `A @ B` is the matrix product $AB$. `A * B` is the elementwise (Hadamard) product, $(A \odot B)_{ij} = a_{ij} b_{ij}$, and needs equal (or broadcastable) shapes.
+
+  # ---------------------------------------------------------------- solving linear systems
+  - id: ls.structure
+    topic: la.solving
+    kind: why
+    front: Why is every solution of $Ax = b$ a particular solution plus a solution of $Ax = 0$?
+    back: |
+      $A(x_p + n) = b + 0 = b$; and for any solution $x$, $n = x - x_p$ has $An = b - b = 0$. So the solution set is $\{x_p + n \mid An = 0\}$.
+
+  - id: ls.ops
+    topic: la.solving
+    kind: recall
+    front: Name the three elementary row operations. Why don't they change the solution set?
+    back: |
+      Swap two rows; multiply a row by $\lambda \ne 0$; add a multiple of one row to another. Each can be undone by an operation of the same kind.
+
+  - id: ls.ref
+    topic: la.solving
+    kind: recall
+    front: Define row-echelon form, and what reduced row-echelon form adds.
+    back: |
+      REF: zero rows at the bottom; each pivot (first nonzero entry) strictly right of the pivot above. RREF also: every pivot is 1
+      and is the only nonzero entry in its column.
+
+  - id: ls.no-solution
+    topic: la.solving
+    kind: recall
+    front: How does elimination show that $Ax = b$ has no solution?
+    back: |
+      A row $[\,0\ \cdots\ 0 \mid c\,]$ with $c \ne 0$ appears: it says $0 = c$.
+
+  - id: ls.free
+    topic: la.solving
+    kind: recall
+    front: What are basic and free variables, and how many parameters does a consistent system's general solution have?
+    back: |
+      Basic variables have a pivot in their column; the others are free. Parameters = number of unknowns minus number of pivots.
+
+  - id: ls.minus-one
+    topic: la.solving
+    kind: why
+    front: Describe the minus-1 trick for the solutions of $Ax = 0$ from the RREF.
+    back: |
+      For each free variable $j$: put $-1$ at position $j$, $0$ at the other free positions, and at each basic position the entry of
+      column $j$ in that variable's pivot row. These vectors form a basis of the solutions of $Ax = 0$.
+
+  - id: ls.inverse
+    topic: la.solving
+    kind: recall
+    front: How do you invert $A$ by Gauss–Jordan, and how does it reveal a singular matrix?
+    back: |
+      Reduce $[A \mid I]$ to $[I \mid A^{-1}]$. If a zero row appears in the left half, $A$ has fewer than $n$ pivots: singular, no inverse.
+
+  - id: ls.practice
+    topic: la.solving
+    kind: recall
+    front: How should you solve $Ax = b$ in NumPy, and why not with the inverse?
+    back: |
+      `np.linalg.solve(A, b)`. Forming $A^{-1}$ first does more work and loses accuracy in floating point.
+
+  # ---------------------------------------------------------------- vector spaces and linear independence
+  - id: vs.group
+    topic: la.vector-spaces
+    kind: recall
+    front: State the four group axioms. When is a group Abelian?
+    back: |
+      Closure, associativity, a neutral element $e$, and an inverse for every element. Abelian: $x \otimes y = y \otimes x$ for all $x, y$.
+
+  - id: vs.gl
+    topic: la.vector-spaces
+    kind: why
+    front: Why are the invertible $n \times n$ matrices a group under multiplication, but all $n \times n$ matrices are not?
+    back: |
+      Products of invertible matrices are invertible, $I_n$ is neutral, $A^{-1}$ is the inverse. Singular matrices have no inverse.
+      The group $GL(n, \mathbf{R})$ is not Abelian for $n \ge 2$.
+
+  - id: vs.space
+    topic: la.vector-spaces
+    kind: recall
+    front: What makes $(V, +, \cdot)$ a real vector space?
+    back: |
+      $(V, +)$ is an Abelian group; $\lambda(x+y) = \lambda x + \lambda y$ and $(\lambda+\psi)x = \lambda x + \psi x$; $\lambda(\psi x) = (\lambda\psi)x$; $1 \cdot x = x$.
+
+  - id: vs.subspace
+    topic: la.vector-spaces
+    kind: recall
+    front: What three things do you check to show $U \subseteq V$ is a subspace?
+    back: |
+      $0 \in U$; closed under scaling ($\lambda x \in U$); closed under addition ($x + y \in U$).
+
+  - id: vs.affine-not
+    topic: la.vector-spaces
+    kind: why
+    front: Why are the solutions of $Ax = 0$ a subspace, but those of $Ax = b$ with $b \ne 0$ are not?
+    back: |
+      $A0 = 0$, $A(\lambda x) = \lambda Ax$, $A(x+y) = Ax + Ay$ keep you in $\{Ax = 0\}$. For $b \ne 0$, $0$ isn't a solution (and $A(2x) = 2b \ne b$).
+
+  - id: vs.independence
+    topic: la.vector-spaces
+    kind: recall
+    front: Define linear independence. How do you test it with Gaussian elimination?
+    back: |
+      Only the trivial combination gives $0$. Put the vectors as columns and reduce to row-echelon form: independent exactly
+      when every column is a pivot column.
+
+  - id: vs.facts
+    topic: la.vector-spaces
+    kind: recall
+    front: Give three quick ways to see that a set of vectors is dependent.
+    back: |
+      It contains $0$ or a repeated vector; one vector is a combination (e.g. a multiple) of the others; there are more than $n$ vectors in $\mathbf{R}^n$.
+
+  - id: vs.combination
+    topic: la.vector-spaces
+    kind: why
+    front: How do you write $y$ as a combination of $x_1, \dots, x_k$, and how do you know when it's impossible?
+    back: |
+      Solve the linear system with the $x_i$ as columns and $y$ as the right-hand side. A row $0 = c \ne 0$ means $y$ is not in their span.
+
+  # ---------------------------------------------------------------- basis and rank
+  - id: br.basis
+    topic: la.basis-rank
+    kind: recall
+    front: Define a basis of $V$, and give two equivalent descriptions.
+    back: |
+      A linearly independent generating set. Equivalently: a minimal generating set; a maximal independent set; a set in
+      which every vector has unique coordinates.
+
+  - id: br.dimension
+    topic: la.basis-rank
+    kind: recall
+    front: What is the dimension of a vector space, and how does a subspace's dimension compare?
+    back: |
+      The number of vectors in any basis (all bases have the same size). $\dim U \le \dim V$ for $U \subseteq V$, with equality only if $U = V$.
+
+  - id: br.span-basis
+    topic: la.basis-rank
+    kind: why
+    front: How do you find a basis of $\mathrm{span}[x_1, \dots, x_k]$, and why the original vectors?
+    back: |
+      Columns into a matrix, row-echelon form, keep the original $x_i$ at the pivot positions. Row operations keep the linear
+      relations between columns but change the columns themselves, so echelon-form columns are generally not in the span.
+
+  - id: br.rank
+    topic: la.basis-rank
+    kind: recall
+    front: Define the rank, and state three facts about it.
+    back: |
+      Number of independent columns = number of independent rows = number of pivots. $\operatorname{rk}(A) = \operatorname{rk}(A^\top)$; $\operatorname{rk}(A) \le \min(m, n)$;
+      square $A$ is invertible iff $\operatorname{rk}(A) = n$.
+
+  - id: br.solvable
+    topic: la.basis-rank
+    kind: recall
+    front: When is $Ax = b$ solvable, and what is the dimension of the solutions of $Ax = 0$?
+    back: |
+      Solvable iff $\operatorname{rk}(A) = \operatorname{rk}([A \mid b])$. The solutions of $Ax = 0$ form a subspace of dimension $n - \operatorname{rk}(A)$.
+
+  - id: br.full-rank
+    topic: la.basis-rank
+    kind: recall
+    front: What does full rank mean for $A \in \mathbf{R}^{m \times n}$?
+    back: |
+      $\operatorname{rk}(A) = \min(m, n)$, the largest possible for its shape. Otherwise $A$ is rank deficient.
+
+  - id: br.intersection
+    topic: la.basis-rank
+    kind: why
+    front: How do you find a basis of $\mathrm{span}[u_1..u_p] \cap \mathrm{span}[w_1..w_q]$?
+    back: |
+      Solve $[\,U \mid -W\,](a, c) = 0$; map each null-space basis vector to $Ua$; keep an independent set of those (pivot columns).
+
+  - id: br.unique
+    topic: la.basis-rank
+    kind: proof
+    front: Prove that coordinates in a basis are unique.
+    back: |
+      If $\sum \lambda_i b_i = \sum \psi_i b_i$ then $\sum (\lambda_i - \psi_i) b_i = 0$, and independence forces $\lambda_i = \psi_i$.
+
+  # ---------------------------------------------------------------- linear mappings and basis change
+  - id: lm.linear
+    topic: la.linear-maps
+    kind: recall
+    front: 'When is $\Phi : V \to W$ linear? Name the linear bijection, and the linear map from $V$ to itself.'
+    back: |
+      $\Phi(\lambda x + \psi y) = \lambda\Phi(x) + \psi\Phi(y)$ for all $x, y, \lambda, \psi$. A linear bijection is an isomorphism; a linear $V \to V$ is
+      an endomorphism (an automorphism if also bijective).
+
+  - id: lm.iso-dim
+    topic: la.linear-maps
+    kind: recall
+    front: When are two finite-dimensional vector spaces isomorphic?
+    back: Exactly when they have the same dimension. E.g. $\mathbf{R}^{m \times n} \cong \mathbf{R}^{mn}$.
+
+  - id: lm.matrix
+    topic: la.linear-maps
+    kind: recall
+    front: What is column $j$ of the transformation matrix of $\Phi$ with respect to bases $B$ and $C$?
+    back: The $C$-coordinates of $\Phi(b_j)$. The matrix is $\dim W \times \dim V$.
+
+  - id: lm.compose
+    topic: la.linear-maps
+    kind: why
+    front: Matrix of "first $\Phi$, then $\Psi$", and why that order?
+    back: $A_\Psi A_\Phi$, because $\Psi(\Phi(x)) = A_\Psi(A_\Phi x)$; the first map stands next to $x$.
+
+  - id: lm.basis-change
+    topic: la.linear-maps
+    kind: recall
+    front: State the basis change theorem, and say what $S$ and $T$ are.
+    back: |
+      $\tilde A = T^{-1} A S$. Columns of $S$: the new domain basis in old coordinates. Columns of $T$: the new codomain basis in old
+      coordinates. For $V \to V$ with one basis, $\tilde A = S^{-1}AS$ (similar matrices).
+
+  - id: lm.compose-proof
+    topic: la.linear-maps
+    kind: proof
+    front: Prove that the composition of two linear maps is linear.
+    back: $\Psi(\Phi(\lambda x + \psi y)) = \Psi(\lambda\Phi(x) + \psi\Phi(y)) = \lambda\Psi(\Phi(x)) + \psi\Psi(\Phi(y))$.
+
+  # ---------------------------------------------------------------- image, kernel and affine spaces
+  - id: ki.defs
+    topic: la.kernel-image-affine
+    kind: recall
+    front: 'Define kernel and image of $\Phi : V \to W$. Where does each live, for $A \in \mathbf{R}^{m \times n}$?'
+    back: |
+      $\ker\Phi = \{v \mid \Phi(v) = 0\} \subseteq V$; $\operatorname{Im}\Phi = \Phi(V) \subseteq W$. For $A$: the kernel (solutions of $Ax = 0$) is in $\mathbf{R}^n$, the image
+      (column space) in $\mathbf{R}^m$.
+
+  - id: ki.rank-nullity
+    topic: la.kernel-image-affine
+    kind: recall
+    front: State the rank–nullity theorem and its consequence for square matrices.
+    back: |
+      $\dim\ker\Phi + \dim\operatorname{Im}\Phi = \dim V$. If $\dim V = \dim W$: injective $\iff$ surjective $\iff$ bijective.
+
+  - id: ki.injective
+    topic: la.kernel-image-affine
+    kind: proof
+    front: Prove that a linear $\Phi$ is injective iff $\ker\Phi = \{0\}$.
+    back: |
+      (⇒) $\Phi(v) = 0 = \Phi(0)$ gives $v = 0$. (⇐) $\Phi(x) = \Phi(y)$ gives $\Phi(x - y) = 0$, so $x - y = 0$.
+
+  - id: ki.affine
+    topic: la.kernel-image-affine
+    kind: recall
+    front: What is an affine subspace, and when is it a vector subspace?
+    back: $L = x_0 + U$ for a subspace $U$ (direction space) and support point $x_0$. It is a subspace exactly when $x_0 \in U$, i.e. $0 \in L$.
+
+  - id: ki.solution-set
+    topic: la.kernel-image-affine
+    kind: why
+    front: What does the solution set of $Ax = b$ look like, and why?
+    back: |
+      Empty, or $x_p + \ker(A)$: an affine subspace of dimension $n - \operatorname{rk}(A)$. Two solutions differ by a solution of $Ax = 0$.
+
+  - id: ki.affine-map
+    topic: la.kernel-image-affine
+    kind: recall
+    front: What is an affine mapping? Give an ML example.
+    back: $x \mapsto a + \Phi(x)$ with $\Phi$ linear (a linear map, then a translation). E.g. a layer $x \mapsto Wx + b$.

@@ -1,0 +1,292 @@
+topic: la.kernel-image-affine
+title: Image, kernel and affine spaces
+minutes: 50
+objectives:
+  - Compute the kernel and image of a linear map, and decide whether it is injective or surjective.
+  - Use the rank–nullity theorem dim ker + dim Im = dim V.
+  - Describe affine subspaces by a support point and a direction space, and recognize the solution set of Ax = b as one.
+  - Tell linear from affine mappings.
+
+steps:
+  # ------------------------------------------------------------------ 1. guess first
+  - id: pre
+    type: prequestion
+    title: Before we start, a guess
+    question:
+      id: ki-pre
+      kind: mcq
+      prompt: Let $A$ be a $3 \times 5$ matrix. Can $Ax = 0$ have $x = 0$ as its **only** solution?
+      options:
+        - {id: never, text: "Never."}
+        - {id: if-full, text: "Yes, if $A$ has full rank."}
+        - {id: always, text: "Yes, always: $x = 0$ is the only way to get $0$."}
+      answer: never
+      hints:
+        - "The rank is at most 3. How many free variables does that leave out of 5?"
+      explanation: |
+        Never. The rank is at most $3$, so at least $5 - 3 = 2$ variables are free and the solutions form a subspace of
+        dimension at least $2$. This lesson gives that count a name: rank–nullity.
+
+  # ------------------------------------------------------------------ 2. kernel and image
+  - id: ker-im
+    type: read
+    title: Kernel and image
+    pages: [58, 60]
+    notes:
+      - "Kernel: lives in the **domain** $\\mathbf{R}^n$ (the width of $A$). Image: lives in the **codomain** $\\mathbf{R}^m$ (the height of $A$)."
+      - "The kernel describes the relations among the columns: $Ax = 0$ says $x_1a_1 + \\cdots + x_na_n = 0$."
+    body: |
+      For a linear map $\Phi : V \to W$ (with **domain** $V$ and **codomain** $W$):
+
+      - the **kernel** (null space) is $\ker(\Phi) = \{v \in V \mid \Phi(v) = 0_W\}$, everything that is sent to zero;
+      - the **image** (range) is $\operatorname{Im}(\Phi) = \{w \in W \mid w = \Phi(v) \text{ for some } v \in V\}$, everything that can be reached.
+
+      Both are subspaces: $\ker(\Phi) \subseteq V$ and $\operatorname{Im}(\Phi) \subseteq W$. The kernel is never empty, since $\Phi(0_V) = 0_W$.
+      And $\Phi$ is **injective exactly when** $\ker(\Phi) = \{0\}$.
+
+      **For a matrix.** Let $\Phi(x) = Ax$ with $A = [a_1 \cdots a_n] \in \mathbf{R}^{m \times n}$.
+
+      - $\operatorname{Im}(\Phi) = \{Ax\} = \mathrm{span}[a_1, \dots, a_n]$, the **column space**, a subspace of $\mathbf{R}^m$, and $\operatorname{rk}(A) = \dim \operatorname{Im}(\Phi)$.
+        A basis: the pivot columns of $A$.
+      - $\ker(\Phi)$ is the solution set of $Ax = 0$, a subspace of $\mathbf{R}^n$. A basis: the minus-1 trick on the reduced form.
+
+  - id: ker-worked
+    type: worked_example
+    title: "Worked example: kernel and image"
+    problem: Find the image and the kernel of $\Phi(x) = Ax$ with $A = \begin{bmatrix} 1 & 2 & 1 & 0 \\ 2 & 4 & 3 & 1 \end{bmatrix}$.
+    lines:
+      - text: "Reduce: $A \\rightsquigarrow \\begin{bmatrix} 1 & 2 & 0 & -1 \\\\ 0 & 0 & 1 & 1 \\end{bmatrix}$, with pivots in columns 1 and 3."
+      - text: "Image: $\\operatorname{Im}(\\Phi) = \\mathrm{span}[(1, 2),\\ (1, 3)]$, columns 1 and 3 of $A$. Two independent vectors in $\\mathbf{R}^2$, so the image is all of $\\mathbf{R}^2$: $\\Phi$ is surjective."
+      - text: "Kernel by the minus-1 trick on the free columns 2 and 4: $\\ker(\\Phi) = \\mathrm{span}[(2, -1, 0, 0),\\ (-1, 0, 1, -1)]$."
+        why: "Check both: $A(2, -1, 0, 0) = (0, 0)$ and $A(-1, 0, 1, -1) = (0, 0)$. Which relation among the columns of $A$ does each one express?"
+      - text: "$\\dim \\ker + \\dim \\operatorname{Im} = 2 + 2 = 4$, the dimension of the domain $\\mathbf{R}^4$. The kernel isn't $\\{0\\}$, so $\\Phi$ isn't injective. ∎"
+
+  # ------------------------------------------------------------------ 3. rank-nullity
+  - id: rank-nullity
+    type: read
+    title: The rank–nullity theorem
+    pages: [60, 60]
+    notes:
+      - "Each input dimension is either crushed (kernel) or survives (image). Nothing else can happen to it."
+    body: |
+      **Rank–nullity theorem** (fundamental theorem of linear mappings). For a linear map $\Phi : V \to W$,
+
+      $$\dim(\ker \Phi) + \dim(\operatorname{Im} \Phi) = \dim(V).$$
+
+      For a matrix $A \in \mathbf{R}^{m \times n}$: $\dim\ker(A) = n - \operatorname{rk}(A)$. Consequences:
+
+      - If $\dim \operatorname{Im}(\Phi) < \dim V$, the kernel contains more than $0$, so $A_\Phi x = 0$ has infinitely many solutions.
+      - If $\dim V = \dim W$ (a square matrix), then $\Phi$ **injective** $\iff$ **surjective** $\iff$ **bijective**. One property gives
+        you the other two for free.
+
+  - id: nullity-check
+    type: question
+    title: Use it
+    question:
+      id: ki-nullity
+      kind: numeric
+      prompt: 'A linear map $\Phi : \mathbf{R}^5 \to \mathbf{R}^3$ has an image of dimension $2$. What is $\dim \ker(\Phi)$?'
+      answer: 3
+      tolerance: 0.000001
+      hints:
+        - "$\\dim\\ker + \\dim\\operatorname{Im} = \\dim$ of the **domain**."
+      explanation: $5 - 2 = 3$. The codomain's dimension, $3$, plays no part.
+
+  - id: ker-widget
+    type: widget
+    title: Watch a kernel appear
+    widget: linmap2
+    params: {m: [[1, 2], [2, 4]], x: [1, 1]}
+    notes:
+      - "Here the domain and the codomain are both drawn in the same plane."
+    task: |
+      This $A$ has dependent columns: $Ae_2 = 2\,Ae_1$. The whole plane is squeezed onto the shaded line (the image), and the dashed line
+      (the kernel) is crushed to $0$. Move $x$ onto the dashed line and check that $Ax = 0$. Then drag $Ae_2$ off the line and watch
+      the kernel shrink to $\{0\}$ and the image grow to the whole plane.
+    question:
+      id: ki-widget
+      kind: mcq
+      prompt: What is the kernel of $A = \begin{bmatrix} 1 & 2 \\ 2 & 4 \end{bmatrix}$?
+      options:
+        - {id: right, text: "$\\mathrm{span}[(2, -1)]$"}
+        - {id: image, text: "$\\mathrm{span}[(1, 2)]$"}
+        - {id: zero, text: "$\\{0\\}$"}
+        - {id: all, text: "All of $\\mathbf{R}^2$"}
+      answer: right
+      hints:
+        - "Solve $x_1 + 2x_2 = 0$; the second row says the same thing twice over."
+      explanation: |
+        $A(2, -1) = (0, 0)$, so the kernel is the line $\mathrm{span}[(2, -1)]$. $\mathrm{span}[(1, 2)]$ is the **image**, a different line.
+        Rank–nullity: $1 + 1 = 2$.
+
+  - id: kernel-faded
+    type: faded_example
+    title: "Your turn, with scaffolding: a book-style kernel and image"
+    problem: |
+      $\Phi : \mathbf{R}^3 \to \mathbf{R}^3$, $\Phi(x_1, x_2, x_3) = (x_1 + x_2,\ x_2 + x_3,\ x_1 + 2x_2 + x_3)$. Find $A_\Phi$, its rank, the kernel and the image.
+    lines:
+      - text: "$A_\\Phi = \\begin{bmatrix} 1 & 1 & 0 \\\\ 0 & 1 & 1 \\\\ 1 & 2 & 1 \\end{bmatrix} \\rightsquigarrow \\begin{bmatrix} 1 & 0 & -1 \\\\ 0 & 1 & 1 \\\\ 0 & 0 & 0 \\end{bmatrix}$: pivots in columns 1 and 2, so $\\operatorname{rk}(A_\\Phi) = 2$."
+      - text: "Image: $\\operatorname{Im}(\\Phi) = \\mathrm{span}[(1, 0, 1),\\ (1, 1, 2)]$, the first two columns of $A_\\Phi$. It is a plane in $\\mathbf{R}^3$."
+      - text: "Kernel: one free column (column 3)."
+        question:
+          id: ki-faded-kernel
+          kind: mcq
+          prompt: What is $\ker(\Phi)$?
+          options:
+            - {id: right, text: "$\\mathrm{span}[(1, -1, 1)]$"}
+            - {id: rrefcol, text: "$\\mathrm{span}[(-1, 1, 0)]$"}
+            - {id: zero, text: "$\\{0\\}$"}
+            - {id: image, text: "$\\mathrm{span}[(1, 0, 1),\\ (1, 1, 2)]$"}
+          answer: right
+          hints:
+            - "Minus-1 trick: column 3 of the reduced form, with a $-1$ put in position 3."
+          explanation: |
+            The minus-1 trick gives $(-1, 1, -1)$, which spans the same line as $(1, -1, 1)$, and $A_\Phi(1, -1, 1) = (0, 0, 0)$.
+            $(-1, 1, 0)$ is the reduced column without the $-1$, and it is not in the kernel.
+      - text: "Check: $\\dim\\ker + \\dim\\operatorname{Im} = 1 + 2 = 3$. $\\Phi$ is neither injective nor surjective; for a square matrix the two go together. ∎"
+
+  # ------------------------------------------------------------------ 4. affine spaces
+  - id: affine
+    type: read
+    title: Affine subspaces and affine mappings
+    pages: [61, 63]
+    notes:
+      - "A support point is not unique: any point of $L$ works. The direction space is unique."
+      - "In ML, $x \\mapsto Wx + b$ (a neural-network layer, a linear model with a bias) is often called linear, but it is **affine**."
+    body: |
+      **Affine subspace.** For a subspace $U \subseteq V$ and a point $x_0 \in V$,
+
+      $$L = x_0 + U = \{x_0 + u \mid u \in U\}$$
+
+      is an **affine subspace**. $U$ is its **direction space** and $x_0$ a **support point**. If $x_0 \notin U$, then $0 \notin L$, so $L$ is **not**
+      a vector subspace: it is a subspace shifted away from the origin.
+
+      With a basis $(b_1, \dots, b_k)$ of $U$, every point of $L$ is uniquely $x = x_0 + \lambda_1 b_1 + \cdots + \lambda_k b_k$, the **parametric
+      equation** of $L$. In $\mathbf{R}^n$: **lines** are 1-dimensional, **planes** 2-dimensional, and **hyperplanes** $(n-1)$-dimensional. In
+      $\mathbf{R}^2$ a line is a hyperplane; in $\mathbf{R}^3$ a plane is.
+
+      **Solution sets.** For $A \in \mathbf{R}^{m \times n}$, the solutions of $Ax = b$ are either empty or the affine subspace
+      $x_p + \ker(A)$, of dimension $n - \operatorname{rk}(A)$. This is the "particular plus homogeneous" structure from solving systems.
+
+      **Affine mappings.** For a linear $\Phi : V \to W$ and $a \in W$, the mapping $\phi(x) = a + \Phi(x)$ is **affine**, with **translation
+      vector** $a$. Every affine map is a linear map followed by a translation, and both parts are unique. Compositions of
+      affine maps are affine.
+
+  - id: affine-check
+    type: question
+    title: On the line or not?
+    question:
+      id: ki-affine-line
+      kind: multi
+      prompt: |
+        $L = (1, 2, 0) + \mathrm{span}[(1, -1, 3)]$ is a line in $\mathbf{R}^3$. Which points lie on $L$? (Select all that apply.)
+      options:
+        - {id: p3, text: "$(3, 0, 6)$"}
+        - {id: p0, text: "$(0, 0, 0)$"}
+        - {id: x0, text: "$(1, 2, 0)$"}
+        - {id: miss, text: "$(2, 1, 2)$"}
+      answer: [p3, x0]
+      hints:
+        - "Find the $\\lambda$ that fits the first coordinate, then check the other two."
+      explanation: |
+        - $(3, 0, 6)$: $\lambda = 2$ fits all three.
+        - $(0, 0, 0)$: $\lambda = -1$ would give $(0, 3, -3)$, so no. $L$ is not a subspace.
+        - $(1, 2, 0)$: $\lambda = 0$, the support point.
+        - $(2, 1, 2)$: $\lambda = 1$ gives $(2, 1, 3)$, so no.
+
+  - id: injective-proof
+    type: question
+    title: "Prove it yourself: injective exactly when the kernel is {0}"
+    question:
+      id: ki-injective-proof
+      kind: proof
+      prompt: 'Let $\Phi : V \to W$ be linear. Prove that $\Phi$ is injective if and only if $\ker(\Phi) = \{0\}$.'
+      rubric:
+        - "(⇒) Uses $\\Phi(0) = 0$: if $\\Phi(v) = 0 = \\Phi(0)$, injectivity gives $v = 0$."
+        - "(⇐) From $\\Phi(x) = \\Phi(y)$, uses linearity to get $\\Phi(x - y) = 0$."
+        - "(⇐) Concludes $x - y \\in \\ker(\\Phi) = \\{0\\}$, so $x = y$."
+      model_answer: |
+        (⇒) Linearity gives $\Phi(0) = 0$. If $v \in \ker(\Phi)$, then $\Phi(v) = 0 = \Phi(0)$, and injectivity gives $v = 0$. So $\ker(\Phi) = \{0\}$.
+
+        (⇐) Suppose $\ker(\Phi) = \{0\}$ and $\Phi(x) = \Phi(y)$. By linearity $\Phi(x - y) = \Phi(x) - \Phi(y) = 0$, so $x - y \in \ker(\Phi)$, i.e.
+        $x - y = 0$ and $x = y$. So $\Phi$ is injective. ∎
+      hints:
+        - "Two directions. For (⇐), look at $\\Phi(x) - \\Phi(y)$."
+      explanation: This turns "is it injective?" into a single linear system, $Ax = 0$.
+
+  # ------------------------------------------------------------------ 5. code
+  - id: code
+    type: code
+    title: "Code it: kernel, image and affine solution sets"
+    exercise: la06-kernel-image
+    intro: |
+      Compute bases of the kernel and image, test injectivity and surjectivity with ranks, return the solution set of $Ax = b$
+      as a support point plus a direction space, and test membership in an affine subspace.
+
+  # ------------------------------------------------------------------ 6. exit quiz
+  - id: exit
+    type: exit_quiz
+    title: Exit quiz
+    questions:
+      - id: ki-exit-nullity
+        kind: numeric
+        prompt: $A \in \mathbf{R}^{4 \times 7}$ has rank $4$. What is $\dim\ker(A)$?
+        answer: 3
+        tolerance: 0.000001
+        hints:
+          - "$n - \\operatorname{rk}(A)$, with $n$ the number of columns."
+        explanation: $7 - 4 = 3$.
+      - id: ki-exit-props
+        kind: multi
+        prompt: For the same $A \in \mathbf{R}^{4 \times 7}$ with rank $4$, which statements are true? (Select all that apply.)
+        options:
+          - {id: surj, text: "$x \\mapsto Ax$ is surjective."}
+          - {id: inj, text: "$x \\mapsto Ax$ is injective."}
+          - {id: inf, text: "$Ax = 0$ has infinitely many solutions."}
+          - {id: always, text: "$Ax = b$ is solvable for every $b \\in \\mathbf{R}^4$."}
+        answer: [surj, inf, always]
+        hints:
+          - "Compare the image's dimension with $\\dim \\mathbf{R}^4$, and the kernel's with $0$."
+        explanation: |
+          $\dim\operatorname{Im} = 4 = \dim\mathbf{R}^4$, so the map is surjective and every $b$ is reached. The kernel has dimension $3 > 0$,
+          so it is not injective and $Ax = 0$ has infinitely many solutions.
+      - id: ki-exit-kernel
+        kind: mcq
+        prompt: What is the kernel of $A = \begin{bmatrix} 1 & 1 & 0 \\ 0 & 0 & 1 \end{bmatrix}$?
+        options:
+          - {id: right, text: "$\\mathrm{span}[(1, -1, 0)]$"}
+          - {id: col, text: "$\\mathrm{span}[(1, 0),\\ (0, 1)]$"}
+          - {id: zero, text: "$\\{0\\}$"}
+          - {id: wrong, text: "$\\mathrm{span}[(0, 0, 1)]$"}
+        answer: right
+        hints:
+          - "$x_1 + x_2 = 0$ and $x_3 = 0$."
+        explanation: $x_3 = 0$ and $x_2 = -x_1$, so the kernel is $\mathrm{span}[(1, -1, 0)]$, a line in $\mathbf{R}^3$. The second option is the image, in $\mathbf{R}^2$.
+      - id: ki-exit-affine
+        kind: mcq
+        prompt: $A \in \mathbf{R}^{2 \times 4}$ has rank $2$, and $b \ne 0$. What is the solution set of $Ax = b$?
+        options:
+          - {id: right, text: "A 2-dimensional affine subspace of $\\mathbf{R}^4$ that misses $0$"}
+          - {id: sub, text: "A 2-dimensional subspace of $\\mathbf{R}^4$"}
+          - {id: empty, text: "It may be empty."}
+          - {id: line, text: "A line in $\\mathbf{R}^4$"}
+        answer: right
+        hints:
+          - "Is every $b \\in \\mathbf{R}^2$ reachable? What is $n - \\operatorname{rk}(A)$? Is $x = 0$ a solution?"
+        explanation: |
+          Rank $2 = m$, so every $b$ is reachable and the set is not empty. Its dimension is $4 - 2 = 2$. Since $A0 = 0 \ne b$, it misses
+          the origin, so it is affine but not a subspace.
+      - id: ki-exit-subspace
+        kind: multi
+        prompt: Which of these subsets of $\mathbf{R}^2$ are vector subspaces (not just affine)? (Select all that apply.)
+        options:
+          - {id: zero-line, text: "$\\{x \\mid x_1 + x_2 = 0\\}$"}
+          - {id: one-line, text: "$\\{x \\mid x_1 + x_2 = 1\\}$"}
+          - {id: shifted, text: "$(1, 1) + \\mathrm{span}[(1, -1)]$"}
+          - {id: span, text: "$\\mathrm{span}[(2, -2)]$"}
+        answer: [zero-line, span]
+        hints:
+          - "Does it contain $0$?"
+        explanation: |
+          $\{x_1 + x_2 = 0\}$ and $\mathrm{span}[(2, -2)]$ are the same line through $0$: a subspace. $\{x_1 + x_2 = 1\}$ and $(1, 1) + \mathrm{span}[(1, -1)]$
+          (where $x_1 + x_2 = 2$) are parallel lines that miss $0$: affine only.

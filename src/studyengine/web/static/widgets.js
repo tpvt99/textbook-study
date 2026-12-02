@@ -723,7 +723,212 @@ function columns(container, params) {
   draw();
 }
 
-const WIDGETS = { segment, "convexity-tester": convexityTester, hull, cone, hyperplane, relint, "norm-ball": normBall, ellipsoid, polyhedron, psd2, columns };
+// ---------------------------------------------------------------- row-reduction workbench (exact fractions)
+const gcd = (a, b) => { a = Math.abs(a); b = Math.abs(b); while (b) [a, b] = [b, a % b]; return a || 1; };
+function frac(n, d = 1) { if (d < 0) { n = -n; d = -d; } const g = gcd(n, d); return { n: n / g, d: d / g }; }
+const fadd = (a, b) => frac(a.n * b.d + b.n * a.d, a.d * b.d);
+const fmul = (a, b) => frac(a.n * b.n, a.d * b.d);
+const fzero = (a) => a.n === 0;
+const fstr = (a) => (a.d === 1 ? `${a.n}` : `${a.n}/${a.d}`).replace("-", "−");
+function fparse(t) {
+  const m = String(t).trim().replace("−", "-").match(/^(-?\d+)(?:\s*\/\s*(\d+))?$/);
+  if (!m || (m[2] && +m[2] === 0)) return null;
+  return frac(+m[1], m[2] ? +m[2] : 1);
+}
+// Row-echelon checks on a matrix of fractions (the last column is the right-hand side when aug is true)
+function echelon(M, aug) {
+  const cols = M[0].length - (aug ? 1 : 0);
+  const lead = M.map((r) => { const j = r.slice(0, cols).findIndex((x) => !fzero(x)); return j; });
+  let ref = true, prev = -1, seenZero = false;
+  lead.forEach((j) => {
+    if (j === -1) { seenZero = true; return; }
+    if (seenZero || j <= prev) ref = false;
+    prev = j;
+  });
+  const rref = ref && lead.every((j, i) => j === -1 || (M[i][j].n === 1 && M[i][j].d === 1 && M.every((r, k) => k === i || fzero(r[j]))));
+  return { ref, rref, lead };
+}
+function rowops(container, params) {
+  const start = (params.m || [[1, 1, 1, 6], [0, 2, 5, -4], [2, 5, -1, 27]]).map((r) => r.map((v) => frac(v)));
+  const aug = params.aug !== false;
+  let M = start.map((r) => r.slice()), history = [];
+  const rows = M.length, cols = M[0].length;
+  const wrap = document.createElement("div"); wrap.className = "rowops"; container.appendChild(wrap);
+  const table = document.createElement("table"); table.className = "rowops-matrix"; wrap.appendChild(table);
+  const ctl = controls(container);
+  const opts = (sel) => Array.from({ length: rows }, (_, i) => `<option value="${i}" ${i === sel ? "selected" : ""}>R${i + 1}</option>`).join("");
+  ctl.innerHTML = `<div class="rowops-form">
+      <label>Operation <select data-op><option value="add">Add c × Rj to Ri</option><option value="scale">Multiply Ri by c</option><option value="swap">Swap Ri and Rj</option></select></label>
+      <label>Ri <select data-i>${opts(1)}</select></label>
+      <label data-jwrap>Rj <select data-j>${opts(0)}</select></label>
+      <label data-cwrap>c <input data-c type="text" value="-2" inputmode="text" size="5" aria-label="the number c, for example -2 or 1/3"></label>
+      <button type="button" class="btn" data-apply>Apply</button>
+      <button type="button" class="btn quiet" data-undo>Undo</button>
+      <button type="button" class="btn quiet" data-reset>Start over</button>
+    </div>`;
+  const ro = readout(container);
+  const $ = (q) => ctl.querySelector(q);
+  const syncForm = () => { const op = $("[data-op]").value; $("[data-jwrap]").hidden = op === "scale"; $("[data-cwrap]").hidden = op === "swap"; };
+  const draw = (msg = "") => {
+    const { ref, rref, lead } = echelon(M, aug);
+    table.innerHTML = M.map((r, i) => `<tr><th scope="row">R${i + 1}</th>${r.map((x, j) =>
+      `<td class="${[j === lead[i] ? "pivot" : "", aug && j === cols - 1 ? "rhs" : ""].join(" ").trim()}">${fstr(x)}</td>`).join("")}</tr>`).join("");
+    let status = `Row-echelon form: ${ref ? "yes" : "not yet"}. Reduced: ${rref ? "yes" : "not yet"}.`;
+    if (ref) {
+      const rankA = lead.filter((j) => j >= 0).length;
+      const rankAb = M.filter((r, i) => lead[i] >= 0 || (aug && !fzero(r[cols - 1]))).length;
+      status += aug ? ` Rank of A: ${rankA}; rank of [A | b]: ${rankAb}.` : ` ${rankA} pivot${rankA === 1 ? "" : "s"}, so the rank is ${rankA}.`;
+    }
+    if (ref && aug) {
+      const bad = M.findIndex((r, i) => lead[i] === -1 && !fzero(r[cols - 1]));
+      if (bad >= 0) status += ` Row R${bad + 1} says 0 = ${fstr(M[bad][cols - 1])}: no solution.`;
+      else if (rref) {
+        const n = cols - 1, piv = lead.filter((j) => j >= 0), free = Array.from({ length: n }, (_, j) => j).filter((j) => !piv.includes(j));
+        status += free.length
+          ? ` Free variable${free.length > 1 ? "s" : ""}: ${free.map((j) => `x${j + 1}`).join(", ")}, so there are infinitely many solutions.`
+          : ` Solution: ${piv.map((j, i) => `x${j + 1} = ${fstr(M[i][n])}`).join(", ")}.`;
+      }
+    }
+    ro.textContent = (msg ? msg + " " : "") + status;
+    ro.dataset.state = rref ? "rref" : ref ? "ref" : "none";
+    $("[data-undo]").disabled = !history.length;
+  };
+  const apply = () => {
+    const op = $("[data-op]").value, i = +$("[data-i]").value, j = +$("[data-j]").value, c = fparse($("[data-c]").value);
+    if (op !== "scale" && i === j) return draw("Pick two different rows.");
+    if (op !== "swap" && !c) return draw("Type c as a whole number or a fraction like -1/2.");
+    if (op === "scale" && fzero(c)) return draw("Multiplying a row by 0 would lose an equation: not allowed.");
+    history.push(M.map((r) => r.slice()));
+    if (op === "swap") [M[i], M[j]] = [M[j], M[i]];
+    else if (op === "scale") M[i] = M[i].map((x) => fmul(x, c));
+    else M[i] = M[i].map((x, k) => fadd(x, fmul(c, M[j][k])));
+    const what = op === "swap" ? `Swapped R${i + 1} and R${j + 1}.` : op === "scale" ? `R${i + 1} ← ${fstr(c)} · R${i + 1}.` : `R${i + 1} ← R${i + 1} + (${fstr(c)}) · R${j + 1}.`;
+    draw(what);
+  };
+  $("[data-op]").addEventListener("change", syncForm);
+  $("[data-apply]").addEventListener("click", apply);
+  $("[data-c]").addEventListener("keydown", (e) => { if (e.key === "Enter") apply(); });
+  $("[data-undo]").addEventListener("click", () => { if (history.length) { M = history.pop(); draw("Undone."); } });
+  $("[data-reset]").addEventListener("click", () => { M = start.map((r) => r.slice()); history = []; draw("Back to the start."); });
+  syncForm(); draw();
+}
+
+// ---------------------------------------------------------------- span and linear independence in the plane
+function span2(container, params) {
+  let v1 = params.v1 || [1, 2], v2 = params.v2 || [3, 1], v3 = params.v3 || [5, 5];
+  const svg = board(container, "Three vectors in the plane: the span of v1 and v2, and v3 written as a combination of them");
+  const defs = el("defs", {}, svg);
+  const mk = (id, color) => { const m = el("marker", { id, viewBox: "0 0 10 10", refX: 9, refY: 5, markerWidth: 7, markerHeight: 7, orient: "auto" }, defs);
+    el("path", { d: "M0,0 L10,5 L0,10 Z", fill: color }, m); };
+  mk("sp-1", "var(--e2)"); mk("sp-2", "var(--e3)"); mk("sp-3", "var(--outside)");
+  const plane = el("rect", { x: 0, y: 0, width: SIZE, height: SIZE, fill: "var(--inside-wash)", opacity: 0.55 }, svg);
+  const lineSpan = el("line", { stroke: "var(--inside-wash)", "stroke-width": 14, "stroke-linecap": "round" }, svg);
+  const g1 = el("line", { stroke: "var(--e2)", "stroke-width": 1.5, "stroke-dasharray": "4 4", opacity: 0.8 }, svg);
+  const g2 = el("line", { stroke: "var(--e3)", "stroke-width": 1.5, "stroke-dasharray": "4 4", opacity: 0.8 }, svg);
+  const a1 = el("line", { stroke: "var(--e2)", "stroke-width": 3, "marker-end": "url(#sp-1)" }, svg);
+  const a2 = el("line", { stroke: "var(--e3)", "stroke-width": 3, "marker-end": "url(#sp-2)" }, svg);
+  const a3 = el("line", { stroke: "var(--outside)", "stroke-width": 3, "marker-end": "url(#sp-3)" }, svg);
+  const labels = el("g", {}, svg), layer = el("g", {}, svg);
+  const ro = readout(container);
+  const places = [];
+  const seg = (n, P, Q) => { const A = toPx(P), B = toPx(Q); n.setAttribute("x1", A[0]); n.setAttribute("y1", A[1]); n.setAttribute("x2", B[0]); n.setAttribute("y2", B[1]); };
+  const f = (v) => { const r = Math.round(v * 100) / 100; return (Math.abs(r) < 0.005 ? 0 : r).toFixed(2).replace("-", "−"); };
+  const draw = () => {
+    seg(a1, [0, 0], v1); seg(a2, [0, 0], v2); seg(a3, [0, 0], v3);
+    const det = v1[0] * v2[1] - v2[0] * v1[1];
+    const indep = Math.abs(det) > 0.05 * Math.max(1, Math.hypot(...v1) * Math.hypot(...v2));
+    plane.setAttribute("display", indep ? "inline" : "none");
+    lineSpan.setAttribute("display", indep ? "none" : "inline");
+    labels.innerHTML = "";
+    [[v1, "v₁", "var(--e2)"], [v2, "v₂", "var(--e3)"], [v3, "v₃", "var(--outside)"]].forEach(([q, t, c]) => { const [u, v] = toPx(q);
+      const n = el("text", { x: u + 10, y: v - 10, class: "lbl", fill: c }, labels); n.textContent = t; });
+    places.forEach((fn) => fn());
+    if (indep) {
+      const a = (v3[0] * v2[1] - v2[0] * v3[1]) / det, b = (v1[0] * v3[1] - v3[0] * v1[1]) / det;
+      const p = [a * v1[0], a * v1[1]];
+      seg(g1, [0, 0], p); seg(g2, p, v3);
+      g1.setAttribute("display", "inline"); g2.setAttribute("display", "inline");
+      ro.textContent = `v₁ and v₂ are linearly independent, so together they span the whole plane (shaded). `
+        + `v₃ = ${f(a)}·v₁ + ${f(b)}·v₂ (dashed path), so {v₁, v₂, v₃} is dependent: three vectors in the plane always are.`;
+      ro.dataset.coeffs = `${a},${b}`;
+    } else {
+      g1.setAttribute("display", "none"); g2.setAttribute("display", "none");
+      const d = Math.hypot(...v1) > 1e-9 ? v1 : v2, n = Math.hypot(...d) || 1;
+      seg(lineSpan, [-20 * d[0] / n, -20 * d[1] / n], [20 * d[0] / n, 20 * d[1] / n]);
+      const onLine = Math.abs(d[0] * v3[1] - d[1] * v3[0]) < 0.05 * Math.max(1, n * Math.hypot(...v3));
+      ro.textContent = `v₁ and v₂ point along the same line, so they are linearly dependent and only span that line (shaded). `
+        + (onLine ? "v₃ is on it, so it is a combination of them." : "v₃ is off the line, so it is not a combination of v₁ and v₂.");
+      ro.dataset.coeffs = "";
+    }
+  };
+  places.push(handle(svg, layer, () => v1, (v) => { v1 = v; draw(); }, "v₁"));
+  places.push(handle(svg, layer, () => v2, (v) => { v2 = v; draw(); }, "v₂"));
+  places.push(handle(svg, layer, () => v3, (v) => { v3 = v; draw(); }, "v₃"));
+  draw();
+}
+
+// ---------------------------------------------------------------- linmap2: a linear map R² → R² from the images of e1, e2
+function linmap2(container, params) {
+  const A = params.m || [[2, -1], [1, 3]];
+  let c1 = [A[0][0], A[1][0]], c2 = [A[0][1], A[1][1]], x = params.x || [1, 1];
+  const snap = (v) => v.map((t) => Math.round(t * 2) / 2);
+  const svg = board(container, "A linear map of the plane: drag where e1 and e2 go; the grid, the shaded unit square and the point x move with them");
+  const defs = el("defs", {}, svg);
+  const mk = (id, color) => { const m = el("marker", { id, viewBox: "0 0 10 10", refX: 9, refY: 5, markerWidth: 7, markerHeight: 7, orient: "auto" }, defs);
+    el("path", { d: "M0,0 L10,5 L0,10 Z", fill: color }, m); };
+  mk("lm-1", "var(--e2)"); mk("lm-2", "var(--e3)"); mk("lm-3", "var(--inside)");
+  const gridT = el("g", { stroke: "var(--accent, var(--e2))", "stroke-width": 1, opacity: 0.28 }, svg);
+  const square = el("polygon", { fill: "var(--inside-wash)", stroke: "var(--accent, var(--e2))", "stroke-width": 1.5, opacity: 0.8 }, svg);
+  const image = el("line", { stroke: "var(--inside-wash)", "stroke-width": 12, "stroke-linecap": "round" }, svg);
+  const kernel = el("line", { stroke: "var(--outside)", "stroke-width": 2, "stroke-dasharray": "6 5" }, svg);
+  const a1 = el("line", { stroke: "var(--e2)", "stroke-width": 3, "marker-end": "url(#lm-1)" }, svg);
+  const a2 = el("line", { stroke: "var(--e3)", "stroke-width": 3, "marker-end": "url(#lm-2)" }, svg);
+  const ax = el("line", { stroke: "var(--inside)", "stroke-width": 3, "marker-end": "url(#lm-3)" }, svg);
+  const labels = el("g", {}, svg), layer = el("g", {}, svg);
+  const ro = readout(container);
+  const places = [];
+  const seg = (n, P, Q) => { const S = toPx(P), T = toPx(Q); n.setAttribute("x1", S[0]); n.setAttribute("y1", S[1]); n.setAttribute("x2", T[0]); n.setAttribute("y2", T[1]); };
+  const f = (v) => { const r = Math.round(v * 100) / 100; return String(Math.abs(r) < 0.005 ? 0 : r).replace("-", "−"); };
+  const map = (p) => [c1[0] * p[0] + c2[0] * p[1], c1[1] * p[0] + c2[1] * p[1]];
+  const longLine = (n, d) => { const L = Math.hypot(...d) || 1; seg(n, [-20 * d[0] / L, -20 * d[1] / L], [20 * d[0] / L, 20 * d[1] / L]); };
+  const draw = () => {
+    gridT.innerHTML = "";
+    for (let i = -4; i <= 4; i++) {
+      seg(el("line", {}, gridT), map([i, -6]), map([i, 6]));
+      seg(el("line", {}, gridT), map([-6, i]), map([6, i]));
+    }
+    square.setAttribute("points", [[0, 0], [1, 0], [1, 1], [0, 1]].map((p) => toPx(map(p)).join(",")).join(" "));
+    seg(a1, [0, 0], c1); seg(a2, [0, 0], c2); seg(ax, [0, 0], map(x));
+    labels.innerHTML = "";
+    [[c1, "Ae₁", "var(--e2)"], [c2, "Ae₂", "var(--e3)"], [map(x), "Ax", "var(--inside)"], [x, "x", "var(--ink)"]].forEach(([q, t, c]) => {
+      const [u, v] = toPx(q); const n = el("text", { x: u + 10, y: v - 10, class: "lbl", fill: c }, labels); n.textContent = t; });
+    places.forEach((fn) => fn());
+    const det = c1[0] * c2[1] - c2[0] * c1[1];
+    const zero = (v) => Math.hypot(...v) < 1e-9;
+    const rank = Math.abs(det) > 1e-9 ? 2 : zero(c1) && zero(c2) ? 0 : 1;
+    image.setAttribute("display", rank === 1 ? "inline" : "none");
+    kernel.setAttribute("display", rank === 1 ? "inline" : "none");
+    let what;
+    if (rank === 2) what = "The columns are independent: rank 2. The image is the whole plane and the kernel is just {0}, so the map is bijective.";
+    else if (rank === 0) what = "Both columns are 0: rank 0. Everything maps to 0; the kernel is the whole plane.";
+    else {
+      const col = zero(c1) ? c2 : c1;
+      const row = Math.hypot(c1[0], c2[0]) > 1e-9 ? [c1[0], c2[0]] : [c1[1], c2[1]];
+      longLine(image, col); longLine(kernel, [-row[1], row[0]]);
+      what = `The columns are dependent: rank 1. The image is the shaded line through Ae₁ and Ae₂, and the kernel is the dashed line `
+        + `through (${f(-row[1])}, ${f(row[0])}): every x on it maps to 0. 1 + 1 = 2 = dim of the domain.`;
+    }
+    ro.textContent = `A = [${f(c1[0])} ${f(c2[0])}; ${f(c1[1])} ${f(c2[1])}]. x = (${f(x[0])}, ${f(x[1])}) maps to Ax = (${f(map(x)[0])}, ${f(map(x)[1])}) `
+      + `= ${f(x[0])}·Ae₁ + ${f(x[1])}·Ae₂. ${what}`;
+    ro.dataset.rank = rank;
+  };
+  places.push(handle(svg, layer, () => c1, (v) => { c1 = snap(v); draw(); }, "Ae₁"));
+  places.push(handle(svg, layer, () => c2, (v) => { c2 = snap(v); draw(); }, "Ae₂"));
+  places.push(handle(svg, layer, () => x, (v) => { x = snap(v); draw(); }, "x"));
+  draw();
+}
+
+const WIDGETS = { segment, "convexity-tester": convexityTester, hull, cone, hyperplane, relint, "norm-ball": normBall, ellipsoid, polyhedron, psd2, columns, rowops, span2, linmap2 };
 
 export function mountWidget(container, name, params = {}) {
   const fn = WIDGETS[name];

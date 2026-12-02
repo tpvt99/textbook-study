@@ -1,0 +1,343 @@
+topic: la.linear-maps
+title: Linear mappings and basis change
+minutes: 60
+objectives:
+  - Decide whether a mapping is linear, and name injective, surjective and bijective maps and isomorphisms.
+  - Find the coordinates of a vector in a basis, and the transformation matrix of a linear map.
+  - Compose linear maps by multiplying their matrices, in the right order.
+  - Change the basis of a transformation matrix with Ã = T⁻¹AS.
+
+steps:
+  # ------------------------------------------------------------------ 1. guess first
+  - id: pre
+    type: prequestion
+    title: Before we start, a guess
+    question:
+      id: lm-pre-shift
+      kind: mcq
+      prompt: |
+        The mapping $\Phi(x) = x + (1, 0)$ shifts every point of the plane one unit to the right. Is it a **linear** mapping?
+      options:
+        - {id: lines, text: "Yes: it keeps lines as lines."}
+        - {id: no-zero, text: "No."}
+        - {id: depends, text: "Only for vectors with $x_2 = 0$."}
+      answer: no-zero
+      hints:
+        - "Where does $\\Phi$ send the zero vector?"
+      explanation: |
+        No. $\Phi(0) = (1, 0)$, but every linear map sends $0$ to $0$ (take $\lambda = 0$ in $\Phi(\lambda x) = \lambda\Phi(x)$). A shift is
+        **affine**, which the next lesson covers.
+
+  # ------------------------------------------------------------------ 2. linear mappings
+  - id: maps
+    type: read
+    title: Linear mappings
+    pages: [48, 50]
+    notes:
+      - "One test covers both rules: $\\Phi(\\lambda x + \\psi y) = \\lambda\\Phi(x) + \\psi\\Phi(y)$."
+      - "A matrix can be a mapping or just a collection of column vectors. Ask which it is each time you see one."
+    body: |
+      A mapping $\Phi : V \to W$ between vector spaces is **linear** (a vector space homomorphism) if it keeps the two operations:
+
+      $$\Phi(\lambda x + \psi y) = \lambda\,\Phi(x) + \psi\,\Phi(y) \quad \text{for all } x, y \in V \text{ and } \lambda, \psi \in \mathbf{R}.$$
+
+      For any mapping $\Phi : V \to W$:
+
+      - **injective:** $\Phi(x) = \Phi(y)$ implies $x = y$ (different inputs, different outputs);
+      - **surjective:** $\Phi(V) = W$ (every element of $W$ is reached);
+      - **bijective:** both. Then $\Phi$ has an inverse $\Phi^{-1}$.
+
+      Special linear maps: an **isomorphism** is linear and bijective; an **endomorphism** is linear from $V$ to itself; an
+      **automorphism** is linear and bijective from $V$ to itself, such as the identity $\mathrm{id}_V(x) = x$.
+
+      **Same dimension, same space.** Finite-dimensional $V$ and $W$ are isomorphic **exactly when** $\dim V = \dim W$. For example,
+      $\mathbf{R}^{2 \times 3}$ and $\mathbf{R}^6$ are "the same" space: stack the six entries of a matrix into one vector.
+
+      **Building new linear maps.** If $\Phi : V \to W$ and $\Psi : W \to X$ are linear, so is $\Psi \circ \Phi$. The inverse of an
+      isomorphism is an isomorphism, and sums $\Phi + \Psi$ and multiples $\lambda\Phi$ of linear maps are linear.
+
+  - id: which-linear
+    type: question
+    title: Which are linear?
+    question:
+      id: lm-which-linear
+      kind: multi
+      prompt: Which of these mappings are linear? (Select all that apply.)
+      options:
+        - {id: mix, text: "$\\Phi : \\mathbf{R}^2 \\to \\mathbf{R}^2,\\ (x_1, x_2) \\mapsto (x_1 + 2x_2,\\ 3x_1)$"}
+        - {id: shift, text: "$\\Phi : \\mathbf{R}^2 \\to \\mathbf{R}^2,\\ x \\mapsto x + (1, 0)$"}
+        - {id: product, text: "$\\Phi : \\mathbf{R}^2 \\to \\mathbf{R},\\ (x_1, x_2) \\mapsto x_1 x_2$"}
+        - {id: deriv, text: "$\\Phi$: polynomials $\\to$ polynomials, $p \\mapsto p'$ (the derivative)"}
+        - {id: abs, text: "$\\Phi : \\mathbf{R} \\to \\mathbf{R},\\ x \\mapsto |x|$"}
+      answer: [mix, deriv]
+      hints:
+        - "Try $\\Phi(2x)$ against $2\\Phi(x)$, and $\\Phi(-x)$ against $-\\Phi(x)$."
+      explanation: |
+        - **Linear:** each output entry is a fixed combination of the inputs.
+        - **Not linear:** it sends $0$ to $(1, 0)$.
+        - **Not linear:** $\Phi(2x) = 4x_1x_2 \ne 2\Phi(x)$ when $x_1 x_2 \ne 0$.
+        - **Linear:** $(\lambda p + \psi q)' = \lambda p' + \psi q'$.
+        - **Not linear:** $|-1| = 1 \ne -|1|$.
+
+  # ------------------------------------------------------------------ 3. coordinates and matrices
+  - id: matrices
+    type: read
+    title: Coordinates and transformation matrices
+    pages: [50, 53]
+    notes:
+      - "Column $j$ of the matrix = where the $j$-th basis vector goes. Remember this sentence and you can write down the matrix of any linear map."
+      - "With the standard bases, coordinates are just the entries, which is why we usually don't see the bases at all."
+    body: |
+      An **ordered basis** $B = (b_1, \dots, b_n)$ is a basis with a fixed order. Every $x \in V$ is a unique combination
+      $x = \alpha_1 b_1 + \cdots + \alpha_n b_n$, and $\alpha = (\alpha_1, \dots, \alpha_n) \in \mathbf{R}^n$ is the **coordinate vector** of $x$ with respect to $B$.
+      A basis is a coordinate system: the same vector has different coordinates in different bases. Finding them means
+      solving the linear system $[b_1 \cdots b_n]\,\alpha = x$.
+
+      **Transformation matrix.** Let $\Phi : V \to W$ be linear, with ordered bases $B = (b_1, \dots, b_n)$ of $V$ and $C = (c_1, \dots, c_m)$
+      of $W$. Write the image of each basis vector in $C$:
+
+      $$\Phi(b_j) = \alpha_{1j} c_1 + \cdots + \alpha_{mj} c_m .$$
+
+      The $m \times n$ matrix $A_\Phi$ with entries $\alpha_{ij}$ is the **transformation matrix** of $\Phi$ with respect to $B$ and $C$: **its
+      $j$-th column holds the $C$-coordinates of $\Phi(b_j)$**. If $\hat x$ are the $B$-coordinates of $x$, then the $C$-coordinates of
+      $\Phi(x)$ are $\hat y = A_\Phi \hat x$.
+
+      **Composition.** If $\Phi$ has matrix $A_\Phi$ and $\Psi$ has matrix $A_\Psi$, then $\Psi \circ \Phi$ (first $\Phi$) has matrix $A_\Psi A_\Phi$.
+      The order reads right to left, as in $A_\Psi(A_\Phi x)$.
+
+  - id: matrix-worked
+    type: worked_example
+    title: "Worked example: a transformation matrix"
+    problem: |
+      Find the transformation matrix (standard bases) of $\Phi : \mathbf{R}^3 \to \mathbf{R}^2$, $\Phi(x_1, x_2, x_3) = (2x_1 - x_3,\ x_1 + x_2 + x_3)$.
+    lines:
+      - text: "Images of the basis vectors: $\\Phi(e_1) = (2, 1)$, $\\Phi(e_2) = (0, 1)$, $\\Phi(e_3) = (-1, 1)$."
+      - text: "Put them in as columns: $A_\\Phi = \\begin{bmatrix} 2 & 0 & -1 \\\\ 1 & 1 & 1 \\end{bmatrix}$."
+        why: Why is $A_\Phi$ of size $2 \times 3$, and not $3 \times 2$?
+      - text: "Check one input: $A_\\Phi (1, 1, 1) = (1, 3)$, and directly $\\Phi(1, 1, 1) = (2 - 1,\\ 1 + 1 + 1) = (1, 3)$. ∎"
+
+  - id: coords-check
+    type: question
+    title: Coordinates in another basis
+    question:
+      id: lm-coords
+      kind: mcq
+      prompt: What are the coordinates of $x = (5, 1)$ with respect to the ordered basis $B = \big((1, 1),\ (1, -1)\big)$ of $\mathbf{R}^2$?
+      options:
+        - {id: right, text: "$(3, 2)$"}
+        - {id: same, text: "$(5, 1)$"}
+        - {id: swap, text: "$(2, 3)$"}
+        - {id: half, text: "$(3, -2)$"}
+      answer: right
+      hints:
+        - "Solve $\\alpha_1 + \\alpha_2 = 5$ and $\\alpha_1 - \\alpha_2 = 1$."
+      explanation: $\alpha_1 = 3$ and $\alpha_2 = 2$, and indeed $3(1, 1) + 2(1, -1) = (5, 1)$. In the standard basis the coordinates would be $(5, 1)$.
+
+  - id: general-basis
+    type: question
+    title: Bases that aren't standard
+    question:
+      id: lm-matrix-bc
+      kind: mcq
+      prompt: |
+        $\Phi : V \to W$ is linear, $B = (b_1, b_2, b_3)$ is an ordered basis of $V$ and $C = (c_1, c_2)$ of $W$, and
+        $\Phi(b_1) = c_1 + 4c_2$, $\Phi(b_2) = -2c_1$ and $\Phi(b_3) = 3c_1 - c_2$. What is $A_\Phi$ with respect to $B$ and $C$?
+      options:
+        - {id: right, text: "$\\begin{bmatrix} 1 & -2 & 3 \\\\ 4 & 0 & -1 \\end{bmatrix}$"}
+        - {id: rows, text: "$\\begin{bmatrix} 1 & 4 \\\\ -2 & 0 \\\\ 3 & -1 \\end{bmatrix}$"}
+        - {id: square, text: "$\\begin{bmatrix} 1 & 4 & 0 \\\\ -2 & 0 & 0 \\\\ 3 & -1 & 0 \\end{bmatrix}$"}
+      answer: right
+      hints:
+        - "Column $j$ holds the $C$-coordinates of $\\Phi(b_j)$."
+      explanation: |
+        The coordinates of $\Phi(b_1)$, $\Phi(b_2)$, $\Phi(b_3)$ are $(1, 4)$, $(-2, 0)$, $(3, -1)$, and they go in as **columns**: a
+        $2 \times 3$ matrix, $\dim W$ rows by $\dim V$ columns. Writing them as rows is the most common mistake.
+
+  - id: plane-map
+    type: widget
+    title: A linear map, by where e₁ and e₂ go
+    widget: linmap2
+    params: {m: [[2, -1], [1, 3]], x: [1, 1]}
+    notes:
+      - "The handles snap to half-units, so you can land exactly on a rank-1 position."
+    task: |
+      The arrows labelled $Ae_1$ and $Ae_2$ are the columns of $A$. Drag their tips and watch the whole grid follow: the shaded
+      unit square becomes a parallelogram. Then drag $x$ and see that $Ax = x_1 Ae_1 + x_2 Ae_2$. Finally, put $Ae_2$ on the line
+      through $Ae_1$: the whole plane collapses onto a line.
+    question:
+      id: lm-widget
+      kind: mcq
+      prompt: For $A = \begin{bmatrix} 2 & -1 \\ 1 & 3 \end{bmatrix}$, where does $x = (1, 1)$ go?
+      options:
+        - {id: right, text: "$(1, 4)$"}
+        - {id: transpose, text: "$(3, 2)$"}
+        - {id: sum, text: "$(2, 3)$"}
+      answer: right
+      hints:
+        - "$Ax = 1 \\cdot (2, 1) + 1 \\cdot (-1, 3)$."
+      explanation: $Ax = Ae_1 + Ae_2 = (2, 1) + (-1, 3) = (1, 4)$. Summing the **rows** instead gives $(3, 2)$, which is $A^\top x$.
+
+  # ------------------------------------------------------------------ 4. basis change
+  - id: change
+    type: read
+    title: Basis change
+    pages: [53, 58]
+    notes:
+      - "Read $\\tilde A = T^{-1} A S$ right to left: new coordinates → old ($S$) → map ($A$) → back to new ($T^{-1}$)."
+      - "Chapter 4 uses this to find a basis in which a map's matrix is diagonal."
+    body: |
+      The same linear map has a different matrix in each pair of bases. Let $A_\Phi$ be its matrix with respect to $B$ (in $V$) and $C$
+      (in $W$), and suppose we switch to new bases $\tilde B = (\tilde b_1, \dots, \tilde b_n)$ and $\tilde C = (\tilde c_1, \dots, \tilde c_m)$.
+
+      - $S \in \mathbf{R}^{n \times n}$: column $j$ is the $B$-coordinates of $\tilde b_j$. It turns $\tilde B$-coordinates into $B$-coordinates.
+      - $T \in \mathbf{R}^{m \times m}$: column $k$ is the $C$-coordinates of $\tilde c_k$. It turns $\tilde C$-coordinates into $C$-coordinates.
+
+      **Basis change theorem.** The matrix of $\Phi$ with respect to $\tilde B$ and $\tilde C$ is
+
+      $$\tilde A_\Phi = T^{-1} A_\Phi\, S .$$
+
+      Reading right to left: take $\tilde B$-coordinates, convert them to $B$-coordinates ($S$), apply the map ($A_\Phi$), and convert the
+      result from $C$- to $\tilde C$-coordinates ($T^{-1}$). $S$ and $T$ are invertible because their columns are bases.
+
+      Two matrices related by $\tilde A = T^{-1} A S$ with invertible $S, T$ are **equivalent**. For a map from a space to itself we use
+      one basis on both sides, so $T = S$: square matrices with $\tilde A = S^{-1} A S$ are **similar**. Similar matrices are always
+      equivalent, but equivalent matrices need not be similar.
+
+  - id: change-faded
+    type: faded_example
+    title: "Your turn, with scaffolding: a basis that diagonalizes"
+    problem: |
+      $A = \begin{bmatrix} 3 & 1 \\ 1 & 3 \end{bmatrix}$ is the matrix of $\Phi : \mathbf{R}^2 \to \mathbf{R}^2$ in the standard basis. Find its matrix $\tilde A$ with
+      respect to the basis $\tilde B = \big((1, 1),\ (1, -1)\big)$, used on both sides.
+    lines:
+      - text: "One space, one basis, so $T = S$ with $S = \\begin{bmatrix} 1 & 1 \\\\ 1 & -1 \\end{bmatrix}$ (the new basis vectors as columns), and $\\tilde A = S^{-1} A S$."
+      - text: "By the definition: $A(1, 1) = (4, 4) = 4 \\cdot (1, 1)$ and $A(1, -1) = (2, -2) = 2 \\cdot (1, -1)$."
+        question:
+          id: lm-faded-change
+          kind: mcq
+          prompt: So what is $\tilde A$?
+          options:
+            - {id: right, text: "$\\begin{bmatrix} 4 & 0 \\\\ 0 & 2 \\end{bmatrix}$"}
+            - {id: swapped, text: "$\\begin{bmatrix} 2 & 0 \\\\ 0 & 4 \\end{bmatrix}$"}
+            - {id: same, text: "$\\begin{bmatrix} 3 & 1 \\\\ 1 & 3 \\end{bmatrix}$: a map has only one matrix."}
+            - {id: as, text: "$AS = \\begin{bmatrix} 4 & 2 \\\\ 4 & -2 \\end{bmatrix}$"}
+          answer: right
+          hints:
+            - "Column $j$ of $\\tilde A$ is the $\\tilde B$-coordinates of $\\Phi(\\tilde b_j)$."
+          explanation: |
+            $\Phi(\tilde b_1) = 4\tilde b_1 + 0\tilde b_2$ gives column $(4, 0)$, and $\Phi(\tilde b_2) = 0\tilde b_1 + 2\tilde b_2$ gives column $(0, 2)$. $AS$ is
+            only halfway: it is still in standard coordinates.
+      - text: "Check with the formula: $AS = \\begin{bmatrix} 4 & 2 \\\\ 4 & -2 \\end{bmatrix}$, $S^{-1} = \\tfrac12 \\begin{bmatrix} 1 & 1 \\\\ 1 & -1 \\end{bmatrix}$, and $S^{-1}AS = \\begin{bmatrix} 4 & 0 \\\\ 0 & 2 \\end{bmatrix}$. ∎"
+        why: "In this basis the map just stretches along each basis vector. What does that make $(1, 1)$ and $(1, -1)$ for $A$?"
+
+  - id: compose-check
+    type: question
+    title: Order matters
+    question:
+      id: lm-compose
+      kind: mcq
+      prompt: |
+        First rotate the plane by $90°$ with $R = \begin{bmatrix} 0 & -1 \\ 1 & 0 \end{bmatrix}$, **then** stretch the first coordinate by $2$ with
+        $D = \begin{bmatrix} 2 & 0 \\ 0 & 1 \end{bmatrix}$. What is the matrix of the combined map?
+      options:
+        - {id: right, text: "$DR = \\begin{bmatrix} 0 & -2 \\\\ 1 & 0 \\end{bmatrix}$"}
+        - {id: wrong-order, text: "$RD = \\begin{bmatrix} 0 & -1 \\\\ 2 & 0 \\end{bmatrix}$"}
+        - {id: either, text: "Either: the two products are equal."}
+      answer: right
+      hints:
+        - "Apply both to $x$: which matrix touches $x$ first?"
+      explanation: |
+        $D(Rx) = (DR)x$: the first map stands next to $x$, on the right. Check $e_1$: $R e_1 = (0, 1)$, then $D(0, 1) = (0, 1)$,
+        which is the first column of $DR$. $RD$ is a different map, so order matters.
+
+  - id: compose-proof
+    type: question
+    title: "Prove it yourself: compositions are linear"
+    question:
+      id: lm-compose-proof
+      kind: proof
+      prompt: 'Let $\Phi : V \to W$ and $\Psi : W \to X$ be linear. Prove that $\Psi \circ \Phi : V \to X$ is linear.'
+      rubric:
+        - "Starts from $(\\Psi \\circ \\Phi)(\\lambda x + \\psi y) = \\Psi(\\Phi(\\lambda x + \\psi y))$."
+        - "Uses linearity of $\\Phi$ to get $\\Psi(\\lambda\\Phi(x) + \\psi\\Phi(y))$."
+        - "Uses linearity of $\\Psi$ to finish with $\\lambda(\\Psi \\circ \\Phi)(x) + \\psi(\\Psi \\circ \\Phi)(y)$."
+      model_answer: |
+        For $x, y \in V$ and $\lambda, \psi \in \mathbf{R}$:
+        $(\Psi \circ \Phi)(\lambda x + \psi y) = \Psi(\Phi(\lambda x + \psi y)) = \Psi(\lambda\Phi(x) + \psi\Phi(y)) = \lambda\Psi(\Phi(x)) + \psi\Psi(\Phi(y))$,
+        using first that $\Phi$ is linear and then that $\Psi$ is. That is $\lambda(\Psi \circ \Phi)(x) + \psi(\Psi \circ \Phi)(y)$. ∎
+      hints:
+        - "Apply the definition of linearity twice: once inside, once outside."
+      explanation: This is why a product of matrices is again the matrix of a linear map.
+
+  # ------------------------------------------------------------------ 5. code
+  - id: code
+    type: code
+    title: "Code it: matrices of maps, coordinates, basis change"
+    exercise: la05-linear-maps
+    intro: |
+      Build the transformation matrix of a map from its formula, find coordinates, change bases with $T^{-1}AS$, compose maps,
+      and write a randomized linearity check.
+
+  # ------------------------------------------------------------------ 6. exit quiz
+  - id: exit
+    type: exit_quiz
+    title: Exit quiz
+    questions:
+      - id: lm-exit-linear
+        kind: multi
+        prompt: Which mappings from $\mathbf{R}^2$ are linear? (Select all that apply.)
+        options:
+          - {id: a, text: "$(x_1, x_2) \\mapsto (x_1 - x_2,\\ 0,\\ 3x_1)$"}
+          - {id: b, text: "$(x_1, x_2) \\mapsto (x_1 + 1,\\ x_2)$"}
+          - {id: c, text: "$(x_1, x_2) \\mapsto (x_1^2,\\ x_2)$"}
+          - {id: d, text: "$(x_1, x_2) \\mapsto 0$"}
+        answer: [a, d]
+        hints:
+          - "Does it send $0$ to $0$? Does it respect $\\Phi(2x) = 2\\Phi(x)$?"
+        explanation: |
+          The first is a matrix times $x$, and the zero map is linear. $(x_1 + 1, x_2)$ moves $0$; $x_1^2$ fails $\Phi(2x) = 2\Phi(x)$.
+      - id: lm-exit-matrix
+        kind: mcq
+        prompt: What is the standard-basis matrix of $\Phi(x_1, x_2) = (x_1 + x_2,\ x_1 - x_2,\ 2x_2)$?
+        options:
+          - {id: right, text: "$\\begin{bmatrix} 1 & 1 \\\\ 1 & -1 \\\\ 0 & 2 \\end{bmatrix}$"}
+          - {id: transposed, text: "$\\begin{bmatrix} 1 & 1 & 0 \\\\ 1 & -1 & 2 \\end{bmatrix}$"}
+          - {id: wrong, text: "$\\begin{bmatrix} 1 & 1 \\\\ 1 & -1 \\\\ 2 & 0 \\end{bmatrix}$"}
+        answer: right
+        hints:
+          - "Columns are $\\Phi(e_1)$ and $\\Phi(e_2)$."
+        explanation: $\Phi(e_1) = (1, 1, 0)$ and $\Phi(e_2) = (1, -1, 2)$ are the columns of a $3 \times 2$ matrix.
+      - id: lm-exit-coords
+        kind: mcq
+        prompt: What are the coordinates of $(4, 0)$ with respect to $B = \big((1, 1),\ (1, -1)\big)$?
+        options:
+          - {id: right, text: "$(2, 2)$"}
+          - {id: std, text: "$(4, 0)$"}
+          - {id: sign, text: "$(2, -2)$"}
+        answer: right
+        hints:
+          - "Solve $\\alpha_1 + \\alpha_2 = 4$, $\\alpha_1 - \\alpha_2 = 0$."
+        explanation: $2(1, 1) + 2(1, -1) = (4, 0)$. The coordinates $(2, -2)$ would give $(0, 4)$.
+      - id: lm-exit-change
+        kind: mcq
+        prompt: |
+          $A = \begin{bmatrix} 2 & 1 \\ 0 & 1 \end{bmatrix}$ in the standard basis. What is its matrix in the basis $\big((1, 0),\ (1, 1)\big)$, used on both sides?
+        options:
+          - {id: right, text: "$\\begin{bmatrix} 2 & 2 \\\\ 0 & 1 \\end{bmatrix}$"}
+          - {id: unchanged, text: "$\\begin{bmatrix} 2 & 1 \\\\ 0 & 1 \\end{bmatrix}$"}
+          - {id: as-only, text: "$\\begin{bmatrix} 2 & 3 \\\\ 0 & 1 \\end{bmatrix}$"}
+          - {id: diag, text: "$\\begin{bmatrix} 1 & 0 \\\\ 0 & 2 \\end{bmatrix}$"}
+        answer: right
+        hints:
+          - "$A(1, 0) = (2, 0)$ and $A(1, 1) = (3, 1)$. Write each in the new basis."
+        explanation: |
+          $A(1, 0) = (2, 0) = 2(1, 0) + 0(1, 1)$ and $A(1, 1) = (3, 1) = 2(1, 0) + 1(1, 1)$, so the columns are $(2, 0)$ and $(2, 1)$.
+          The same comes from $S^{-1}AS$ with $S = \begin{bmatrix} 1 & 1 \\ 0 & 1 \end{bmatrix}$. $\begin{bmatrix} 2 & 3 \\ 0 & 1 \end{bmatrix}$ is $AS$ alone.
+      - id: lm-exit-iso
+        kind: numeric
+        prompt: The space $\mathbf{R}^{2 \times 3}$ of $2 \times 3$ matrices is isomorphic to $\mathbf{R}^k$ for which $k$?
+        answer: 6
+        tolerance: 0.000001
+        hints:
+          - "Isomorphic exactly when the dimensions agree. How many free entries does a $2 \\times 3$ matrix have?"
+        explanation: $\dim \mathbf{R}^{2 \times 3} = 6$, so it is isomorphic to $\mathbf{R}^6$ (and to no other $\mathbf{R}^k$).

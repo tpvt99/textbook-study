@@ -1,0 +1,15 @@
+topic: la.kernel-image-affine
+title: Kernel, image and affine solution sets
+playground: |
+  import numpy as np
+  from solution import kernel_basis, image_basis, is_injective, is_surjective, affine_solution, in_affine
+
+  A = np.array([[1.0, 2.0, 1.0, 0.0], [2.0, 4.0, 3.0, 1.0]])
+  K, I = kernel_basis(A), image_basis(A)
+  print("dim ker =", K.shape[1], " dim Im =", I.shape[1], " sum =", K.shape[1] + I.shape[1])   # 2 2 4
+  print("A @ K is zero:", np.allclose(A @ K, 0))                                               # True
+  print("injective?", is_injective(A), " surjective?", is_surjective(A))                     # False True
+  x0, D = affine_solution(A, np.array([3.0, 7.0]))
+  print("support point solves it:", np.allclose(A @ x0, [3, 7]), " direction dim:", D.shape[1])  # True 2
+  print("x0 + 5*d1 in it?", in_affine(x0 + 5 * D[:, 0], x0, D))                               # True
+  print("no solution:", affine_solution(np.array([[1.0, 1.0], [2.0, 2.0]]), np.array([1.0, 3.0])))   # None

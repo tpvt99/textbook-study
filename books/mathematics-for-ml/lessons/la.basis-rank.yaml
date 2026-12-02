@@ -1,0 +1,314 @@
+topic: la.basis-rank
+title: Basis and rank
+minutes: 55
+objectives:
+  - Define span, generating set and basis, and explain why a basis gives every vector unique coordinates.
+  - Find a basis and the dimension of a span by Gaussian elimination (keep the pivot columns).
+  - Compute the rank of a matrix and use it to decide solvability and the dimension of the solution space.
+  - Find a basis of the intersection of two subspaces.
+
+steps:
+  # ------------------------------------------------------------------ 1. guess first
+  - id: pre
+    type: prequestion
+    title: Before we start, a guess
+    question:
+      id: br-pre-basis
+      kind: mcq
+      prompt: |
+        The vectors $(1, 0, 0)$, $(0, 1, 0)$ and $(1, 1, 0)$ together reach every point of the $x_1x_2$-plane in $\mathbf{R}^3$.
+        Are they a **basis** of that plane?
+      options:
+        - {id: yes-span, text: "Yes: they span the plane."}
+        - {id: not, text: "No."}
+        - {id: yes-three, text: "Yes: a plane needs three vectors."}
+      answer: not
+      hints:
+        - "Is one of them a combination of the others? What would that mean for coordinates?"
+      explanation: |
+        They do span the plane, but $(1, 1, 0) = (1, 0, 0) + (0, 1, 0)$: the set is **dependent**, so it has a spare vector.
+        A basis must span **and** be independent. Drop $(1, 1, 0)$ and the remaining two form a basis: a plane is
+        2-dimensional, so every basis of it has exactly two vectors.
+
+  # ------------------------------------------------------------------ 2. span and basis
+  - id: basis
+    type: read
+    title: Span, basis and dimension
+    pages: [44, 46]
+    notes:
+      - "**Basis** = spans + independent. Too few vectors can't span; too many can't be independent."
+      - "The dimension counts independent directions, not entries: $\\mathrm{span}[(0, 1)]$ is a 1-dimensional subspace of $\\mathbf{R}^2$."
+    body: |
+      The **span** of $x_1, \dots, x_k$, written $\mathrm{span}[x_1, \dots, x_k]$, is the set of all their linear combinations. If
+      it is all of $V$, the vectors are a **generating set** of $V$.
+
+      A **basis** of $V$ is a generating set that is also linearly independent. Three equivalent ways to say it:
+
+      - a **minimal** generating set (remove any vector and it no longer spans);
+      - a **maximal** independent set (add any vector and it becomes dependent);
+      - a set such that every $x \in V$ is a combination $x = \lambda_1 b_1 + \cdots + \lambda_k b_k$ with **unique** coefficients.
+
+      The unique numbers $\lambda_i$ are the **coordinates** of $x$ in that basis.
+
+      **Examples in $\mathbf{R}^3$.** The **standard basis** is $e_1 = (1, 0, 0)$, $e_2 = (0, 1, 0)$, $e_3 = (0, 0, 1)$. But $(1, 0, 0), (1, 1, 0),
+      (1, 1, 1)$ is a basis too: bases are not unique.
+
+      **Dimension.** Every basis of $V$ has the **same number** of vectors; that number is the **dimension** $\dim(V)$. For a
+      subspace $U \subseteq V$: $\dim(U) \le \dim(V)$, with equality only when $U = V$.
+
+      **Finding a basis of a span.** Put the spanning vectors into a matrix as columns, reduce it to row-echelon form, and keep
+      the **original** vectors whose columns hold pivots. Their number is the dimension of the span.
+
+  - id: which-bases
+    type: question
+    title: Which are bases of R³?
+    question:
+      id: br-which-bases
+      kind: multi
+      prompt: Which of these sets are bases of $\mathbf{R}^3$? (Select all that apply.)
+      options:
+        - {id: std, text: "$(1, 0, 0),\\ (0, 1, 0),\\ (0, 0, 1)$"}
+        - {id: tri, text: "$(1, 0, 0),\\ (1, 1, 0),\\ (1, 1, 1)$"}
+        - {id: nine, text: "$(1, 2, 3),\\ (4, 5, 6),\\ (7, 8, 9)$"}
+        - {id: two, text: "$(1, 0, 0),\\ (0, 1, 0)$"}
+        - {id: four, text: "$(1, 0, 0),\\ (0, 1, 0),\\ (0, 0, 1),\\ (1, 1, 1)$"}
+      answer: [std, tri]
+      hints:
+        - "A basis of $\\mathbf{R}^3$ has exactly 3 vectors, and they must be independent."
+        - "For $(1,2,3), (4,5,6), (7,8,9)$: compare $(4,5,6) - (1,2,3)$ with $(7,8,9) - (4,5,6)$."
+      explanation: |
+        - **Yes:** the standard basis.
+        - **Yes:** three independent vectors (triangular: each adds a new direction).
+        - **No:** $(7,8,9) = 2(4,5,6) - (1,2,3)$, so they are dependent and only span a plane.
+        - **No:** two vectors can't span a 3-dimensional space.
+        - **No:** four vectors in $\mathbf{R}^3$ are always dependent.
+
+  - id: basis-worked
+    type: worked_example
+    title: "Worked example: a basis of a span"
+    problem: |
+      Find a basis and the dimension of $U = \mathrm{span}[x_1, \dots, x_5] \subseteq \mathbf{R}^4$ with $x_1 = (1,2,0,1)$, $x_2 = (2,4,0,2)$,
+      $x_3 = (0,1,1,0)$, $x_4 = (1,3,1,1)$ and $x_5 = (0,0,1,1)$.
+    lines:
+      - text: "Put them in as columns and reduce: $\\begin{bmatrix} 1 & 2 & 0 & 1 & 0 \\\\ 2 & 4 & 1 & 3 & 0 \\\\ 0 & 0 & 1 & 1 & 1 \\\\ 1 & 2 & 0 & 1 & 1 \\end{bmatrix} \\rightsquigarrow \\begin{bmatrix} 1 & 2 & 0 & 1 & 0 \\\\ 0 & 0 & 1 & 1 & 0 \\\\ 0 & 0 & 0 & 0 & 1 \\\\ 0 & 0 & 0 & 0 & 0 \\end{bmatrix}$."
+      - text: "The pivots are in columns 1, 3 and 5."
+        why: Read the non-pivot columns of the reduced form. What do they say about $x_2$ and $x_4$?
+      - text: "So $\\{x_1, x_3, x_5\\}$ is a basis of $U$ and $\\dim(U) = 3$. ∎"
+        why: Why must the basis use the original $x_1, x_3, x_5$, and not the columns of the reduced matrix?
+
+  - id: dim-check
+    type: question
+    title: Use it
+    question:
+      id: br-dim-span
+      kind: numeric
+      prompt: |
+        What is the dimension of $\mathrm{span}[(1,1,0,2),\ (2,1,1,3),\ (0,1,-1,1),\ (3,2,1,5)]$?
+      answer: 2
+      tolerance: 0.000001
+      hints:
+        - "Try $(2,1,1,3) - (1,1,0,2)$, and compare the last vector with the first two."
+      explanation: |
+        $(0,1,-1,1) = 2(1,1,0,2) - (2,1,1,3)$ and $(3,2,1,5) = (1,1,0,2) + (2,1,1,3)$, while the first two are independent.
+        Elimination finds pivots in the first two columns only: dimension $2$.
+
+  # ------------------------------------------------------------------ 3. rank
+  - id: rank
+    type: read
+    title: Rank
+    pages: [47, 48]
+    notes:
+      - "Row operations change the columns of $A$ but not which columns are independent. That's why the pivot positions tell you which **original** columns to keep."
+      - "In NumPy, `np.linalg.matrix_rank(A)` computes the rank with a tolerance, because rounding makes exact zeros rare."
+    body: |
+      The **rank** $\operatorname{rk}(A)$ of $A \in \mathbf{R}^{m \times n}$ is the number of linearly independent columns, which always equals
+      the number of linearly independent rows. By elimination, it's the **number of pivots**. Facts to know:
+
+      - $\operatorname{rk}(A) = \operatorname{rk}(A^\top)$: column rank equals row rank.
+      - The columns of $A$ span a subspace of $\mathbf{R}^m$ of dimension $\operatorname{rk}(A)$, later called the **image**. The rows span a
+        subspace of $\mathbf{R}^n$ of the same dimension.
+      - A square $A \in \mathbf{R}^{n \times n}$ is invertible **exactly when** $\operatorname{rk}(A) = n$.
+      - $Ax = b$ is solvable **exactly when** $\operatorname{rk}(A) = \operatorname{rk}([A \mid b])$: appending $b$ adds no new independent direction.
+      - The solutions of $Ax = 0$ form a subspace of dimension $n - \operatorname{rk}(A)$, later called the **kernel**.
+      - The rank is at most $\min(m, n)$. A matrix with $\operatorname{rk}(A) = \min(m, n)$ has **full rank**; otherwise it is **rank deficient**.
+
+  - id: rank-workbench
+    type: widget
+    title: Find a rank by elimination
+    widget: rowops
+    params: {m: [[1, 2, 0, 3], [2, 4, 1, 7], [3, 6, 1, 10]], aug: false}
+    notes:
+      - "Row-echelon form is enough for the rank; you don't need the reduced form."
+    task: |
+      This matrix has no right-hand side. Reduce it to row-echelon form; the workbench then counts the pivots, which is the
+      rank. Before you start, look for a column that is a multiple of another, and a row that is a sum of others.
+    question:
+      id: br-widget-rank
+      kind: numeric
+      prompt: What is the rank of $\begin{bmatrix} 1 & 2 & 0 & 3 \\ 2 & 4 & 1 & 7 \\ 3 & 6 & 1 & 10 \end{bmatrix}$?
+      answer: 2
+      tolerance: 0.000001
+      hints:
+        - "Compare row 3 with rows 1 and 2."
+      explanation: |
+        Row 3 is row 1 plus row 2, so elimination leaves a zero row; column 2 is twice column 1. The pivots are in columns
+        1 and 3: rank $2$. The column space is spanned by the first and third columns of the matrix.
+
+  - id: solvable-faded
+    type: faded_example
+    title: "Your turn, with scaffolding: rank decides solvability"
+    problem: |
+      Let $A = \begin{bmatrix} 1 & 1 & 2 \\ 2 & 1 & 3 \\ 3 & 2 & 5 \end{bmatrix}$. Is $Ax = b$ solvable for $b = (1, 2, 3)$ and for $b = (1, 2, 4)$?
+      When it is, how big is the solution set?
+    lines:
+      - text: "Row 3 of $A$ is row 1 plus row 2, and rows 1 and 2 are independent, so $\\operatorname{rk}(A) = 2$."
+      - text: "For $b = (1, 2, 3)$: $3 = 1 + 2$ too, so $[A \\mid b]$ still has rank $2$ and the system is solvable."
+      - text: "For $b = (1, 2, 4)$: $4 \\ne 1 + 2$, so the augmented row 3 no longer reduces to zero."
+        question:
+          id: br-faded-rank
+          kind: mcq
+          prompt: What does that mean for $b = (1, 2, 4)$?
+          options:
+            - {id: none, text: "$\\operatorname{rk}([A \\mid b]) = 3 > \\operatorname{rk}(A)$, so there is no solution."}
+            - {id: unique, text: "The rank went up to 3, so there is now exactly one solution."}
+            - {id: same, text: "Nothing changes: the rank of $A$ is still 2."}
+          answer: none
+          hints:
+            - "Solvable exactly when $\\operatorname{rk}(A) = \\operatorname{rk}([A \\mid b])$."
+          explanation: |
+            Elimination leaves a row $[\,0\ 0\ 0 \mid 1\,]$, so $\operatorname{rk}([A \mid b]) = 3 \ne 2 = \operatorname{rk}(A)$: no solution. Only $A$'s rank
+            matters for uniqueness, and it is still $2 < 3$, so uniqueness was never possible.
+      - text: "For $b = (1, 2, 3)$ the solutions form $x_p + \\{x \\mid Ax = 0\\}$, of dimension $3 - \\operatorname{rk}(A) = 1$: a line, $x = (1, 0, 0) + \\lambda (1, 1, -1)$. ∎"
+        why: "Check $A(1, 1, -1) = 0$ and $A(1, 0, 0) = (1, 2, 3)$."
+
+  # ------------------------------------------------------------------ 4. intersections
+  - id: intersection
+    type: read
+    title: Intersecting two subspaces
+    pages: [44, 48]
+    notes:
+      - "The book sets this as exercises 2.12 to 2.14. The method combines everything so far: spans, a homogeneous system and pivot columns."
+    body: |
+      Let $U = \mathrm{span}[u_1, \dots, u_p]$ and $W = \mathrm{span}[w_1, \dots, w_q]$. A vector lies in **both** exactly when it can be written
+      both ways:
+
+      $$a_1 u_1 + \cdots + a_p u_p = c_1 w_1 + \cdots + c_q w_q,$$
+
+      i.e. when $[\,u_1 \cdots u_p \mid -w_1 \cdots -w_q\,]\,(a, c) = 0$. So:
+
+      1. find a basis of the solutions $(a, c)$ of that homogeneous system;
+      2. turn each solution into the vector $a_1 u_1 + \cdots + a_p u_p$;
+      3. keep an independent set of those vectors (the pivot-column method again).
+
+      **Example.** $U = \mathrm{span}[(1,0,1),\ (0,1,1)]$ and $W = \mathrm{span}[(1,1,0),\ (0,0,1)]$ are two planes in $\mathbf{R}^3$.
+      Solving $a_1(1,0,1) + a_2(0,1,1) = c_1(1,1,0) + c_2(0,0,1)$ gives $a_1 = a_2 = c_1 = t$ and $c_2 = 2t$. So the intersection is
+      $\mathrm{span}[(1, 1, 2)]$: a line, as two different planes through the origin always meet in.
+
+  - id: rank-facts
+    type: question
+    title: Which rank facts hold?
+    question:
+      id: br-rank-facts
+      kind: multi
+      prompt: Let $A \in \mathbf{R}^{m \times n}$. Which statements are true for **every** such $A$? (Select all that apply.)
+      options:
+        - {id: transpose, text: "$\\operatorname{rk}(A) = \\operatorname{rk}(A^\\top)$"}
+        - {id: bound, text: "$\\operatorname{rk}(A) \\le \\min(m, n)$"}
+        - {id: kernel, text: "The solutions of $Ax = 0$ form a subspace of dimension $n - \\operatorname{rk}(A)$."}
+        - {id: wide-full, text: "A full-rank $4 \\times 6$ matrix has rank $6$."}
+        - {id: square, text: "If $m = n$ and $\\operatorname{rk}(A) = n$, then $A$ is invertible."}
+      answer: [transpose, bound, kernel, square]
+      hints:
+        - "Full rank means the largest rank possible for that shape."
+      explanation: |
+        All true except the fourth: a $4 \times 6$ matrix has only 4 rows, so its rank is at most $\min(4, 6) = 4$, and full rank
+        means rank $4$.
+
+  - id: unique-proof
+    type: question
+    title: "Prove it yourself: coordinates in a basis are unique"
+    question:
+      id: br-unique-proof
+      kind: proof
+      prompt: |
+        Let $b_1, \dots, b_k$ be linearly independent, and suppose $x = \sum_{i=1}^k \lambda_i b_i = \sum_{i=1}^k \psi_i b_i$. Prove that
+        $\lambda_i = \psi_i$ for every $i$.
+      rubric:
+        - "Subtracts the two expressions to get $\\sum_i (\\lambda_i - \\psi_i) b_i = 0$."
+        - "Applies linear independence: only the trivial combination gives $0$."
+        - "Concludes $\\lambda_i - \\psi_i = 0$, i.e. $\\lambda_i = \\psi_i$, for every $i$."
+      model_answer: |
+        Subtracting, $0 = x - x = \sum_i \lambda_i b_i - \sum_i \psi_i b_i = \sum_i (\lambda_i - \psi_i)\, b_i$. Because $b_1, \dots, b_k$ are linearly
+        independent, the only combination of them equal to $0$ is the trivial one, so $\lambda_i - \psi_i = 0$ for every $i$. ∎
+      hints:
+        - "Subtract the two expressions for $x$. What combination of the $b_i$ equals $0$?"
+      explanation: This is why a basis gives coordinates. Without independence, the same vector could have many coordinate lists.
+
+  # ------------------------------------------------------------------ 5. code
+  - id: code
+    type: code
+    title: "Code it: bases, rank and intersections"
+    exercise: la04-basis-rank
+    intro: |
+      Compute the rank, bases of the column space, row space and null space, decide solvability with ranks, and find a
+      basis of the intersection of two spans, all with your own elimination.
+
+  # ------------------------------------------------------------------ 6. exit quiz
+  - id: exit
+    type: exit_quiz
+    title: Exit quiz
+    questions:
+      - id: br-exit-rank
+        kind: numeric
+        prompt: What is the rank of $\begin{bmatrix} 1 & 2 & 1 & 0 \\ 2 & 4 & 0 & 2 \\ 1 & 2 & -1 & 2 \end{bmatrix}$?
+        answer: 2
+        tolerance: 0.000001
+        hints:
+          - "Compare row 3 with row 2 minus row 1."
+        explanation: Row 3 equals row 2 minus row 1, and rows 1 and 2 are independent, so the rank is $2$ (pivots in columns 1 and 3).
+      - id: br-exit-solvable
+        kind: multi
+        prompt: |
+          Let $A = \begin{bmatrix} 1 & 0 & 2 \\ 0 & 1 & -1 \\ 1 & 1 & 1 \end{bmatrix}$. For which $b$ is $Ax = b$ solvable? (Select all that apply.)
+        options:
+          - {id: b123, text: "$b = (1, 2, 3)$"}
+          - {id: b124, text: "$b = (1, 2, 4)$"}
+          - {id: b000, text: "$b = (0, 0, 0)$"}
+        answer: [b123, b000]
+        hints:
+          - "Row 3 of $A$ is row 1 plus row 2. What must be true of $b_3$?"
+        explanation: |
+          Row 3 of $A$ is row 1 + row 2, so $\operatorname{rk}(A) = 2$ and solvability needs $b_3 = b_1 + b_2$. That holds for $(1,2,3)$ and
+          $(0,0,0)$, but not for $(1,2,4)$, where $\operatorname{rk}([A \mid b]) = 3$.
+      - id: br-exit-nullity
+        kind: numeric
+        prompt: A $4 \times 7$ matrix has rank $3$. What is the dimension of the solution space of $Ax = 0$?
+        answer: 4
+        tolerance: 0.000001
+        hints:
+          - "$n - \\operatorname{rk}(A)$, with $n$ the number of columns."
+        explanation: $7 - 3 = 4$.
+      - id: br-exit-basis
+        kind: mcq
+        prompt: |
+          Elimination of $[x_1\ x_2\ x_3\ x_4]$ gives pivots in columns 1, 2 and 4. Which set is a basis of $\mathrm{span}[x_1, x_2, x_3, x_4]$?
+        options:
+          - {id: right, text: "$\\{x_1, x_2, x_4\\}$"}
+          - {id: rref-cols, text: "Columns 1, 2 and 4 of the row-echelon form"}
+          - {id: all, text: "$\\{x_1, x_2, x_3, x_4\\}$"}
+          - {id: first3, text: "$\\{x_1, x_2, x_3\\}$"}
+        answer: right
+        hints:
+          - "Elimination changes the columns but not which ones are independent."
+        explanation: |
+          Keep the **original** vectors at the pivot positions: $\{x_1, x_2, x_4\}$. The echelon form's columns usually aren't even in the span.
+          All four are dependent ($x_3$ has no pivot), and $\{x_1, x_2, x_3\}$ is dependent too.
+      - id: br-exit-intersection
+        kind: numeric
+        prompt: |
+          $U = \mathrm{span}[(1, 0, 0), (0, 1, 0)]$ and $W = \mathrm{span}[(0, 1, 0), (0, 0, 1)]$ in $\mathbf{R}^3$. What is $\dim(U \cap W)$?
+        answer: 1
+        tolerance: 0.000001
+        hints:
+          - "Which vectors have $x_3 = 0$ (in $U$) and $x_1 = 0$ (in $W$)?"
+        explanation: $U$ is the plane $x_3 = 0$ and $W$ is the plane $x_1 = 0$; they meet in the $x_2$-axis, $\mathrm{span}[(0,1,0)]$, of dimension $1$.

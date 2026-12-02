@@ -243,3 +243,461 @@ def test_typeset_theme_on_mml_and_atlas_on_convex(tmp_path):
                 assert not b.js("document.documentElement.scrollWidth > document.documentElement.clientWidth")
             finally:
                 b.close()
+
+
+# ---------------------------------------------------------------- la.solving
+
+def _is_ref(M):
+    M = np.array(M, float)
+    last, seen_zero = -1, False
+    for r in M:
+        nz = np.nonzero(r)[0]
+        if not len(nz):
+            seen_zero = True
+            continue
+        if seen_zero or nz[0] <= last:
+            return False
+        last = nz[0]
+    return True
+
+
+def test_ls_numeric_answers():
+    assert q("ls-pre-wide").answer == "none-or-inf"
+    A = np.array([[1, 1, 1], [0, 2, 5], [2, 5, -1]]); x = np.linalg.solve(A, [6, -4, 27])
+    assert np.allclose(x, [5, 3, -2]) and q("ls-workbench-x3").answer == pytest.approx(x[2])
+    x = np.linalg.solve(np.array([[1, 2, 1], [2, 5, 3], [-1, 1, 4]]), [4, 11, 9])
+    assert np.allclose(x, [0, 1, 2])                                       # the worked example
+    Ai = np.linalg.inv(np.array([[1, 0, 1], [0, 1, 1], [1, 1, 1]]))
+    assert q("ls-inverse-entry").answer == pytest.approx(Ai[2, 2])
+    x = np.linalg.solve(np.array([[1, 3, 1], [2, 1, -1], [1, -1, 2]]), [2, 0, 9])
+    assert q("ls-exit-solve").answer == pytest.approx(x[0])
+    Bi = np.linalg.inv(np.array([[2, 1, 0], [1, 1, 0], [0, 0, 3]]))
+    assert q("ls-exit-inverse").answer == pytest.approx(Bi[1, 1])
+    assert q("ls-free-count").answer == 5 - 3 and q("ls-exit-free").answer == 6 - 4
+
+
+def test_ls_general_solution_examples():
+    A = np.array([[1, 0, 3, -2], [0, 1, -1, 5]]); b = np.array([7, 4])
+    xp, n1, n2 = np.array([7, 4, 0, 0]), np.array([3, -1, -1, 0]), np.array([-2, 5, 0, -1])
+    assert np.array_equal(A @ xp, b) and not (A @ n1).any() and not (A @ n2).any()
+    cands = {"xp": xp, "xp-n1": xp + n1, "n1": n1, "two-xp": 2 * xp, "combo": xp - 2 * n2}
+    assert np.array_equal(cands["xp-n1"], [10, 3, -1, 0]) and np.array_equal(cands["combo"], [11, -6, 0, 2])
+    assert set(q("ls-which-solve").answer) == {k for k, v in cands.items() if np.array_equal(A @ v, b)}
+    R = np.array([[1, 2, 0, -1], [0, 0, 1, 4]])                             # the reading's RREF
+    assert np.array_equal(R @ [3, 0, 5, 0], [3, 5]) and not (R @ [2, -1, 0, 0]).any() and not (R @ [-1, 0, 4, -1]).any()
+    R = np.array([[1, 0, 2], [0, 1, -1]])                                   # the faded example
+    assert np.array_equal(R @ [1, 3, 0], [1, 3]) and not (R @ [2, -1, -1]).any() and np.array_equal(R @ [3, 2, -1], [1, 3])
+    R = np.array([[1, 0, -3], [0, 1, 4]])                                   # exit: general solution
+    assert np.array_equal(R @ [2, -1, 0], [2, -1]) and not (R @ [-3, 4, -1]).any() and q("ls-exit-general").answer == "right"
+
+
+def test_ls_ref_and_ops_keys():
+    mats = {"stair": [[2, 1, 0], [0, 0, 3], [0, 0, 0]], "zero-mid": [[1, 4, 2], [0, 0, 0], [0, 1, 5]],
+            "same-col": [[1, 2, 3], [0, 4, 1], [0, 5, 2]], "reduced": [[1, 0, 7], [0, 1, -2]], "identity": [[1, 0], [0, 1]]}
+    assert set(q("ls-which-ref").answer) == {k for k, M in mats.items() if _is_ref(M)}
+    assert set(q("ls-exit-ops").answer) == {"swap", "scale", "add"}
+    assert q("ls-exit-inconsistent").answer == "none"
+
+
+REF2 = (REPO / "books" / MML / "exercises" / "code" / "la02-gaussian-elimination" / "solution_reference.py").read_text()
+MISTAKES2 = {
+    "no row swap (zero pivot)": ("        R[[r, p]] = R[[p, r]]\n", ""),
+    "only clears below (REF, not RREF)": ("            if i != r:", "            if i > r:"),
+    "forgets to scale the pivot to 1": ("        R[r] = R[r] / R[r, c]\n", ""),
+    "misses inconsistency": ("    if n in piv:\n        return None\n", ""),
+    "minus-1 trick: +1 instead of -1": ("        N[j, k] = -1.0", "        N[j, k] = 1.0"),
+    "particular: reads the wrong column": ("        xp[c] = R[row, n]", "        xp[c] = R[row, c]"),
+    "inverse: no singular check": ('    if piv[:n] != list(range(n)):\n        raise ValueError("A is singular")\n', ""),
+}
+
+
+@pytest.mark.parametrize("label", MISTAKES2)
+def test_la02_rejects_mistake(tmp_path, label):
+    old, new = MISTAKES2[label]
+    assert old in REF2, label
+    (tmp_path / "solution.py").write_text(REF2.replace(old, new))
+    r = ex.run(LIB.exercises["la02-gaussian-elimination"], tmp_path)
+    assert not r.all_passed, f"tests accepted a wrong solution ({label})"
+
+
+def test_la02_reference_passes_starter_fails_and_example(tmp_path):
+    d = REPO / "books" / MML / "exercises" / "code" / "la02-gaussian-elimination"
+    e = LIB.exercises["la02-gaussian-elimination"]
+    for name, ok in [("solution_reference.py", True), ("starter.py", False)]:
+        w = tmp_path / name
+        w.mkdir()
+        (w / "solution.py").write_text((d / name).read_text())
+        r = ex.run(e, w)
+        assert r.all_passed == ok and (ok or r.passed == 0)
+    play = yaml.safe_load((d / "exercise.yaml").read_text())["playground"]
+    w = tmp_path / "ex"
+    w.mkdir()
+    (w / "solution.py").write_text(REF2)
+    (w / "example.py").write_text(play)
+    out = subprocess.run([sys.executable, "example.py"], cwd=w, capture_output=True, text=True, check=True).stdout
+    for s in ["pivot columns: [0, 1, 2]", "particular: [3. 0. 5. 0.]", "no solution -> None", "[[ 0. -1.  1.]"]:
+        assert s in out, (s, out)
+
+
+@pytest.mark.skipif(CHROME is None, reason="needs Chrome")
+def test_rowops_widget_reaches_rref_with_exact_fractions(tmp_path):
+    out = build(REPO, tmp_path / "dist", [MML])
+    with StaticServer(out) as srv:
+        b = Browser(srv.url + "/t")
+        try:
+            b.js("""(async () => { const w = await import('/static/widgets.js'); const d = document.createElement('div');
+                document.body.append(d); w.mountWidget(d, 'rowops', { m: [[1, 1, 1, 6], [0, 2, 5, -4], [2, 5, -1, 27]] }); window.W = d; return 1; })()""")
+            def op(kind, i, j=0, c=""):
+                b.js(f"""(() => {{ const q = (s) => W.querySelector(s); q('[data-op]').value = '{kind}'; q('[data-op]').dispatchEvent(new Event('change'));
+                    q('[data-i]').value = '{i}'; q('[data-j]').value = '{j}'; q('[data-c]').value = '{c}'; q('[data-apply]').click(); }})()""")
+            ro = lambda: b.js("W.querySelector('.readout').textContent")
+            op("add", 2, 0, "-2"); op("add", 2, 1, "-3/2")
+            assert "Row-echelon form: yes" in ro() and "−21/2" in b.js("W.querySelector('table').textContent")
+            op("scale", 1, 0, "1/2"); op("scale", 2, 0, "-2/21")
+            op("add", 1, 2, "-5/2"); op("add", 0, 2, "-1"); op("add", 0, 1, "-1")
+            assert b.js("W.querySelector('.readout').dataset.state") == "rref"
+            assert "x1 = 5, x2 = 3, x3 = −2" in ro()
+            op("scale", 0, 0, "0")
+            assert "not allowed" in ro()
+            op("add", 1, 1, "2")
+            assert "two different rows" in ro()
+            b.js("W.querySelector('[data-undo]').click()")
+            assert "Undone" in ro() and b.js("W.querySelector('.readout').dataset.state") != "rref"
+        finally:
+            b.close()
+
+
+# ---------------------------------------------------------------- la.vector-spaces
+
+def _closed(member, sample, rng, trials=400):
+    """Search for a violation of subspace closure among samples of the set (returns True if none found)."""
+    if not member(np.zeros(3)):
+        return False
+    pts = [sample(rng) for _ in range(60)]
+    for _ in range(trials):
+        x, y = pts[rng.integers(len(pts))], pts[rng.integers(len(pts))]
+        lam = rng.choice([-1.0, 0.5, 2.0, -3.7])
+        if not member(x + y) or not member(lam * x):
+            return False
+    return True
+
+
+def test_vs_subspace_keys_by_closure_search():
+    rng = np.random.default_rng(1)
+    close = lambda a, b: abs(a - b) < 1e-9
+    sets = {
+        "line": (lambda x: close(x[1], 2 * x[0]) and close(x[2], -x[0]), lambda r: (t := r.normal()) * np.array([1, 2, -1])),
+        "plane0": (lambda x: close(x[0] - x[1] + 4 * x[2], 0), lambda r: np.array([(a := r.normal()) - 4 * (b := r.normal()), a, b])),
+        "plane1": (lambda x: close(x[0] + x[1], 1), lambda r: np.array([(a := r.normal()), 1 - a, r.normal()])),
+        "square": (lambda x: close(x[0], x[1] ** 2) and close(x[2], 0), lambda r: np.array([(s := r.normal()) ** 2, s, 0.0])),
+        "integer": (lambda x: close(x[2], round(x[2])), lambda r: np.array([r.normal(), r.normal(), float(r.integers(-3, 4))])),
+        "twoparam": (lambda x: close(x[0], x[1] + x[2]), lambda r: np.array([(a := r.normal()) + (b := r.normal()), a, b])),
+    }
+    found = {k for k, (m, s) in sets.items() if _closed(m, s, rng)}
+    assert found == set(q("vs-which-subspaces").answer)
+    exit_sets = {
+        "plane": (lambda x: close(2 * x[0] - x[2], 0), lambda r: np.array([(a := r.normal()), r.normal(), 2 * a])),
+        "product": (lambda x: close(x[0] * x[1], 0), lambda r: np.array([0.0, r.normal(), r.normal()]) if r.random() < .5 else np.array([r.normal(), 0.0, r.normal()])),
+        "zero": (lambda x: np.allclose(x, 0), lambda r: np.zeros(3)),
+        "shifted": (lambda x: close(x[0], x[1]) and close(x[2], 1), lambda r: np.array([(t := r.normal()), t, 1.0])),
+    }
+    found = {k for k, (m, s) in exit_sets.items() if _closed(m, s, rng)}
+    assert found == set(q("vs-exit-subspaces").answer)
+    assert q("vs-pre-plane").answer == "not" and not close(2 * 1 + 0 + 0, 1)
+
+
+def test_vs_groups_keys():
+    key = set(q("vs-which-groups").answer)
+    assert (1 + 1) % 2 == 0 and "odd" not in key                       # odd + odd is even: closure fails
+    assert np.linalg.matrix_rank(np.zeros((2, 2))) < 2 and "all-matrices" not in key
+    A, B = np.array([[1, 1], [0, 1]]), np.array([[1, 0], [1, 1]])
+    assert not np.array_equal(A @ B, B @ A)                              # GL(2) is not Abelian
+    assert key == {"even", "rationals", "invertible"} and q("vs-exit-group").answer == "inverse"
+
+
+def test_vs_independence_and_combinations():
+    rk = lambda vs: np.linalg.matrix_rank(np.array(vs, float).T)
+    sets = {"par": [(1, 2), (2, 4)], "plane": [(1, 0, 0), (0, 1, 0), (1, 1, 0)], "cycle": [(1, 1, 0), (0, 1, 1), (1, 0, 1)],
+            "zero": [(1, 2, 3), (0, 0, 0), (4, 5, 6)], "three2d": [(1, 0), (0, 1), (1, 1)]}
+    assert set(q("vs-exit-independent").answer) == {k for k, v in sets.items() if rk(v) == len(v)}
+    a, b = np.linalg.solve(np.array([[1, 3], [2, 1]]), [5, 5])
+    assert q("vs-widget-a").answer == pytest.approx(a) and b == pytest.approx(1)
+    x = np.linalg.solve(np.array([[1, 0, 1], [1, 1, 0], [0, 1, 1]]), [3, 5, 4])
+    assert q("vs-combination").answer == pytest.approx(x[1])
+    x = np.linalg.solve(np.array([[1, 0, 1], [0, 1, 1], [1, 1, 0]]).T, [1, -1, 4])
+    assert q("vs-exit-coefficient").answer == pytest.approx(x[2])
+    x1, x2, x3 = np.array([1, 0, 2]), np.array([2, 1, 3]), np.array([0, 1, -1])
+    assert np.array_equal(x2 - 2 * x1, x3) and rk([x1, x2, x3]) == 2      # the faded example
+    vs = [np.array(v) for v in [(1, 2, 1), (2, 4, 2), (0, 1, 1), (1, 3, 2)]]
+    piv = [j for j in range(4) if rk(vs[: j + 1]) > (rk(vs[:j]) if j else 0)]
+    assert {f"v{j + 1}" for j in piv} == set(q("vs-exit-pivots").answer)
+
+
+REF3 = (REPO / "books" / MML / "exercises" / "code" / "la03-independence" / "solution_reference.py").read_text()
+MISTAKES3 = {
+    "vectors as rows instead of columns": ("return np.column_stack([np.asarray(v, dtype=float) for v in vectors])",
+                                           "return np.vstack([np.asarray(v, dtype=float) for v in vectors])"),
+    "independent if any pivot": ("return len(pivot_columns(vectors, tol)) == len(vectors)", "return len(pivot_columns(vectors, tol)) > 0"),
+    "coefficients: no span check": ("    if k in piv:\n        return None\n", ""),
+    "dependency: returns zero vector": ("    lam[j] = -1.0\n", ""),
+    "dependency: never None": ("    if not free:\n        return None\n", "    if not free:\n        return np.zeros(X.shape[1])\n"),
+    "no row swaps": ("        R[[r, p]] = R[[p, r]]\n", ""),
+}
+
+
+@pytest.mark.parametrize("label", MISTAKES3)
+def test_la03_rejects_mistake(tmp_path, label):
+    old, new = MISTAKES3[label]
+    assert old in REF3, label
+    (tmp_path / "solution.py").write_text(REF3.replace(old, new))
+    r = ex.run(LIB.exercises["la03-independence"], tmp_path)
+    assert not r.all_passed, f"tests accepted a wrong solution ({label})"
+
+
+def test_la03_reference_starter_and_example(tmp_path):
+    d = REPO / "books" / MML / "exercises" / "code" / "la03-independence"
+    e = LIB.exercises["la03-independence"]
+    for name, ok in [("solution_reference.py", True), ("starter.py", False)]:
+        w = tmp_path / name
+        w.mkdir()
+        (w / "solution.py").write_text((d / name).read_text())
+        r = ex.run(e, w)
+        assert r.all_passed == ok and (ok or r.passed == 0)
+    w = tmp_path / "ex"
+    w.mkdir()
+    (w / "solution.py").write_text(REF3)
+    (w / "example.py").write_text(yaml.safe_load((d / "exercise.yaml").read_text())["playground"])
+    out = subprocess.run([sys.executable, "example.py"], cwd=w, capture_output=True, text=True, check=True).stdout
+    for s in ["pivot columns: [0, 2]", "independent? False True", "coefficients of (1,-1,4): [ 3.  1. -2.]", "(2,2)? None"]:
+        assert s in out, (s, out)
+
+
+@pytest.mark.skipif(CHROME is None, reason="needs Chrome")
+def test_span2_widget(tmp_path):
+    out = build(REPO, tmp_path / "dist", [MML])
+    with StaticServer(out) as srv:
+        b = Browser(srv.url + "/t")
+        try:
+            b.js("""(async () => { const w = await import('/static/widgets.js'); const d = document.createElement('div');
+                document.body.append(d); w.mountWidget(d, 'span2', { v1: [1, 2], v2: [3, 1], v3: [5, 5] }); window.W = d; return 1; })()""")
+            a, bb = (float(v) for v in b.js("W.querySelector('.readout').dataset.coeffs").split(","))
+            assert a == pytest.approx(2) and bb == pytest.approx(1)
+            assert "span the whole plane" in b.js("W.querySelector('.readout').textContent")
+            b.js("""(async () => { const w = await import('/static/widgets.js'); W.innerHTML = '';
+                w.mountWidget(W, 'span2', { v1: [1, 2], v2: [2, 4], v3: [3, 6] }); return 1; })()""")
+            assert "same line" in b.js("W.querySelector('.readout').textContent") and "v₃ is on it" in b.js("W.querySelector('.readout').textContent")
+        finally:
+            b.close()
+
+
+# ---------------------------------------------------------------- la.basis-rank
+
+def test_br_answer_keys():
+    rk = lambda M: np.linalg.matrix_rank(np.array(M, float))
+    cands = {"std": [(1, 0, 0), (0, 1, 0), (0, 0, 1)], "tri": [(1, 0, 0), (1, 1, 0), (1, 1, 1)], "nine": [(1, 2, 3), (4, 5, 6), (7, 8, 9)],
+             "two": [(1, 0, 0), (0, 1, 0)], "four": [(1, 0, 0), (0, 1, 0), (0, 0, 1), (1, 1, 1)]}
+    assert set(q("br-which-bases").answer) == {k for k, v in cands.items() if len(v) == 3 and rk(np.array(v).T) == 3}
+    assert q("br-pre-basis").answer == "not" and rk([(1, 0, 0), (0, 1, 0), (1, 1, 0)]) == 2
+    ys = np.array([(1, 1, 0, 2), (2, 1, 1, 3), (0, 1, -1, 1), (3, 2, 1, 5)]).T
+    assert q("br-dim-span").answer == rk(ys)
+    W = [[1, 2, 0, 3], [2, 4, 1, 7], [3, 6, 1, 10]]
+    assert q("br-widget-rank").answer == rk(W)
+    assert q("br-exit-rank").answer == rk([[1, 2, 1, 0], [2, 4, 0, 2], [1, 2, -1, 2]])
+    assert q("br-exit-nullity").answer == 7 - 3
+    E2 = np.array([[1, 0, 2], [0, 1, -1], [1, 1, 1]])
+    ok = {k for k, b in {"b123": (1, 2, 3), "b124": (1, 2, 4), "b000": (0, 0, 0)}.items() if rk(np.column_stack([E2, b])) == rk(E2)}
+    assert ok == set(q("br-exit-solvable").answer)
+    U, Wm = np.array([(1, 0, 0), (0, 1, 0)]).T, np.array([(0, 1, 0), (0, 0, 1)]).T
+    assert q("br-exit-intersection").answer == rk(U) + rk(Wm) - rk(np.hstack([U, Wm]))
+    assert set(q("br-rank-facts").answer) == {"transpose", "bound", "kernel", "square"} and q("br-exit-basis").answer == "right"
+
+
+def test_br_worked_and_intersection_examples():
+    rk = lambda M: np.linalg.matrix_rank(np.array(M, float))
+    xs = np.array([(1, 2, 0, 1), (2, 4, 0, 2), (0, 1, 1, 0), (1, 3, 1, 1), (0, 0, 1, 1)]).T
+    piv = [j for j in range(5) if rk(xs[:, : j + 1]) > (rk(xs[:, :j]) if j else 0)]
+    assert piv == [0, 2, 4] and rk(xs) == 3
+    A = np.array([[1, 1, 2], [2, 1, 3], [3, 2, 5]])                         # the faded example
+    assert rk(A) == 2 and rk(np.column_stack([A, (1, 2, 3)])) == 2 and rk(np.column_stack([A, (1, 2, 4)])) == 3
+    assert np.array_equal(A @ [1, 0, 0], [1, 2, 3]) and not (A @ [1, 1, -1]).any()
+    U, Wm = np.array([(1, 0, 1), (0, 1, 1)]).T, np.array([(1, 1, 0), (0, 0, 1)]).T   # the reading's intersection
+    assert rk(U) + rk(Wm) - rk(np.hstack([U, Wm])) == 1
+    v = np.array([1, 1, 2])
+    assert rk(np.column_stack([U, v])) == 2 and rk(np.column_stack([Wm, v])) == 2
+
+
+REF4 = (REPO / "books" / MML / "exercises" / "code" / "la04-basis-rank" / "solution_reference.py").read_text()
+MISTAKES4 = {
+    "column basis from the reduced form": ("    return A[:, _rref(A, tol)[1]]", "    R, piv = _rref(A, tol)\n    return R[:, piv]"),
+    "row basis uses columns": ("    return R[: len(piv)].T.copy()", "    return np.asarray(A, dtype=float)[:, piv]"),
+    "null space: +1 for the free variable": ("        N[j, k] = -1.0", "        N[j, k] = 1.0"),
+    "solvable: ignores b": ("    return rank(A, tol) == rank(np.column_stack([A, np.asarray(b, dtype=float)]), tol)", "    return True"),
+    "intersection: wrong half of the null vector": ("    V = U @ N[: U.shape[1]]", "    V = U @ N[-U.shape[1]:]"),
+    "intersection: keeps dependent vectors": ("    return column_space_basis(V, tol)", "    return V"),
+}
+
+
+@pytest.mark.parametrize("label", MISTAKES4)
+def test_la04_rejects_mistake(tmp_path, label):
+    old, new = MISTAKES4[label]
+    assert old in REF4, label
+    (tmp_path / "solution.py").write_text(REF4.replace(old, new))
+    r = ex.run(LIB.exercises["la04-basis-rank"], tmp_path)
+    assert not r.all_passed, f"tests accepted a wrong solution ({label})"
+
+
+def test_la04_reference_starter_and_example(tmp_path):
+    d = REPO / "books" / MML / "exercises" / "code" / "la04-basis-rank"
+    e = LIB.exercises["la04-basis-rank"]
+    for name, ok in [("solution_reference.py", True), ("starter.py", False)]:
+        w = tmp_path / name
+        w.mkdir()
+        (w / "solution.py").write_text((d / name).read_text())
+        r = ex.run(e, w)
+        assert r.all_passed == ok and (ok or r.passed == 0)
+    w = tmp_path / "ex"
+    w.mkdir()
+    (w / "solution.py").write_text(REF4)
+    (w / "example.py").write_text(yaml.safe_load((d / "exercise.yaml").read_text())["playground"])
+    out = subprocess.run([sys.executable, "example.py"], cwd=w, capture_output=True, text=True, check=True).stdout
+    for s in ["rank: 2", "null-space basis shape: (4, 2)", "solvable? True False", "intersection basis:"]:
+        assert s in out, (s, out)
+
+
+@pytest.mark.skipif(CHROME is None, reason="needs Chrome")
+def test_rowops_reports_rank(tmp_path):
+    out = build(REPO, tmp_path / "dist", [MML])
+    with StaticServer(out) as srv:
+        b = Browser(srv.url + "/t")
+        try:
+            b.js("""(async () => { const w = await import('/static/widgets.js'); const d = document.createElement('div');
+                document.body.append(d); w.mountWidget(d, 'rowops', { m: [[1, 2, 0, 3], [2, 4, 1, 7], [3, 6, 1, 10]], aug: false }); window.W = d; return 1; })()""")
+            def op(kind, i, j=0, c=""):
+                b.js(f"""(() => {{ const q = (s) => W.querySelector(s); q('[data-op]').value = '{kind}'; q('[data-op]').dispatchEvent(new Event('change'));
+                    q('[data-i]').value = '{i}'; q('[data-j]').value = '{j}'; q('[data-c]').value = '{c}'; q('[data-apply]').click(); }})()""")
+            op("add", 1, 0, "-2"); op("add", 2, 0, "-3"); op("add", 2, 1, "-1")
+            assert "2 pivots, so the rank is 2" in b.js("W.querySelector('.readout').textContent")
+        finally:
+            b.close()
+
+
+# ---------------------------------------------------------------- la.linear-maps
+
+def test_lm_answer_keys():
+    B = np.array([[1, 1], [1, -1]]).T
+    assert np.allclose(np.linalg.solve(B, [5, 1]), [3, 2]) and q("lm-coords").answer == "right"
+    assert np.allclose(np.linalg.solve(B, [4, 0]), [2, 2]) and q("lm-exit-coords").answer == "right"
+    phi = lambda x: np.array([2 * x[0] - x[2], x[0] + x[1] + x[2]])
+    A = np.column_stack([phi(e) for e in np.eye(3)])
+    assert np.array_equal(A, [[2, 0, -1], [1, 1, 1]]) and np.array_equal(A @ [1, 1, 1], [1, 3])
+    assert np.array_equal(np.array([[2, -1], [1, 3]]) @ [1, 1], [1, 4]) and q("lm-widget").answer == "right"
+    S = np.array([[1, 1], [1, -1]])
+    assert np.allclose(np.linalg.inv(S) @ np.array([[3, 1], [1, 3]]) @ S, np.diag([4, 2])) and q("lm-faded-change").answer == "right"
+    R, D = np.array([[0, -1], [1, 0]]), np.array([[2, 0], [0, 1]])
+    assert np.array_equal(D @ R, [[0, -2], [1, 0]]) and np.array_equal(R @ D, [[0, -1], [2, 0]]) and q("lm-compose").answer == "right"
+    S2 = np.array([[1, 1], [0, 1]])
+    assert np.allclose(np.linalg.inv(S2) @ np.array([[2, 1], [0, 1]]) @ S2, [[2, 2], [0, 1]])
+    assert np.array_equal(np.array([[2, 1], [0, 1]]) @ S2, [[2, 3], [0, 1]]) and q("lm-exit-change").answer == "right"
+    psi = lambda x: np.array([x[0] + x[1], x[0] - x[1], 2 * x[1]])
+    assert np.array_equal(np.column_stack([psi(e) for e in np.eye(2)]), [[1, 1], [1, -1], [0, 2]]) and q("lm-exit-matrix").answer == "right"
+    assert q("lm-exit-iso").answer == 6 and q("lm-pre-shift").answer == "no-zero"
+    assert set(q("lm-which-linear").answer) == {"mix", "deriv"} and set(q("lm-exit-linear").answer) == {"a", "d"}
+
+
+# ---------------------------------------------------------------- la.kernel-image-affine
+
+def test_ki_answer_keys():
+    rk = lambda M: np.linalg.matrix_rank(np.array(M, float))
+    A = np.array([[1, 2, 1, 0], [2, 4, 3, 1]])
+    assert rk(A) == 2 and not (A @ [2, -1, 0, 0]).any() and not (A @ [-1, 0, 1, -1]).any()
+    assert rk(np.array([[2, -1, 0, 0], [-1, 0, 1, -1]])) == 2 and rk(A[:, [0, 2]]) == 2
+    F = np.array([[1, 1, 0], [0, 1, 1], [1, 2, 1]])
+    assert rk(F) == 2 and not (F @ [1, -1, 1]).any() and (F @ [-1, 1, 0]).any() and q("ki-faded-kernel").answer == "right"
+    M = np.array([[1, 2], [2, 4]])
+    assert rk(M) == 1 and not (M @ [2, -1]).any() and q("ki-widget").answer == "right"
+    assert q("ki-nullity").answer == 5 - 2 and q("ki-exit-nullity").answer == 7 - 4
+    K = np.array([[1, 1, 0], [0, 0, 1]])
+    assert not (K @ [1, -1, 0]).any() and rk(K) == 2 and q("ki-exit-kernel").answer == "right"
+    x0, d = np.array([1, 2, 0]), np.array([1, -1, 3])
+    on = {k for k, p in {"p3": (3, 0, 6), "p0": (0, 0, 0), "x0": (1, 2, 0), "miss": (2, 1, 2)}.items()
+          if rk(np.column_stack([d, np.array(p) - x0])) == 1 or not (np.array(p) - x0).any()}
+    assert on == set(q("ki-affine-line").answer)
+    assert set(q("ki-exit-props").answer) == {"surj", "inf", "always"} and q("ki-exit-affine").answer == "right"
+    subs = {"zero-line": True, "one-line": False, "shifted": (1 + 1) == 0, "span": True}
+    assert {k for k, v in subs.items() if v} == set(q("ki-exit-subspace").answer) and q("ki-pre").answer == "never"
+
+
+MMLEX = REPO / "books" / MML / "exercises" / "code"
+REF5 = (MMLEX / "la05-linear-maps" / "solution_reference.py").read_text()
+REF6 = (MMLEX / "la06-kernel-image" / "solution_reference.py").read_text()
+MISTAKES56 = {
+    ("la05-linear-maps", "matrix from rows"): ("    return np.column_stack([np.asarray(phi(np.eye(n)[:, j]), dtype=float) for j in range(n)])",
+                                               "    return np.vstack([np.asarray(phi(np.eye(n)[:, j]), dtype=float) for j in range(n)])"),
+    ("la05-linear-maps", "coordinates: B times x"): ("    return np.linalg.solve(np.asarray(B, dtype=float), np.asarray(x, dtype=float))",
+                                                   "    return np.asarray(B, dtype=float) @ np.asarray(x, dtype=float)"),
+    ("la05-linear-maps", "basis change: forgets T inverse"): ("    return np.linalg.solve(np.asarray(T, dtype=float), np.asarray(A, dtype=float) @ np.asarray(S, dtype=float))",
+                                                             "    return np.asarray(A, dtype=float) @ np.asarray(S, dtype=float)"),
+    ("la05-linear-maps", "basis change: S and T roles swapped"): ("    return np.linalg.solve(np.asarray(T, dtype=float), np.asarray(A, dtype=float) @ np.asarray(S, dtype=float))",
+                                                                 "    return np.linalg.solve(np.asarray(S, dtype=float).T, (np.asarray(A, dtype=float) @ np.asarray(T, dtype=float)).T).T if np.shape(A)[0] == np.shape(A)[1] else np.asarray(A) @ np.asarray(S)"),
+    ("la05-linear-maps", "compose: wrong order"): ("    return np.asarray(A_psi, dtype=float) @ np.asarray(A_phi, dtype=float)",
+                                                  "    return np.asarray(A_phi, dtype=float) @ np.asarray(A_psi, dtype=float) if np.shape(A_phi)[0] == np.shape(A_psi)[1] else np.asarray(A_psi) @ np.asarray(A_phi)"),
+    ("la05-linear-maps", "linearity: only checks scaling"): ("        if not np.allclose(phi(lam * x + psi * y), lam * np.asarray(phi(x)) + psi * np.asarray(phi(y))):",
+                                                            "        if not np.allclose(phi(lam * x), lam * np.asarray(phi(x))):"),
+    ("la06-kernel-image", "kernel: +1 for the free variable"): ("        N[j, k] = -1.0", "        N[j, k] = 1.0"),
+    ("la06-kernel-image", "image from the reduced form"): ("    return A[:, _rref(A, tol)[1]]", "    R, piv = _rref(A, tol)\n    return R[:, piv]"),
+    ("la06-kernel-image", "surjective compares with n"): ("    return _rank(A, tol) == A.shape[0]", "    return _rank(A, tol) == A.shape[1]"),
+    ("la06-kernel-image", "affine: never reports no solution"): ("    if n in piv:\n        return None\n", ""),
+    ("la06-kernel-image", "in_affine: ignores the support point"): ("    d = np.asarray(y, dtype=float) - np.asarray(x0, dtype=float)",
+                                                                   "    d = np.asarray(y, dtype=float)"),
+}
+
+
+@pytest.mark.parametrize("key", MISTAKES56, ids=[f"{e}:{l}" for e, l in MISTAKES56])
+def test_la05_la06_reject_mistakes(tmp_path, key):
+    ex_id, label = key
+    ref = REF5 if ex_id.startswith("la05") else REF6
+    old, new = MISTAKES56[key]
+    assert old in ref, label
+    (tmp_path / "solution.py").write_text(ref.replace(old, new))
+    assert not ex.run(LIB.exercises[ex_id], tmp_path).all_passed, f"tests accepted a wrong solution ({label})"
+
+
+@pytest.mark.parametrize("ex_id,expect", [
+    ("la05-linear-maps", ["[[ 2.  0. -1.]", "coordinates of (5, 1) in B: [3. 2.]", "linear? True False"]),
+    ("la06-kernel-image", ["dim ker = 2  dim Im = 2  sum = 4", "injective? False  surjective? True", "direction dim: 2", "no solution: None"]),
+])
+def test_la05_la06_reference_starter_and_example(tmp_path, ex_id, expect):
+    d, e = MMLEX / ex_id, LIB.exercises[ex_id]
+    for name, ok in [("solution_reference.py", True), ("starter.py", False)]:
+        w = tmp_path / name
+        w.mkdir()
+        (w / "solution.py").write_text((d / name).read_text())
+        r = ex.run(e, w)
+        assert r.all_passed == ok and (ok or r.passed == 0)
+    w = tmp_path / "ex"
+    w.mkdir()
+    (w / "solution.py").write_text((d / "solution_reference.py").read_text())
+    (w / "example.py").write_text(yaml.safe_load((d / "exercise.yaml").read_text())["playground"])
+    out = subprocess.run([sys.executable, "example.py"], cwd=w, capture_output=True, text=True, check=True).stdout
+    for s in expect:
+        assert s in out, (s, out)
+
+
+@pytest.mark.skipif(CHROME is None, reason="needs Chrome")
+def test_linmap2_widget(tmp_path):
+    out = build(REPO, tmp_path / "dist", [MML])
+    with StaticServer(out) as srv:
+        b = Browser(srv.url + "/t")
+        try:
+            def mount(m):
+                return b.js(f"""(async () => {{ const w = await import('/static/widgets.js'); document.body.innerHTML = '';
+                    const d = document.createElement('div'); document.body.append(d);
+                    w.mountWidget(d, 'linmap2', {{ m: {m}, x: [1, 1] }}); const r = d.querySelector('.readout');
+                    return r.dataset.rank + '|' + r.textContent; }})()""")
+            rank, text = mount("[[2, -1], [1, 3]]").split("|", 1)
+            assert rank == "2" and "Ax = (1, 4)" in text and "bijective" in text
+            rank, text = mount("[[1, 2], [2, 4]]").split("|", 1)
+            assert rank == "1" and "Ax = (3, 6)" in text and "(−2, 1)" in text
+            assert mount("[[0, 0], [0, 0]]").startswith("0|")
+        finally:
+            b.close()

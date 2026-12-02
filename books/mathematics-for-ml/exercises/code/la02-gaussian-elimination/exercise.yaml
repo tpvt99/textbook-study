@@ -1,0 +1,15 @@
+topic: la.solving
+title: Gaussian elimination from scratch
+playground: |
+  import numpy as np
+  from solution import rref, general_solution, inverse
+
+  R, piv = rref(np.array([[1.0, 2.0, 1.0, 4.0], [2.0, 5.0, 3.0, 11.0], [-1.0, 1.0, 4.0, 9.0]]))
+  print("RREF of [A | b]:\n", np.round(R, 6), "\npivot columns:", piv)          # last column holds x = (0, 1, 2)
+
+  xp, N = general_solution(np.array([[1.0, 2.0, 0.0, -1.0], [0.0, 0.0, 1.0, 4.0]]), np.array([3.0, 5.0]))
+  print("particular:", xp)                                                     # [3. 0. 5. 0.]
+  print("null-space basis (columns):\n", N)                                    # columns (2,-1,0,0) and (-1,0,4,-1)
+
+  print("no solution ->", general_solution(np.array([[1.0, 1.0], [1.0, 1.0]]), np.array([1.0, 2.0])))   # None
+  print("inverse:\n", np.round(inverse(np.array([[1.0, 0.0, 1.0], [0.0, 1.0, 1.0], [1.0, 1.0, 1.0]])), 6))  # [[0 -1 1] [-1 0 1] [1 1 -1]]

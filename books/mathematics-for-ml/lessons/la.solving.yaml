@@ -1,0 +1,412 @@
+topic: la.solving
+title: Solving linear systems
+minutes: 60
+objectives:
+  - Describe every solution of $Ax = b$ as one particular solution plus all solutions of $Ax = 0$.
+  - Use the three elementary row operations to bring a system to row-echelon and reduced row-echelon form, by hand.
+  - Read the general solution off the reduced form (basic and free variables, the minus-1 trick), and spot systems with no solution.
+  - Invert a matrix by Gauss–Jordan elimination, and recognise a singular matrix along the way.
+
+steps:
+  # ------------------------------------------------------------------ 1. guess first
+  - id: pre
+    type: prequestion
+    title: Before we start, a guess
+    question:
+      id: ls-pre-wide
+      kind: mcq
+      prompt: |
+        A system has **2 equations** and **4 unknowns**. How many solutions can it have?
+      options:
+        - {id: always-inf, text: "Always infinitely many"}
+        - {id: none-or-inf, text: "None or infinitely many, but never exactly one"}
+        - {id: any, text: "None, exactly one, or infinitely many"}
+        - {id: none, text: "Always none: there are too few equations"}
+      answer: none-or-inf
+      hints:
+        - "Could the two equations contradict each other, like $x_1 + x_2 + x_3 + x_4 = 1$ and $x_1 + x_2 + x_3 + x_4 = 2$?"
+        - "If there is one solution, can you change it in a way the two equations don't notice?"
+      explanation: |
+        The equations can contradict each other (then **no** solution). If they don't, two equations can pin down at most
+        two of the four unknowns, so at least two are free to vary: **infinitely many** solutions. Exactly one is
+        impossible. This lesson shows exactly how to see which case you're in, and how to describe all the solutions.
+
+  # ------------------------------------------------------------------ 2. particular + general
+  - id: general
+    type: read
+    title: Particular and general solutions
+    pages: [27, 28]
+    notes:
+      - "Write the solution set as $x_p + \\lambda_1 n_1 + \\lambda_2 n_2$: one fixed vector plus any combination of the null-space vectors."
+      - "Neither the particular solution nor the vectors $n_i$ are unique, but the **set** they describe is."
+    body: |
+      Take a system that is already in a convenient form:
+
+      $$\begin{bmatrix} 1 & 0 & 3 & -2 \\ 0 & 1 & -1 & 5 \end{bmatrix} x = \begin{bmatrix} 7 \\ 4 \end{bmatrix}.$$
+
+      **A particular solution.** The first two columns are $e_1$ and $e_2$, so $b = 7c_1 + 4c_2$ (with $c_j$ the columns).
+      That gives $x_p = (7, 4, 0, 0)$.
+
+      **Solutions of $Ax = 0$.** Write each other column using the first two: $c_3 = 3c_1 - c_2$, so
+      $3c_1 - c_2 - c_3 = 0$, which means $n_1 = (3, -1, -1, 0)$ solves $Ax = 0$. Likewise $c_4 = -2c_1 + 5c_2$ gives
+      $n_2 = (-2, 5, 0, -1)$. Any multiples, and sums of multiples, also solve $Ax = 0$.
+
+      **The general solution** is every vector of the form
+
+      $$x = x_p + \lambda_1 n_1 + \lambda_2 n_2, \qquad \lambda_1, \lambda_2 \in \mathbf{R}.$$
+
+      This is the recipe for every linear system:
+
+      1. Find **one** particular solution of $Ax = b$.
+      2. Find **all** solutions of $Ax = 0$.
+      3. Add them: particular plus homogeneous.
+
+      It works because $A(x_p + n) = Ax_p + An = b + 0 = b$. Most systems aren't in this convenient form, so the rest of
+      the lesson is about getting them there: **Gaussian elimination**.
+
+  - id: which-solve
+    type: question
+    title: Which vectors solve it?
+    question:
+      id: ls-which-solve
+      kind: multi
+      prompt: |
+        For the system above, with $x_p = (7, 4, 0, 0)$, $n_1 = (3, -1, -1, 0)$ and $n_2 = (-2, 5, 0, -1)$, which vectors
+        solve $Ax = b$? (Select all that apply.)
+      options:
+        - {id: xp, text: "$x_p$"}
+        - {id: xp-n1, text: "$x_p + n_1 = (10, 3, -1, 0)$"}
+        - {id: n1, text: "$n_1$"}
+        - {id: two-xp, text: "$2x_p = (14, 8, 0, 0)$"}
+        - {id: combo, text: "$x_p - 2n_2 = (11, -6, 0, 2)$"}
+      answer: [xp, xp-n1, combo]
+      hints:
+        - "$Ax_p = b$ and $An_1 = An_2 = 0$. Use linearity: $A(u + v) = Au + Av$ and $A(\\lambda u) = \\lambda Au$."
+      explanation: |
+        $A(x_p + \lambda_1 n_1 + \lambda_2 n_2) = b$ for **any** $\lambda_1, \lambda_2$, which covers the first, second and last.
+        $An_1 = 0 \ne b$, so $n_1$ alone isn't a solution. $A(2x_p) = 2b \ne b$: doubling a particular solution doesn't give
+        another one, because the right-hand side doubles too.
+
+  # ------------------------------------------------------------------ 3. elimination
+  - id: elimination
+    type: read
+    title: Elementary operations and row-echelon form
+    pages: [28, 31]
+    notes:
+      - "Never multiply a row by $0$: it would erase an equation and change the solution set."
+      - "Some books also require every pivot to be $1$ in row-echelon form; this course follows the book and asks that only in the **reduced** form."
+    body: |
+      Write the system as an **augmented matrix** $[A \mid b]$: the coefficients, a bar, then the right-hand side. Three
+      **elementary operations** change the rows but never the set of solutions:
+
+      - **swap** two rows;
+      - **multiply** a row by a number $\lambda \ne 0$;
+      - **add** a multiple of one row to another row.
+
+      Each one can be undone by another of the same kind, which is why no solution is gained or lost.
+
+      **Row-echelon form (REF).** The goal is a staircase:
+
+      - rows that are entirely zero sit at the bottom;
+      - in each other row, the first nonzero entry, the **pivot**, is strictly to the right of the pivot in the row above.
+
+      The unknowns whose columns hold a pivot are **basic variables**; the others are **free variables**.
+
+      **Reduced row-echelon form (RREF)** adds two conditions: every pivot is $1$, and each pivot is the **only** nonzero
+      entry in its column. **Gaussian elimination** is the algorithm that gets you there: work column by column, make a
+      pivot, clear the entries below it (for REF) and above it (for RREF).
+
+      **Reading the result.** A row $[\,0 \ \cdots\ 0 \mid c\,]$ with $c \ne 0$ says $0 = c$: **no solution**. Otherwise solve from the
+      bottom up (*back-substitution*), or read the answer straight from the RREF.
+
+  - id: elimination-worked
+    type: worked_example
+    title: "Worked example: elimination and back-substitution"
+    problem: |
+      Solve $\;x_1 + 2x_2 + x_3 = 4,\;\; 2x_1 + 5x_2 + 3x_3 = 11,\;\; -x_1 + x_2 + 4x_3 = 9$.
+    lines:
+      - text: "Augmented matrix: $\\left[\\begin{array}{ccc|c} 1 & 2 & 1 & 4 \\\\ 2 & 5 & 3 & 11 \\\\ -1 & 1 & 4 & 9 \\end{array}\\right]$. The pivot of column 1 is the $1$ in row 1."
+      - text: "$R_2 \\leftarrow R_2 - 2R_1$ and $R_3 \\leftarrow R_3 + R_1$ clear column 1: $\\left[\\begin{array}{ccc|c} 1 & 2 & 1 & 4 \\\\ 0 & 1 & 1 & 3 \\\\ 0 & 3 & 5 & 13 \\end{array}\\right]$."
+        why: Where do the numbers $2$ and $1$ in these operations come from?
+      - text: "$R_3 \\leftarrow R_3 - 3R_2$ clears column 2 below its pivot: $\\left[\\begin{array}{ccc|c} 1 & 2 & 1 & 4 \\\\ 0 & 1 & 1 & 3 \\\\ 0 & 0 & 2 & 4 \\end{array}\\right]$. This is row-echelon form."
+        why: Check the staircase. Which entries are the pivots?
+      - text: "Back-substitution: $2x_3 = 4$ gives $x_3 = 2$; then $x_2 + x_3 = 3$ gives $x_2 = 1$; then $x_1 + 2x_2 + x_3 = 4$ gives $x_1 = 0$. ∎"
+        why: Check $(0, 1, 2)$ in the third original equation. Why is it worth checking in an equation you didn't use last?
+
+  - id: workbench
+    type: widget
+    title: Row-reduce it yourself
+    widget: rowops
+    params: {m: [[1, 1, 1, 6], [0, 2, 5, -4], [2, 5, -1, 27]]}
+    notes:
+      - "Type $c$ as a whole number or a fraction like $-1/2$. Arithmetic is exact, so no rounding creeps in."
+    task: |
+      Reduce this augmented matrix to **reduced** row-echelon form using the three operations. A good order: clear column 1
+      below the pivot, then make the second pivot and clear column 2, then column 3, then clear **above** the pivots. The
+      pivots light up; Undo reverses a step. When it says "Reduced: yes", the solution appears below.
+    question:
+      id: ls-workbench-x3
+      kind: numeric
+      prompt: |
+        Solve $\;x_1 + x_2 + x_3 = 6,\;\; 2x_2 + 5x_3 = -4,\;\; 2x_1 + 5x_2 - x_3 = 27$. What is $x_3$?
+      answer: -2
+      tolerance: 0.000001
+      hints:
+        - "Start with $R_3 \\leftarrow R_3 - 2R_1$, giving $(0, 3, -3 \\mid 15)$."
+        - "Next, $R_3 \\leftarrow R_3 - \\tfrac32 R_2$ leaves one unknown in the last row."
+      explanation: |
+        $R_3 - 2R_1 = (0, 3, -3 \mid 15)$, then $R_3 - \tfrac32 R_2 = (0, 0, -\tfrac{21}{2} \mid 21)$, so $x_3 = -2$. Back-substituting:
+        $2x_2 + 5(-2) = -4$ gives $x_2 = 3$, and $x_1 = 6 - 3 + 2 = 5$. The solution is $(5, 3, -2)$.
+
+  - id: which-ref
+    type: question
+    title: Is it in row-echelon form?
+    question:
+      id: ls-which-ref
+      kind: multi
+      prompt: Which of these matrices are in **row-echelon form**? (Select all that apply.)
+      options:
+        - {id: stair, text: "$\\begin{bmatrix} 2 & 1 & 0 \\\\ 0 & 0 & 3 \\\\ 0 & 0 & 0 \\end{bmatrix}$"}
+        - {id: zero-mid, text: "$\\begin{bmatrix} 1 & 4 & 2 \\\\ 0 & 0 & 0 \\\\ 0 & 1 & 5 \\end{bmatrix}$"}
+        - {id: same-col, text: "$\\begin{bmatrix} 1 & 2 & 3 \\\\ 0 & 4 & 1 \\\\ 0 & 5 & 2 \\end{bmatrix}$"}
+        - {id: reduced, text: "$\\begin{bmatrix} 1 & 0 & 7 \\\\ 0 & 1 & -2 \\end{bmatrix}$"}
+        - {id: identity, text: "$\\begin{bmatrix} 1 & 0 \\\\ 0 & 1 \\end{bmatrix}$"}
+      answer: [stair, reduced, identity]
+      hints:
+        - "Check two things: zero rows at the bottom, and each pivot strictly to the right of the one above."
+      explanation: |
+        - **Yes:** pivots in columns 1 and 3, zero row last. (Pivots don't have to be $1$ for row-echelon form.)
+        - **No:** a zero row sits above a nonzero row.
+        - **No:** rows 2 and 3 both have their pivot in column 2; the second must be strictly to the right.
+        - **Yes**, and it's even reduced.
+        - **Yes:** the identity is in reduced row-echelon form.
+
+  # ------------------------------------------------------------------ 4. reading the general solution
+  - id: reading
+    type: read
+    title: Reading the general solution from the reduced form
+    pages: [30, 33]
+    notes:
+      - "Free variables become the $\\lambda$'s of the general solution: one parameter per free variable."
+      - "The vectors from the minus-1 trick are a **basis** of the solutions of $Ax = 0$, which chapter 2 later calls the kernel or null space."
+    body: |
+      Suppose elimination of $[A \mid b]$ ends in the reduced form
+
+      $$\left[\begin{array}{cccc|c} 1 & 2 & 0 & -1 & 3 \\ 0 & 0 & 1 & 4 & 5 \end{array}\right].$$
+
+      The pivots are in columns 1 and 3, so $x_1, x_3$ are **basic** and $x_2, x_4$ are **free**.
+
+      **A particular solution:** set the free variables to $0$; each basic variable is then the right-hand side of its pivot
+      row. So $x_p = (3, 0, 5, 0)$.
+
+      **Solutions of $Ax = 0$: the minus-1 trick.** For each free variable, build one vector: put $-1$ in that free
+      variable's position, $0$ in the other free positions, and in each basic position the entry of that **free column**
+      from the basic variable's pivot row.
+
+      - For $x_2$ (column 2 is $(2, 0)$): $n_1 = (2, -1, 0, 0)$.
+      - For $x_4$ (column 4 is $(-1, 4)$): $n_2 = (-1, 0, 4, -1)$.
+
+      (The book phrases this as inserting rows with a $-1$ on the diagonal and reading off columns; it's the same vectors.)
+      Check one: $A n_2$ has first entry $-1 + 0 + 0 + 1 = 0$ and second entry $4 - 4 = 0$.
+
+      **General solution:** $x = (3, 0, 5, 0) + \lambda_1 (2, -1, 0, 0) + \lambda_2 (-1, 0, 4, -1)$.
+
+  - id: reading-faded
+    type: faded_example
+    title: "Your turn, with scaffolding: a general solution"
+    problem: |
+      Elimination of a system in $x_1, x_2, x_3$ ends in $\left[\begin{array}{ccc|c} 1 & 0 & 2 & 1 \\ 0 & 1 & -1 & 3 \end{array}\right]$.
+      Write down its general solution.
+    lines:
+      - text: "The pivots are in columns 1 and 2, so $x_1, x_2$ are basic."
+      - text: "The free variable is $x_3$."
+        question:
+          id: ls-faded-free
+          kind: mcq
+          prompt: How many free parameters will the general solution have, and why?
+          options:
+            - {id: one, text: "One: three unknowns minus two pivots."}
+            - {id: two, text: "Two: there are two equations."}
+            - {id: zero, text: "None: the system has a unique solution."}
+          answer: one
+          hints:
+            - "Free variables are the columns without a pivot."
+          explanation: |
+            Each column without a pivot gives one free variable, and here only column 3 has none: $3 - 2 = 1$ parameter.
+            The number of equations isn't what matters; the number of pivots is.
+      - text: "Particular solution, free variable set to $0$: $x_p = (1, 3, 0)$."
+      - text: "Minus-1 trick for $x_3$ (column 3 is $(2, -1)$): $n = (2, -1, -1)$. So $x = (1, 3, 0) + \\lambda (2, -1, -1)$. ∎"
+        why: "Check that $An = 0$, then check that $x_p + n = (3, 2, -1)$ satisfies both equations."
+
+  - id: free-count
+    type: question
+    title: Count the free variables
+    question:
+      id: ls-free-count
+      kind: numeric
+      prompt: |
+        A system of 3 equations in 5 unknowns reduces to row-echelon form with pivots in columns 1, 2 and 4, and no row
+        of the form $0 = c$ with $c \ne 0$. How many free parameters does its general solution have?
+      answer: 2
+      tolerance: 0.000001
+      hints:
+        - "Count the columns of the coefficient matrix that have no pivot."
+      explanation: 'Columns 3 and 5 have no pivot, so $x_3$ and $x_5$ are free: $5 - 3 = 2$ parameters, and infinitely many solutions.'
+
+  # ------------------------------------------------------------------ 5. inverses and practice
+  - id: inverse
+    type: read
+    title: Inverses by Gauss–Jordan, and solving in practice
+    pages: [33, 35]
+    notes:
+      - "To solve $Ax = b$ in NumPy, use `np.linalg.solve(A, b)`, not `np.linalg.inv(A) @ b`: it does less work and loses less accuracy."
+      - "Elimination costs about $n^3$ operations for $n$ equations, so doubling the size makes it roughly eight times slower."
+    body: |
+      To invert a square $A$, solve $AX = I$ for all columns of $X$ at once. Write the augmented matrix $[A \mid I]$ and
+      reduce it:
+
+      $$[A \mid I] \;\rightsquigarrow\; \cdots \;\rightsquigarrow\; [I \mid A^{-1}].$$
+
+      If the left half becomes $I$, the right half is $A^{-1}$. If instead a **zero row** appears on the left, $A$ has fewer
+      than $n$ pivots and is **singular**: there is no inverse.
+
+      **How systems are solved in practice.**
+
+      - Gaussian elimination is exact in exact arithmetic and works well for thousands of unknowns, but its cost grows
+        like the **cube** of the size.
+      - Computing $A^{-1}$ just to get $x = A^{-1}b$ is rarely a good idea in floating point.
+      - For very large systems, people use **iterative methods** that improve a guess step by step, such as Jacobi,
+        Gauss–Seidel or conjugate gradients.
+      - When $A$ isn't square but has linearly independent columns, $x = (A^\top A)^{-1}A^\top b$ gives the solution if one
+        exists, and the best approximate one otherwise. That's the start of least squares, chapter 9.
+
+  - id: inverse-check
+    type: question
+    title: Invert by Gauss–Jordan
+    question:
+      id: ls-inverse-entry
+      kind: numeric
+      prompt: |
+        Reduce $[A \mid I]$ for $A = \begin{bmatrix} 1 & 0 & 1 \\ 0 & 1 & 1 \\ 1 & 1 & 1 \end{bmatrix}$. What is the entry in row 3,
+        column 3 of $A^{-1}$?
+      answer: -1
+      tolerance: 0.000001
+      hints:
+        - "Start with $R_3 \\leftarrow R_3 - R_1$, then $R_3 \\leftarrow R_3 - R_2$. What is the third pivot?"
+        - "After those two steps the left half's row 3 is $(0, 0, -1)$; scale it by $-1$, then clear column 3 above."
+      explanation: |
+        $R_3 - R_1 - R_2$ turns the left half's row 3 into $(0, 0, -1)$ and the right half's into $(-1, -1, 1)$. Scaling by $-1$:
+        $(0,0,1 \mid 1, 1, -1)$. Clearing column 3 above gives $A^{-1} = \begin{bmatrix} 0 & -1 & 1 \\ -1 & 0 & 1 \\ 1 & 1 & -1 \end{bmatrix}$,
+        so the $(3,3)$ entry is $-1$. Check one product: row 1 of $A$ times column 3 of $A^{-1}$ is $1 + 0 - 1 = 0$, as it should be.
+
+  - id: superposition-proof
+    type: question
+    title: "Prove it yourself: why particular plus homogeneous gives everything"
+    question:
+      id: ls-structure-proof
+      kind: proof
+      prompt: |
+        Let $x_p$ satisfy $Ax_p = b$. Prove that the solutions of $Ax = b$ are **exactly** the vectors $x_p + n$ with $An = 0$:
+        (a) each such vector solves $Ax = b$, and (b) every solution of $Ax = b$ can be written this way.
+      rubric:
+        - "(a) Computes $A(x_p + n) = Ax_p + An = b + 0 = b$, using linearity (distributivity)."
+        - "(b) Takes an arbitrary solution $x$ and sets $n = x - x_p$."
+        - "(b) Shows $An = Ax - Ax_p = b - b = 0$, so $x = x_p + n$ with $An = 0$."
+        - "Concludes that the two sets are equal (both inclusions shown)."
+      model_answer: |
+        (a) If $An = 0$, then $A(x_p + n) = Ax_p + An = b + 0 = b$, so $x_p + n$ is a solution.
+
+        (b) Let $x$ be any solution, and put $n = x - x_p$. Then $An = Ax - Ax_p = b - b = 0$, and $x = x_p + n$.
+
+        Together: the solution set of $Ax = b$ is exactly $\{x_p + n \mid An = 0\}$. ∎
+      hints:
+        - "Showing two sets are equal takes two directions: everything of the form $x_p + n$ is a solution, and every solution has that form."
+        - "For (b), what vector do you get if you subtract $x_p$ from a solution?"
+      explanation: Check that you wrote both directions. Part (b) is the one that guarantees the general solution misses nothing.
+
+  # ------------------------------------------------------------------ 6. code
+  - id: code
+    type: code
+    title: "Code it: Gaussian elimination from scratch"
+    exercise: la02-gaussian-elimination
+    intro: |
+      Implement the reduced row-echelon form with partial pivoting, then use it to return the general solution
+      (particular solution plus a null-space basis from the minus-1 trick) and the inverse by Gauss–Jordan.
+
+  # ------------------------------------------------------------------ 7. exit quiz
+  - id: exit
+    type: exit_quiz
+    title: Exit quiz
+    questions:
+      - id: ls-exit-solve
+        kind: numeric
+        prompt: Solve $\;x_1 + 3x_2 + x_3 = 2,\;\; 2x_1 + x_2 - x_3 = 0,\;\; x_1 - x_2 + 2x_3 = 9$. What is $x_1$?
+        answer: 2
+        tolerance: 0.000001
+        hints:
+          - Eliminate $x_1$ from the second and third equations first.
+        explanation: Elimination gives $(x_1, x_2, x_3) = (2, -1, 3)$. Check the last equation, $2 + 1 + 6 = 9$.
+      - id: ls-exit-inconsistent
+        kind: mcq
+        prompt: |
+          Elimination of $[A \mid b]$ for a system in $x_1, x_2, x_3$ ends in
+          $\left[\begin{array}{ccc|c} 1 & 2 & -1 & 4 \\ 0 & 0 & 1 & 2 \\ 0 & 0 & 0 & 5 \end{array}\right]$. What can you conclude?
+        options:
+          - {id: none, text: "The system has no solution."}
+          - {id: inf, text: "Infinitely many solutions, with $x_2$ free."}
+          - {id: one, text: "Exactly one solution, since there are three equations."}
+          - {id: unknown, text: "Nothing yet: the form must be reduced first."}
+        answer: none
+        hints:
+          - Read the last row as an equation.
+        explanation: The last row says $0x_1 + 0x_2 + 0x_3 = 5$, i.e. $0 = 5$, which no $x$ satisfies. Reducing further can't change that.
+      - id: ls-exit-free
+        kind: numeric
+        prompt: |
+          A consistent system in 6 unknowns reduces to row-echelon form with 4 pivots. How many free parameters does its general solution have?
+        answer: 2
+        tolerance: 0.000001
+        hints:
+          - One parameter per column without a pivot.
+        explanation: $6 - 4 = 2$ free variables, so two parameters.
+      - id: ls-exit-general
+        kind: mcq
+        prompt: |
+          A system reduces to $\left[\begin{array}{ccc|c} 1 & 0 & -3 & 2 \\ 0 & 1 & 4 & -1 \end{array}\right]$. Which is its general solution?
+        options:
+          - {id: right, text: "$x = (2, -1, 0) + \\lambda (-3, 4, -1)$"}
+          - {id: sign, text: "$x = (2, -1, 0) + \\lambda (3, -4, 1)$, and only for $\\lambda \\ge 0$"}
+          - {id: rhs, text: "$x = (-3, 4, 0) + \\lambda (2, -1, -1)$"}
+          - {id: unique, text: "$x = (2, -1, 0)$ only"}
+        answer: right
+        hints:
+          - "Particular: free variable $x_3 = 0$. Minus-1 trick for $x_3$: $-1$ in position 3, column 3's entries in the basic positions."
+        explanation: |
+          $x_p = (2, -1, 0)$, and the minus-1 trick gives $n = (-3, 4, -1)$: check $An = (-3 + 0 + 3,\ 0 + 4 - 4) = (0, 0)$.
+          The second option's direction $(3, -4, 1) = -n$ would be fine, but $\lambda$ must range over **all** real numbers, not just $\lambda \ge 0$.
+      - id: ls-exit-inverse
+        kind: numeric
+        prompt: |
+          Using Gauss–Jordan, find the entry in row 2, column 2 of the inverse of $\begin{bmatrix} 2 & 1 & 0 \\ 1 & 1 & 0 \\ 0 & 0 & 3 \end{bmatrix}$.
+        answer: 2
+        tolerance: 0.000001
+        hints:
+          - "The bottom-right $3$ is on its own; focus on the top-left $2 \\times 2$ block."
+        explanation: |
+          The inverse is $\begin{bmatrix} 1 & -1 & 0 \\ -1 & 2 & 0 \\ 0 & 0 & 1/3 \end{bmatrix}$, so the $(2,2)$ entry is $2$.
+          (The top-left block has $ad - bc = 1$, so its inverse is $\begin{bmatrix} 1 & -1 \\ -1 & 2 \end{bmatrix}$.)
+      - id: ls-exit-ops
+        kind: multi
+        prompt: Which operations on the rows of $[A \mid b]$ **never** change the set of solutions? (Select all that apply.)
+        options:
+          - {id: swap, text: "Swapping two rows"}
+          - {id: scale, text: "Multiplying a row by $-3$"}
+          - {id: zero, text: "Multiplying a row by $0$"}
+          - {id: add, text: "Adding $5$ times one row to a different row"}
+          - {id: square, text: "Squaring every entry of a row"}
+        answer: [swap, scale, add]
+        hints:
+          - "An operation is safe if you can undo it with another operation of the same kind."
+        explanation: |
+          Swapping, scaling by a nonzero number and adding a multiple of another row can all be undone, so they keep the
+          solutions. Multiplying by $0$ erases an equation (more solutions may appear), and squaring entries isn't linear at all.

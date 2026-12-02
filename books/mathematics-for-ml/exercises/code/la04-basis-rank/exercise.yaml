@@ -1,0 +1,15 @@
+topic: la.basis-rank
+title: Bases, rank and intersections
+playground: |
+  import numpy as np
+  from solution import rank, column_space_basis, row_space_basis, null_space_basis, solvable, intersection_basis
+
+  A = np.array([[1.0, 2.0, 0.0, 3.0], [2.0, 4.0, 1.0, 7.0], [3.0, 6.0, 1.0, 10.0]])
+  print("rank:", rank(A))                                                     # 2
+  print("column-space basis (columns of A):\n", column_space_basis(A))        # columns 1 and 3 of A
+  print("row-space basis:\n", row_space_basis(A))                             # 2 rows
+  print("null-space basis shape:", null_space_basis(A).shape)                 # (4, 2): n - rank = 2
+  B = np.array([[1.0, 1.0, 2.0], [2.0, 1.0, 3.0], [3.0, 2.0, 5.0]])
+  print("solvable?", solvable(B, np.array([1.0, 2.0, 3.0])), solvable(B, np.array([1.0, 2.0, 4.0])))   # True False
+  U = np.array([[1.0, 0.0], [0.0, 1.0], [1.0, 1.0]]); W = np.array([[1.0, 0.0], [1.0, 0.0], [0.0, 1.0]])
+  print("intersection basis:\n", intersection_basis(U, W))                    # one column, a multiple of (1, 1, 2)

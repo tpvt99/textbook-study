@@ -1,0 +1,360 @@
+topic: la.vector-spaces
+title: Vector spaces and linear independence
+minutes: 60
+objectives:
+  - State what a group and a vector space are, and check the axioms on examples.
+  - Decide whether a subset is a subspace by checking the zero vector and closure under addition and scaling.
+  - Define linear combinations and linear (in)dependence, and test vectors for independence by Gaussian elimination.
+  - Write a vector as a combination of others by solving a linear system, or show that it can't be done.
+
+steps:
+  # ------------------------------------------------------------------ 1. guess first
+  - id: pre
+    type: prequestion
+    title: Before we start, a guess
+    question:
+      id: vs-pre-plane
+      kind: mcq
+      prompt: |
+        The solutions of $x_1 + x_2 + x_3 = 1$ form a flat plane in $\mathbf{R}^3$. Is that plane a **subspace** of $\mathbf{R}^3$,
+        i.e. does adding two of its points, or scaling one, always stay in the plane?
+      options:
+        - {id: yes-flat, text: "Yes: it's flat, and flat sets are subspaces."}
+        - {id: not, text: "No."}
+        - {id: depends, text: "Only if we restrict to positive coordinates."}
+      answer: not
+      hints:
+        - "Take a point in the plane, like $(1, 0, 0)$, and double it. Is the result still in the plane?"
+      explanation: |
+        $(1, 0, 0)$ is in the plane but $2 \cdot (1, 0, 0) = (2, 0, 0)$ is not ($2 \ne 1$). The plane doesn't even contain the zero
+        vector. Being flat isn't enough: a subspace must pass **through the origin**. The parallel plane $x_1 + x_2 + x_3 = 0$
+        *is* a subspace.
+
+  # ------------------------------------------------------------------ 2. groups
+  - id: groups
+    type: read
+    title: Groups
+    pages: [35, 37]
+    notes:
+      - "The \"inverse\" depends on the operation: under $+$ the inverse of $3$ is $-3$; under $\\cdot$ it is $\\tfrac13$."
+      - "Groups appear far beyond linear algebra, for example in cryptography and coding theory."
+    body: |
+      Before vector spaces, the book introduces the simpler structure they're built on. A **group** $(G, \otimes)$ is a set $G$
+      with an operation $\otimes$ such that, for all $x, y, z \in G$:
+
+      1. **Closure:** $x \otimes y \in G$.
+      2. **Associativity:** $(x \otimes y) \otimes z = x \otimes (y \otimes z)$.
+      3. **Neutral element:** some $e \in G$ has $x \otimes e = e \otimes x = x$ for every $x$.
+      4. **Inverse element:** every $x$ has some $y \in G$ with $x \otimes y = y \otimes x = e$.
+
+      If also $x \otimes y = y \otimes x$ always, the group is **Abelian** (commutative).
+
+      - $(\mathbf{Z}, +)$ is an Abelian group: $e = 0$ and the inverse of $z$ is $-z$.
+      - $(\mathbf{Z}, \cdot)$ is not: $1$ is neutral, but $2$ has no inverse among the integers.
+      - $(\mathbf{R}, \cdot)$ is not, because $0$ has no inverse; $(\mathbf{R} \setminus \{0\}, \cdot)$ is an Abelian group.
+      - $(\mathbf{R}^n, +)$ and $(\mathbf{R}^{m \times n}, +)$, with entrywise addition, are Abelian groups.
+      - The **invertible** $n \times n$ matrices with matrix multiplication form a group, the **general linear group**
+        $GL(n, \mathbf{R})$: $I_n$ is neutral and $A^{-1}$ is the inverse of $A$. For $n \ge 2$ it's **not** Abelian, since then $AB \ne BA$ in general ($GL(1, \mathbf{R})$ is just $\mathbf{R} \setminus \{0\}$, which is).
+        All $n \times n$ matrices together are not a group: singular ones have no inverse.
+
+  - id: which-groups
+    type: question
+    title: Group or not?
+    question:
+      id: vs-which-groups
+      kind: multi
+      prompt: Which of these are groups? (Select all that apply.)
+      options:
+        - {id: even, text: "The even integers with $+$"}
+        - {id: odd, text: "The odd integers with $+$"}
+        - {id: rationals, text: "The nonzero rational numbers with $\\cdot$"}
+        - {id: all-matrices, text: "All $2 \\times 2$ real matrices with matrix multiplication"}
+        - {id: invertible, text: "The invertible $2 \\times 2$ real matrices with matrix multiplication"}
+      answer: [even, rationals, invertible]
+      hints:
+        - "Check closure first: is the sum of two odd numbers odd?"
+        - "For the matrices, look for an element with no inverse."
+      explanation: |
+        - **Even integers:** closed, $0$ is even, and $-z$ is even. A group.
+        - **Odd integers:** $1 + 1 = 2$ is even, so not closed (and $0$ isn't odd). Not a group.
+        - **Nonzero rationals:** products stay nonzero rationals, $1$ is neutral, and $\tfrac{p}{q}$ has inverse $\tfrac{q}{p}$. A group.
+        - **All $2 \times 2$ matrices:** the zero matrix has no inverse. Not a group.
+        - **Invertible $2 \times 2$ matrices:** that's $GL(2, \mathbf{R})$. A group (but not Abelian).
+
+  # ------------------------------------------------------------------ 3. vector spaces and subspaces
+  - id: vector-spaces
+    type: read
+    title: Vector spaces and subspaces
+    pages: [37, 40]
+    notes:
+      - "There is no \"vector times vector\" in a vector space. For column vectors, $a^\\top b$ is a number and $ab^\\top$ a matrix; NumPy's `a * b` is entrywise."
+      - "To show a set is **not** a subspace, one counterexample is enough. To show it **is**, check the three conditions for all elements."
+    body: |
+      A **real vector space** $(V, +, \cdot)$ is a set $V$ with an addition $V \times V \to V$ and a scaling $\mathbf{R} \times V \to V$ such that:
+
+      1. $(V, +)$ is an **Abelian group**; its neutral element is the **zero vector** $0$;
+      2. **distributivity:** $\lambda(x + y) = \lambda x + \lambda y$ and $(\lambda + \psi)x = \lambda x + \psi x$;
+      3. **associativity of scaling:** $\lambda(\psi x) = (\lambda\psi)x$;
+      4. $1 \cdot x = x$.
+
+      Its elements are called **vectors** and the numbers $\lambda$ **scalars**. Examples: $\mathbf{R}^n$ and $\mathbf{R}^{m \times n}$ with entrywise
+      addition and scaling. ($\mathbf{R}^{m \times n}$ is really $\mathbf{R}^{mn}$ written in a rectangle.)
+
+      **Subspaces.** A nonempty subset $U \subseteq V$ is a **(vector) subspace** if it is itself a vector space with the same
+      operations. It inherits most axioms from $V$, so only three things need checking:
+
+      1. $0 \in U$;
+      2. **closed under scaling:** $x \in U \Rightarrow \lambda x \in U$ for every $\lambda \in \mathbf{R}$;
+      3. **closed under addition:** $x, y \in U \Rightarrow x + y \in U$.
+
+      Examples you'll use constantly:
+
+      - $\{0\}$ and $V$ itself are subspaces (the trivial ones).
+      - In $\mathbf{R}^2$ and $\mathbf{R}^3$: lines and planes **through the origin**. Lines that miss the origin are not.
+      - The solutions of a **homogeneous** system $Ax = 0$ form a subspace of $\mathbf{R}^n$. The solutions of $Ax = b$ with
+        $b \ne 0$ do not, since $0$ isn't a solution.
+      - The intersection of any number of subspaces is a subspace.
+
+      Subspaces matter in ML because many methods look for a small subspace that captures the data, for example PCA in chapter 10.
+
+  - id: subspace-worked
+    type: worked_example
+    title: "Worked example: the solutions of Ax = 0 form a subspace"
+    problem: |
+      Let $A \in \mathbf{R}^{m \times n}$ and $U = \{x \in \mathbf{R}^n \mid Ax = 0\}$. Show that $U$ is a subspace of $\mathbf{R}^n$.
+    lines:
+      - text: "$A0 = 0$, so $0 \\in U$."
+      - text: "If $x \\in U$ and $\\lambda \\in \\mathbf{R}$, then $A(\\lambda x) = \\lambda Ax = \\lambda 0 = 0$, so $\\lambda x \\in U$."
+        why: Which rule from the matrices lesson lets the scalar move through $A$?
+      - text: "If $x, y \\in U$, then $A(x + y) = Ax + Ay = 0 + 0 = 0$, so $x + y \\in U$. All three conditions hold. ∎"
+        why: Try the same three steps for $\{x \mid Ax = b\}$ with $b \ne 0$. Which step fails first?
+
+  - id: which-subspaces
+    type: question
+    title: Subspace or not?
+    question:
+      id: vs-which-subspaces
+      kind: multi
+      prompt: Which of these subsets of $\mathbf{R}^3$ are subspaces? (Select all that apply.)
+      options:
+        - {id: line, text: "$\\{(t,\\ 2t,\\ -t) \\mid t \\in \\mathbf{R}\\}$"}
+        - {id: plane0, text: "$\\{x \\mid x_1 - x_2 + 4x_3 = 0\\}$"}
+        - {id: plane1, text: "$\\{x \\mid x_1 + x_2 = 1\\}$"}
+        - {id: square, text: "$\\{(s^2,\\ s,\\ 0) \\mid s \\in \\mathbf{R}\\}$"}
+        - {id: integer, text: "$\\{x \\mid x_3 \\text{ is an integer}\\}$"}
+        - {id: twoparam, text: "$\\{(a + b,\\ a,\\ b) \\mid a, b \\in \\mathbf{R}\\}$"}
+      answer: [line, plane0, twoparam]
+      hints:
+        - "Check $0$ first. Then look for a scaling that leaves the set: multiply by $-1$ or by $\\tfrac12$."
+      explanation: |
+        - **Yes:** a line through the origin; sums and multiples of $(t, 2t, -t)$ have the same form.
+        - **Yes:** the solutions of one homogeneous equation.
+        - **No:** $0$ doesn't satisfy $x_1 + x_2 = 1$.
+        - **No:** $(1, 1, 0)$ is in it ($s = 1$), but $-1 \cdot (1, 1, 0) = (-1, -1, 0)$ would need $s^2 = -1$.
+        - **No:** $(0, 0, 1)$ is in it, but $\tfrac12 (0, 0, 1)$ has $x_3 = \tfrac12$.
+        - **Yes:** sums and multiples of $(a + b, a, b)$ keep that form; it's a plane through the origin.
+
+  # ------------------------------------------------------------------ 4. linear independence
+  - id: independence
+    type: read
+    title: Linear combinations and linear independence
+    pages: [40, 44]
+    notes:
+      - "Independence depends on the whole set, not on pairs: three vectors can be pairwise non-parallel and still dependent."
+      - "Order matters for **which** columns are pivots, not for **whether** the whole set is independent."
+    body: |
+      A **linear combination** of $x_1, \dots, x_k$ is any vector $\lambda_1 x_1 + \cdots + \lambda_k x_k$ with $\lambda_i \in \mathbf{R}$.
+      Taking every $\lambda_i = 0$ always gives $0$, the *trivial* combination.
+
+      The vectors are **linearly dependent** if some **non-trivial** combination is $0$ (at least one $\lambda_i \ne 0$). If only
+      the trivial one gives $0$, they are **linearly independent**. Intuitively, independent vectors have no redundancy:
+      dropping any of them loses something.
+
+      Useful facts:
+
+      - A set containing $0$, or the same vector twice, is dependent.
+      - Nonzero vectors $x_1, \dots, x_k$ ($k \ge 2$) are dependent exactly when **one of them is a combination of the others**.
+      - More than $n$ vectors in $\mathbf{R}^n$ are always dependent.
+
+      **The test.** Put the vectors into a matrix **as columns** and bring it to row-echelon form (the reduced form isn't needed):
+
+      - all columns are pivot columns $\iff$ the vectors are **independent**;
+      - a column without a pivot is a combination of the pivot columns to its **left**, so the vectors are dependent.
+
+      For example, if elimination gives $\begin{bmatrix} 1 & 3 & 0 \\ 0 & 0 & 2 \end{bmatrix}$, the second column is $3$ times the first.
+
+      **Writing $y$ as a combination** of $x_1, \dots, x_k$ means solving $\lambda_1 x_1 + \cdots + \lambda_k x_k = y$, the linear
+      system with the $x_i$ as columns. No solution means $y$ is not in their **span**.
+
+  - id: span-widget
+    type: widget
+    title: Span and independence in the plane
+    widget: span2
+    params: {v1: [1, 2], v2: [3, 1], v3: [5, 5]}
+    task: |
+      Drag $v_1$, $v_2$ and $v_3$. While $v_1$ and $v_2$ point in different directions, they span the whole plane, and the
+      dashed path shows $v_3 = a v_1 + b v_2$. Now drag $v_2$ onto the line through $v_1$: the span collapses to a line. When
+      is $v_3$ still a combination of them?
+    question:
+      id: vs-widget-a
+      kind: numeric
+      prompt: With $v_1 = (1, 2)$, $v_2 = (3, 1)$ and $v_3 = (5, 5)$, write $v_3 = a v_1 + b v_2$. What is $a$?
+      answer: 2
+      tolerance: 0.000001
+      hints:
+        - "Two equations, one per coordinate: $a + 3b = 5$ and $2a + b = 5$."
+      explanation: |
+        $a + 3b = 5$ and $2a + b = 5$. From the first, $a = 5 - 3b$; substituting, $10 - 5b = 5$, so $b = 1$ and $a = 2$.
+        Check: $2(1, 2) + 1(3, 1) = (5, 5)$.
+
+  - id: test-faded
+    type: faded_example
+    title: "Your turn, with scaffolding: test three vectors"
+    problem: |
+      Are $x_1 = (1, 0, 2)$, $x_2 = (2, 1, 3)$ and $x_3 = (0, 1, -1)$ linearly independent?
+    lines:
+      - text: "Put them in as columns: $\\begin{bmatrix} 1 & 2 & 0 \\\\ 0 & 1 & 1 \\\\ 2 & 3 & -1 \\end{bmatrix}$."
+      - text: "$R_3 \\leftarrow R_3 - 2R_1$ gives row 3 $= (0, -1, -1)$; then $R_3 \\leftarrow R_3 + R_2$ gives $(0, 0, 0)$."
+      - text: "The row-echelon form $\\begin{bmatrix} 1 & 2 & 0 \\\\ 0 & 1 & 1 \\\\ 0 & 0 & 0 \\end{bmatrix}$ has pivots in columns 1 and 2 only."
+        question:
+          id: vs-faded-conclude
+          kind: mcq
+          prompt: What does column 3 having no pivot tell you?
+          options:
+            - {id: dep, text: "The vectors are dependent: $x_3$ is a combination of $x_1$ and $x_2$."}
+            - {id: indep, text: "They are independent, because no column is all zeros."}
+            - {id: x1, text: "$x_1$ is a combination of $x_2$ and $x_3$, but nothing else can be said."}
+          answer: dep
+          hints:
+            - "A non-pivot column is a combination of the pivot columns to its left."
+          explanation: |
+            A column without a pivot means a non-trivial combination gives $0$, so the set is dependent. Here $x_3 = x_2 - 2x_1$:
+            $(2, 1, 3) - 2(1, 0, 2) = (0, 1, -1)$.
+      - text: "So $-2x_1 + x_2 - x_3 = 0$: a non-trivial combination equal to $0$. The vectors are linearly dependent. ∎"
+        why: "No two of these vectors are parallel. Why doesn't that make them independent?"
+
+  - id: combination
+    type: question
+    title: Write it as a combination
+    question:
+      id: vs-combination
+      kind: numeric
+      prompt: |
+        Write $y = (3, 5, 4)$ as $a(1, 1, 0) + b(0, 1, 1) + c(1, 0, 1)$. What is $b$?
+      answer: 3
+      tolerance: 0.000001
+      hints:
+        - "Coordinates: $a + c = 3$, $a + b = 5$, $b + c = 4$."
+        - "Add all three equations: $2(a + b + c) = 12$."
+      explanation: |
+        Adding the equations gives $a + b + c = 6$. Then $b = 6 - (a + c) = 6 - 3 = 3$, $c = 6 - 5 = 1$ and $a = 2$.
+        Check: $2(1,1,0) + 3(0,1,1) + 1(1,0,1) = (3, 5, 4)$.
+
+  - id: dependence-proof
+    type: question
+    title: "Prove it yourself: dependent means one is a combination of the others"
+    question:
+      id: vs-dependence-proof
+      kind: proof
+      prompt: |
+        Let $x_1, \dots, x_k$ be vectors with $k \ge 2$. Prove: they are linearly dependent **if and only if** one of them is a
+        linear combination of the others.
+      rubric:
+        - "(⇐) If $x_j = \\sum_{i \\ne j} \\mu_i x_i$, rewrites it as $\\sum_{i \\ne j} \\mu_i x_i - x_j = 0$, a combination with the coefficient $-1 \\ne 0$, so non-trivial."
+        - "(⇒) Starts from $\\sum_i \\lambda_i x_i = 0$ with some $\\lambda_j \\ne 0$."
+        - "(⇒) Divides by $\\lambda_j$ to get $x_j = -\\sum_{i \\ne j} \\tfrac{\\lambda_i}{\\lambda_j} x_i$, a combination of the others."
+        - "States both directions clearly."
+      model_answer: |
+        (⇐) Suppose $x_j = \sum_{i \ne j} \mu_i x_i$. Then $\sum_{i \ne j} \mu_i x_i + (-1) x_j = 0$, and the coefficient of $x_j$ is
+        $-1 \ne 0$, so this combination is non-trivial: the vectors are dependent.
+
+        (⇒) Suppose $\sum_i \lambda_i x_i = 0$ with some $\lambda_j \ne 0$. Then $\lambda_j x_j = -\sum_{i \ne j} \lambda_i x_i$, and dividing by
+        $\lambda_j$ gives $x_j = \sum_{i \ne j} \left(-\tfrac{\lambda_i}{\lambda_j}\right) x_i$, a linear combination of the others. ∎
+      hints:
+        - "For one direction, move $x_j$ to the other side. What is its coefficient?"
+        - "For the other, which coefficient can you safely divide by?"
+      explanation: Check that in (⇒) you divided by a coefficient you know is nonzero; that's the step the definition of dependence guarantees.
+
+  # ------------------------------------------------------------------ 5. code
+  - id: code
+    type: code
+    title: "Code it: testing linear independence"
+    exercise: la03-independence
+    intro: |
+      Use elimination to find the pivot columns of a set of vectors, decide independence, write a vector as a
+      combination (or report that it's outside the span), and produce a non-trivial combination that gives zero.
+
+  # ------------------------------------------------------------------ 6. exit quiz
+  - id: exit
+    type: exit_quiz
+    title: Exit quiz
+    questions:
+      - id: vs-exit-subspaces
+        kind: multi
+        prompt: Which of these subsets of $\mathbf{R}^3$ are subspaces? (Select all that apply.)
+        options:
+          - {id: plane, text: "$\\{x \\mid 2x_1 - x_3 = 0\\}$"}
+          - {id: product, text: "$\\{x \\mid x_1 x_2 = 0\\}$"}
+          - {id: zero, text: "$\\{0\\}$"}
+          - {id: shifted, text: "$\\{(t,\\ t,\\ 1) \\mid t \\in \\mathbf{R}\\}$"}
+        answer: [plane, zero]
+        hints:
+          - "Check $0$, then sums: $(1, 0, 0) + (0, 1, 0)$ is worth trying."
+        explanation: |
+          - **Yes:** one homogeneous linear equation.
+          - **No:** $(1,0,0)$ and $(0,1,0)$ are in it, but their sum $(1,1,0)$ has $x_1 x_2 = 1$.
+          - **Yes:** the trivial subspace.
+          - **No:** it misses $0$ (the last coordinate is always $1$).
+      - id: vs-exit-independent
+        kind: multi
+        prompt: Which of these sets are linearly **independent**? (Select all that apply.)
+        options:
+          - {id: par, text: "$(1, 2),\\ (2, 4)$"}
+          - {id: plane, text: "$(1, 0, 0),\\ (0, 1, 0),\\ (1, 1, 0)$"}
+          - {id: cycle, text: "$(1, 1, 0),\\ (0, 1, 1),\\ (1, 0, 1)$"}
+          - {id: zero, text: "$(1, 2, 3),\\ (0, 0, 0),\\ (4, 5, 6)$"}
+          - {id: three2d, text: "$(1, 0),\\ (0, 1),\\ (1, 1)$"}
+        answer: [cycle]
+        hints:
+          - "Look for a zero vector, a multiple, a sum, or too many vectors for the dimension."
+        explanation: |
+          $(2,4) = 2(1,2)$; $(1,1,0)$ is the sum of the first two; a set with $0$ is dependent; three vectors in $\mathbf{R}^2$ are
+          always dependent. Only $(1,1,0), (0,1,1), (1,0,1)$ survive: elimination gives a pivot in every column.
+      - id: vs-exit-coefficient
+        kind: numeric
+        prompt: |
+          Write $(1, -1, 4) = a(1, 0, 1) + b(0, 1, 1) + c(1, 1, 0)$. What is $c$?
+        answer: -2
+        tolerance: 0.000001
+        hints:
+          - "Coordinates: $a + c = 1$, $b + c = -1$, $a + b = 4$."
+        explanation: |
+          Adding the three equations, $2(a + b + c) = 4$, so $a + b + c = 2$ and $c = 2 - (a + b) = 2 - 4 = -2$; then $a = 3$, $b = 1$.
+          Check: $3(1,0,1) + 1(0,1,1) - 2(1,1,0) = (1, -1, 4)$.
+      - id: vs-exit-pivots
+        kind: multi
+        prompt: |
+          Let $v_1 = (1, 2, 1)$, $v_2 = (2, 4, 2)$, $v_3 = (0, 1, 1)$, $v_4 = (1, 3, 2)$, put in that order as the columns of a matrix.
+          Which of them are **pivot columns** after elimination?
+        options:
+          - {id: v1, text: "$v_1$"}
+          - {id: v2, text: "$v_2$"}
+          - {id: v3, text: "$v_3$"}
+          - {id: v4, text: "$v_4$"}
+        answer: [v1, v3]
+        hints:
+          - "A column is a pivot exactly when it is not a combination of the columns to its left."
+        explanation: |
+          $v_1 \ne 0$ is a pivot; $v_2 = 2v_1$ is not; $v_3$ is not a multiple of $v_1$, so it is; $v_4 = v_1 + v_3$ is not.
+      - id: vs-exit-group
+        kind: mcq
+        prompt: Why is $(\mathbf{Z}, \cdot)$, the integers with multiplication, **not** a group?
+        options:
+          - {id: inverse, text: "Most integers have no multiplicative inverse in $\\mathbf{Z}$."}
+          - {id: closure, text: "The product of two integers isn't always an integer."}
+          - {id: neutral, text: "There is no neutral element."}
+          - {id: assoc, text: "Multiplication of integers isn't associative."}
+        answer: inverse
+        hints:
+          - "Check the four axioms in order. Which one fails for $z = 2$?"
+        explanation: Closure, associativity and the neutral element $1$ all hold, but $2 \cdot y = 1$ has no integer solution, so $2$ has no inverse.

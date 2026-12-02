@@ -1,0 +1,15 @@
+topic: la.linear-maps
+title: Transformation matrices and basis change
+playground: |
+  import numpy as np
+  from solution import transformation_matrix, coordinates, matrix_in_bases, compose, looks_linear
+
+  phi = lambda x: np.array([2 * x[0] - x[2], x[0] + x[1] + x[2]])
+  print("A_phi:\n", transformation_matrix(phi, 3))                       # [[2, 0, -1], [1, 1, 1]]
+  B = np.array([[1.0, 1.0], [1.0, -1.0]])                                  # columns (1, 1) and (1, -1)
+  print("coordinates of (5, 1) in B:", coordinates(B, np.array([5.0, 1.0])))   # [3, 2]
+  A = np.array([[3.0, 1.0], [1.0, 3.0]])
+  print("A in the basis B:\n", matrix_in_bases(A, B, B))                   # diag(4, 2)
+  rot = np.array([[0.0, -1.0], [1.0, 0.0]]); stretch = np.array([[2.0, 0.0], [0.0, 1.0]])
+  print("rotate, then stretch:\n", compose(stretch, rot))                  # [[0, -2], [1, 0]]
+  print("linear?", looks_linear(phi, 3), looks_linear(lambda x: x + 1, 2))  # True False

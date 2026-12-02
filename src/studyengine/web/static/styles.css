@@ -675,3 +675,15 @@ body[data-book-theme="typeset"] :is(.prose, .q-prompt, .card-face, .card-back, .
 @media (max-width: 900px) {
   body[data-book-theme="typeset"] .tutor-toggle { background: var(--ink) !important; color: #fff !important; border: 0 !important; }
 }
+
+/* row-reduction workbench */
+.rowops { overflow-x: auto; display: flex; justify-content: center; padding: .5rem 0; }
+.rowops-matrix { border-collapse: separate; border-spacing: 0; font: 400 1.15rem/1 var(--serif); font-variant-numeric: tabular-nums;
+  border-left: 2px solid var(--ink); border-right: 2px solid var(--ink); border-radius: 10px; }
+.rowops-matrix th { font: 600 .78rem/1 var(--sans); color: var(--graphite); padding: .55rem .6rem .55rem .5rem; text-align: right; }
+.rowops-matrix td { padding: .55rem .85rem; text-align: right; min-width: 3.2rem; }
+.rowops-matrix td.rhs { border-left: 1.5px solid var(--graphite); }
+.rowops-matrix td.pivot { background: var(--inside-wash); color: var(--inside); font-weight: 600; }
+.rowops-form { display: flex; flex-wrap: wrap; gap: .6rem .8rem; align-items: end; justify-content: center; }
+.rowops-form label { display: grid; gap: .25rem; font: 500 .8rem/1.2 var(--sans); color: var(--graphite); }
+.rowops-form select, .rowops-form input { font: 400 .95rem/1.2 var(--sans); padding: .45rem .5rem; }
