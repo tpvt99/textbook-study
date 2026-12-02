@@ -1,0 +1,22 @@
+slug: mathematics-for-ml
+title: Mathematics for Machine Learning
+authors: [Marc Peter Deisenroth, A. Aldo Faisal, Cheng Soon Ong]
+pdf: source/mml-book.pdf
+pdf_page_offset: 6           # PDF page = book page + 6 (book p. 14 = PDF p. 20)
+homepage: https://mml-book.com
+code_language: python
+gate:
+  passes: 2                  # unaided exit-quiz passes on different days to master a topic
+  threshold: 0.8
+chapters:
+  - {number: 2, title: Linear Algebra, pages: [17, 69]}
+  - {number: 3, title: Analytic Geometry, pages: [70, 97]}
+  - {number: 4, title: Matrix Decompositions, pages: [98, 138]}
+  - {number: 5, title: Vector Calculus, pages: [139, 171]}
+  - {number: 6, title: Probability and Distributions, pages: [172, 224]}
+  - {number: 7, title: Continuous Optimization, pages: [225, 250]}
+  - {number: 8, title: When Models Meet Data, pages: [251, 288]}
+  - {number: 9, title: Linear Regression, pages: [289, 316]}
+  - {number: 10, title: Dimensionality Reduction with Principal Component Analysis, pages: [317, 347]}
+  - {number: 11, title: Density Estimation with Gaussian Mixture Models, pages: [348, 369]}
+  - {number: 12, title: Classification with Support Vector Machines, pages: [370, 394]}

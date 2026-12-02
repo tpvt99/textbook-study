@@ -1,5 +1,6 @@
 // Cloudflare Workers deployment of the public study site.
-// Build command (Workers Builds):  pip install pyyaml "pydantic>=2" && PYTHONPATH=src python -m studyengine.static_build --out dist
+// One site per book. This file is the Convex Optimization site; wrangler.mml.jsonc is Mathematics for ML.
+// Build command (Workers Builds):  pip install pyyaml "pydantic>=2" && PYTHONPATH=src python -m studyengine.static_build --out dist --book convex-optimization
 // Deploy command:                  npx wrangler deploy
 {
   // Must match the Worker's name in the Cloudflare dashboard.

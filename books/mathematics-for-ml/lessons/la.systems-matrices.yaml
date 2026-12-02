@@ -1,0 +1,440 @@
+topic: la.systems-matrices
+title: Systems of linear equations and matrices
+minutes: 50
+objectives:
+  - Write a system of linear equations as $Ax = b$, and read $Ax$ as a combination of the columns of $A$.
+  - Know the three possible outcomes (no solution, exactly one, infinitely many) and see them as intersecting lines.
+  - Multiply, transpose and invert ($2 \times 2$) matrices by hand, and know which rules hold and which don't.
+  - Tell the matrix product from the elementwise product, on paper and in NumPy.
+
+steps:
+  # ------------------------------------------------------------------ 1. guess first
+  - id: pre
+    type: prequestion
+    title: Before we start, a guess
+    question:
+      id: lsm-pre-commute
+      kind: mcq
+      prompt: |
+        For numbers, $ab = ba$ always. Let $A = \begin{bmatrix} 1 & 1 \\ 0 & 1 \end{bmatrix}$ and
+        $B = \begin{bmatrix} 1 & 0 \\ 1 & 1 \end{bmatrix}$. Is $AB = BA$?
+      options:
+        - {id: yes-square, text: "Yes: both are square matrices of the same size, so the order doesn't matter."}
+        - {id: differ, text: "No."}
+        - {id: undefined, text: "$BA$ isn't defined."}
+      answer: differ
+      hints:
+        - "Compute one entry of each product. The top-left entry of $AB$ is (row 1 of $A$) times (column 1 of $B$)."
+      explanation: |
+        $AB = \begin{bmatrix} 2 & 1 \\ 1 & 1 \end{bmatrix}$ but $BA = \begin{bmatrix} 1 & 1 \\ 1 & 2 \end{bmatrix}$. Both are defined,
+        both are $2 \times 2$, and they are different. Matrix multiplication is **not commutative**: the order of the factors
+        matters. You'll see why in this lesson.
+
+  # ------------------------------------------------------------------ 2. systems
+  - id: systems
+    type: read
+    title: Systems of linear equations
+    pages: [19, 21]
+    body: |
+      Many problems come down to several linear conditions on several unknowns at once. For example, a workshop makes
+      $n$ products; each unit of product $j$ uses $a_{ij}$ units of resource $i$, and $b_i$ units of resource $i$ are
+      available. Producing $x_j$ units of each product so that every resource is used exactly means solving the
+      equations below.
+
+      A **system of linear equations** in the unknowns $x_1, \dots, x_n$ is a list of equations
+
+      $$\begin{aligned} a_{11} x_1 + \cdots + a_{1n} x_n &= b_1 \\ &\ \ \vdots \\ a_{m1} x_1 + \cdots + a_{mn} x_n &= b_m \end{aligned}$$
+
+      with fixed numbers $a_{ij}$ and $b_i$. A **solution** is a vector $(x_1, \dots, x_n)$ that satisfies every equation at once.
+      Real-valued systems have exactly one of three outcomes: **no solution**, **exactly one**, or **infinitely many**.
+
+      **The row picture.** With two unknowns, each equation is a line in the $(x_1, x_2)$-plane, and the solutions are
+      the points on *both* lines:
+
+      - $x_1 + x_2 = 4$ and $x_1 - x_2 = 2$ cross at one point, $(3, 1)$: **one solution**.
+      - $x_1 + x_2 = 4$ and $x_1 + x_2 = 6$ are parallel: **no solution**.
+      - $x_1 + x_2 = 4$ and $2x_1 + 2x_2 = 8$ are the same line: **infinitely many**, namely $(4 - t,\ t)$ for every
+        number $t$. Here $t$ is a **free variable**: choose it, and $x_1$ follows.
+
+      With three unknowns each equation is a plane, and planes can meet in a point, a line, a plane, or not at all.
+
+      **Why ML cares.** Fitting a model often leads to a system $Ax = b$ with more equations than unknowns and no exact
+      solution. Linear regression (chapter 9) finds the $x$ that comes closest.
+
+  - id: matrix-form
+    type: worked_example
+    title: "Worked example: the matrix form, and the column picture"
+    problem: |
+      Write the system $\;2x_1 + x_2 = 5,\;\; x_1 - 3x_2 = -1\;$ as $Ax = b$, and read $Ax$ in terms of the columns of $A$.
+    lines:
+      - text: Collect the coefficients row by row into $A = \begin{bmatrix} 2 & 1 \\ 1 & -3 \end{bmatrix}$, the unknowns into $x = \begin{bmatrix} x_1 \\ x_2 \end{bmatrix}$ and the right-hand sides into $b = \begin{bmatrix} 5 \\ -1 \end{bmatrix}$.
+      - text: $Ax = \begin{bmatrix} 2x_1 + x_2 \\ x_1 - 3x_2 \end{bmatrix}$, so $Ax = b$ is exactly the system.
+        why: Which row of $A$ produces the first equation?
+      - text: The same vector is $x_1 \begin{bmatrix} 2 \\ 1 \end{bmatrix} + x_2 \begin{bmatrix} 1 \\ -3 \end{bmatrix}$, a **combination of the columns** of $A$ with weights $x_1, x_2$.
+        why: Which entries of $A$ does $x_1$ multiply, and which does $x_2$ multiply?
+      - text: So solving $Ax = b$ means finding weights that combine the columns into $b$. Here $x = (2, 1)$ works, since $2 \cdot (2, 1) + 1 \cdot (1, -3) = (5, -1)$. ∎
+        why: Check the answer in the row picture too. Does $(2, 1)$ satisfy both equations?
+
+  - id: column-widget
+    type: widget
+    title: The column picture
+    widget: columns
+    params: {a1: [1, 1], a2: [1, -1], b: [4, 2], x: [1, 1]}
+    task: |
+      $Ax = x_1 a_1 + x_2 a_2$ is built tip to tail from the columns $a_1$ and $a_2$. Move the sliders until $Ax$ lands on
+      the red target $b$. Then drag $a_2$ onto the line through $a_1$: now $Ax$ can only move along that line. When does
+      a solution still exist, and when is there none?
+    question:
+      id: lsm-column-x1
+      kind: numeric
+      prompt: |
+        With $a_1 = (1, 1)$, $a_2 = (1, -1)$ and $b = (4, 2)$, which $x_1$ solves $x_1 a_1 + x_2 a_2 = b$?
+      answer: 3
+      tolerance: 0.000001
+      hints:
+        - "Write it as two equations, one per coordinate: $x_1 + x_2 = 4$ and $x_1 - x_2 = 2$."
+        - "Add the two equations."
+      explanation: |
+        The coordinates give $x_1 + x_2 = 4$ and $x_1 - x_2 = 2$. Adding them, $2x_1 = 6$, so $x_1 = 3$ and $x_2 = 1$. It's the
+        first system from the reading, seen in the column picture: the row picture asks where two lines cross, the
+        column picture asks how to combine two vectors.
+
+  - id: outcomes
+    type: question
+    title: How many solutions?
+    question:
+      id: lsm-no-solution
+      kind: multi
+      prompt: Which of these systems have **no** solution? (Select all that apply.)
+      options:
+        - {id: parallel, text: "$x_1 + 2x_2 = 3,\\quad 2x_1 + 4x_2 = 7$"}
+        - {id: crossing, text: "$x_1 + x_2 = 4,\\quad x_1 - x_2 = 2$"}
+        - {id: same, text: "$x_1 + 2x_2 = 3,\\quad 2x_1 + 4x_2 = 6$"}
+        - {id: three, text: "$x_1 + x_2 + x_3 = 1,\\quad x_1 + x_2 + x_3 = 2$"}
+        - {id: single, text: "$x_1 - x_2 = 0$"}
+      answer: [parallel, three]
+      hints:
+        - "Look for an equation whose left side is a multiple of another's. What happens to the right sides?"
+      explanation: |
+        - **No solution:** doubling the first equation gives $2x_1 + 4x_2 = 6$, which contradicts $= 7$ (parallel lines).
+        - One solution, $(3, 1)$.
+        - Infinitely many: the second equation is twice the first (the same line).
+        - **No solution:** the same left side can't equal both $1$ and $2$ (parallel planes).
+        - Infinitely many: every $(t, t)$ works. One equation in two unknowns leaves a free variable.
+
+  # ------------------------------------------------------------------ 3. matrices
+  - id: matrices
+    type: read
+    title: Matrix arithmetic
+    pages: [22, 24]
+    body: |
+      An $m \times n$ matrix $A \in \mathbf{R}^{m \times n}$ has $m$ rows and $n$ columns, with entry $a_{ij}$ in row $i$, column $j$.
+      An $n \times 1$ matrix is a **column vector** and a $1 \times n$ matrix a **row vector**. Stacking the $n$ columns of
+      $A$ on top of each other turns it into one long vector in $\mathbf{R}^{mn}$; ML code does this constantly when it
+      reshapes arrays.
+
+      **Addition** is entry by entry, for matrices of the same shape: $(A + B)_{ij} = a_{ij} + b_{ij}$.
+
+      **Multiplication.** For $A \in \mathbf{R}^{m \times n}$ and $B \in \mathbf{R}^{n \times k}$, the product $C = AB \in \mathbf{R}^{m \times k}$ has
+
+      $$c_{ij} = \sum_{l=1}^{n} a_{il}\, b_{lj},$$
+
+      row $i$ of $A$ times column $j$ of $B$, multiplied entry by entry and summed. The **inner sizes must match**:
+      $(m \times n)(n \times k) = (m \times k)$. If the inner sizes differ, the product isn't defined.
+
+      - **Not commutative:** $AB$ and $BA$ can differ, can have different shapes, or one may not exist.
+      - **Associative and distributive:** $(AB)C = A(BC)$, $A(B + C) = AB + AC$ and $(A + B)C = AC + BC$.
+      - The **identity** $I_n$ has ones on the diagonal and zeros elsewhere; $I_m A = A I_n = A$ for $A \in \mathbf{R}^{m \times n}$.
+        For a non-square $A$ these are two different identities, $I_m \ne I_n$.
+
+      **Matrix product versus elementwise product.** Multiplying entry by entry, $(A \odot B)_{ij} = a_{ij} b_{ij}$, is a different
+      operation, the **Hadamard product**. In NumPy, `A @ B` is the matrix product and `A * B` the elementwise one. Mixing
+      them up is one of the most common bugs in ML code.
+
+  - id: product-entry
+    type: question
+    title: Multiply by hand
+    question:
+      id: lsm-product-entry
+      kind: numeric
+      prompt: |
+        Let $A = \begin{bmatrix} 1 & 0 & 2 \\ -1 & 3 & 1 \end{bmatrix}$ and $B = \begin{bmatrix} 2 & 1 \\ 0 & 1 \\ 1 & -2 \end{bmatrix}$.
+        What is the entry $(AB)_{12}$, in row 1, column 2 of $AB$?
+      answer: -3
+      tolerance: 0.000001
+      hints:
+        - "Row 1 of $A$ is $(1, 0, 2)$. Column 2 of $B$ is $(1, 1, -2)$."
+      explanation: |
+        $(AB)_{12} = 1 \cdot 1 + 0 \cdot 1 + 2 \cdot (-2) = -3$. The whole product is $AB = \begin{bmatrix} 4 & -3 \\ -1 & 0 \end{bmatrix}$,
+        a $2 \times 2$ matrix: $(2 \times 3)(3 \times 2) = (2 \times 2)$.
+
+  - id: shapes
+    type: question
+    title: Check the shapes
+    question:
+      id: lsm-shape
+      kind: mcq
+      prompt: With $A \in \mathbf{R}^{2 \times 3}$ and $B \in \mathbf{R}^{3 \times 2}$ as above, what is $BA$?
+      options:
+        - {id: three, text: "A $3 \\times 3$ matrix"}
+        - {id: two, text: "A $2 \\times 2$ matrix, equal to $AB$"}
+        - {id: two-diff, text: "A $2 \\times 2$ matrix, different from $AB$"}
+        - {id: none, text: "Not defined"}
+      answer: three
+      hints:
+        - "$(3 \\times 2)(2 \\times 3)$: which sizes must match, and which give the result's shape?"
+      explanation: |
+        $(3 \times 2)(2 \times 3)$: the inner sizes are both $2$, so $BA$ exists, and its shape comes from the outer sizes:
+        $3 \times 3$. So $AB$ is $2 \times 2$ while $BA$ is $3 \times 3$. They can't be equal; they aren't even the same shape.
+
+  - id: whole-product
+    type: question
+    title: A whole product
+    question:
+      id: lsm-whole-product
+      kind: mcq
+      prompt: |
+        Let $A = \begin{bmatrix} 1 & 2 & 0 \\ 0 & 1 & 3 \\ 2 & 0 & 1 \end{bmatrix}$ and $B = \begin{bmatrix} 1 & 0 & 1 \\ 1 & 1 & 0 \\ 0 & 2 & 1 \end{bmatrix}$.
+        Which matrix is $AB$? Work it out on paper first.
+      options:
+        - {id: ab, text: "$\\begin{bmatrix} 3 & 2 & 1 \\\\ 1 & 7 & 3 \\\\ 2 & 2 & 3 \\end{bmatrix}$"}
+        - {id: ba, text: "$\\begin{bmatrix} 3 & 2 & 1 \\\\ 1 & 3 & 3 \\\\ 2 & 2 & 7 \\end{bmatrix}$"}
+        - {id: hadamard, text: "$\\begin{bmatrix} 1 & 0 & 0 \\\\ 0 & 1 & 0 \\\\ 0 & 0 & 1 \\end{bmatrix}$"}
+        - {id: transposed, text: "$\\begin{bmatrix} 3 & 1 & 2 \\\\ 2 & 7 & 2 \\\\ 1 & 3 & 3 \\end{bmatrix}$"}
+      answer: ab
+      hints:
+        - "Each entry is a row of $A$ times a column of $B$. Row 2 of $A$ is $(0, 1, 3)$; column 2 of $B$ is $(0, 1, 2)$."
+        - "The other options are $BA$, the entrywise product, and $(AB)^\\top$. Compute at least one entry that tells them apart."
+      explanation: |
+        Row by row: row 1 $(1,2,0)$ gives $(3, 2, 1)$; row 2 $(0,1,3)$ gives $(1, 7, 3)$; row 3 $(2,0,1)$ gives $(2, 2, 3)$.
+        The distractors are exactly the usual mistakes: $BA$ (wrong order), the entrywise product $A \odot B$ (which here
+        happens to be the identity, a coincidence), and $(AB)^\top$ (rows and columns swapped).
+
+  - id: defined-products
+    type: question
+    title: Which products exist?
+    question:
+      id: lsm-defined
+      kind: multi
+      prompt: Which of these products are defined? (Select all that apply.)
+      options:
+        - {id: tall-square, text: "A $3 \\times 2$ matrix times a $3 \\times 3$ matrix"}
+        - {id: square-tall, text: "A $3 \\times 3$ matrix times a $3 \\times 2$ matrix"}
+        - {id: row-col, text: "A $1 \\times 3$ row vector times a $3 \\times 1$ column vector"}
+        - {id: col-row, text: "A $3 \\times 1$ column vector times a $1 \\times 3$ row vector"}
+        - {id: row-row, text: "A $1 \\times 3$ row vector times a $1 \\times 3$ row vector"}
+      answer: [square-tall, row-col, col-row]
+      hints:
+        - "Check only the inner sizes: the columns of the left factor against the rows of the right factor."
+      explanation: |
+        - $(3 \times 2)(3 \times 3)$: inner sizes $2 \ne 3$, **not defined**.
+        - $(3 \times 3)(3 \times 2)$: defined, a $3 \times 2$ result.
+        - $(1 \times 3)(3 \times 1)$: defined, a $1 \times 1$ result, a single number (the dot product, chapter 3).
+        - $(3 \times 1)(1 \times 3)$: defined, a full $3 \times 3$ matrix (an outer product). Same two vectors, very different result.
+        - $(1 \times 3)(1 \times 3)$: inner sizes $3 \ne 1$, **not defined**. In NumPy, `a * b` would still run (elementwise), which hides the mistake.
+
+  - id: transpose-faded
+    type: faded_example
+    title: "Your turn, with scaffolding: the transpose of a product"
+    problem: |
+      The **transpose** $A^\top$ of $A \in \mathbf{R}^{m \times n}$ is the $n \times m$ matrix with $(A^\top)_{ij} = a_{ji}$: rows become
+      columns. Show that $(AB)^\top = B^\top A^\top$ for $A \in \mathbf{R}^{m \times n}$, $B \in \mathbf{R}^{n \times k}$.
+    lines:
+      - text: "$\\left((AB)^\\top\\right)_{ij} = (AB)_{ji}$, by the definition of the transpose."
+      - text: "$= \\sum_{l} a_{jl}\\, b_{li}$, by the definition of the product."
+      - text: "$= \\sum_{l} (B^\\top)_{il}\\, (A^\\top)_{lj}$"
+        question:
+          id: lsm-faded-transpose
+          kind: mcq
+          prompt: Why does $\sum_l a_{jl} b_{li}$ equal $\sum_l (B^\top)_{il} (A^\top)_{lj}$?
+          options:
+            - {id: a, text: "$b_{li} = (B^\\top)_{il}$ and $a_{jl} = (A^\\top)_{lj}$, and numbers commute: $a_{jl} b_{li} = b_{li} a_{jl}$."}
+            - {id: b, text: "Matrix multiplication is commutative."}
+            - {id: c, text: "$A$ and $B$ are symmetric."}
+          answer: a
+          hints:
+            - "Rewrite each entry with the transpose definition, then look at the order of the two numbers in each term."
+          explanation: |
+            Each term is a product of two **numbers**, and numbers commute, so $a_{jl} b_{li} = b_{li} a_{jl} = (B^\top)_{il}(A^\top)_{lj}$.
+            Matrices don't commute, which is exactly why the order flips to $B^\top A^\top$. Nothing here assumes symmetry.
+      - text: "$= (B^\\top A^\\top)_{ij}$, again by the definition of the product. Every entry agrees, so $(AB)^\\top = B^\\top A^\\top$. ∎"
+        why: Check the shapes. $(AB)^\top$ is $k \times m$. Is $B^\top A^\top$ also $k \times m$, and would $A^\top B^\top$ even be defined?
+
+  # ------------------------------------------------------------------ 4. inverse, transpose, symmetric
+  - id: inverse
+    type: read
+    title: Inverse, transpose and symmetric matrices
+    pages: [24, 26]
+    body: |
+      A square matrix $A \in \mathbf{R}^{n \times n}$ is **invertible** (also called regular or nonsingular) if some $B$ satisfies
+      $AB = I_n = BA$. That $B$ is unique; it's written $A^{-1}$. Not every square matrix has one; those that don't are
+      **singular**.
+
+      **The $2 \times 2$ case.** For $A = \begin{bmatrix} a & b \\ c & d \end{bmatrix}$,
+
+      $$A^{-1} = \frac{1}{ad - bc}\begin{bmatrix} d & -b \\ -c & a \end{bmatrix}, \qquad \text{which exists exactly when } ad - bc \ne 0.$$
+
+      (Swap the diagonal, negate the off-diagonal, divide by $ad - bc$. That number is the **determinant**, chapter 4.)
+
+      **Rules to know**, for invertible $A, B$ of the same size and any matrices of compatible sizes:
+
+      - $(AB)^{-1} = B^{-1} A^{-1}$: the order reverses, like taking off socks and shoes.
+      - $(A + B)^{-1} \ne A^{-1} + B^{-1}$ in general. Even for numbers: $\tfrac{1}{2 + 2} \ne \tfrac12 + \tfrac12$.
+      - $(A^\top)^\top = A$, $(A + B)^\top = A^\top + B^\top$ and $(AB)^\top = B^\top A^\top$.
+      - $(A^{-1})^\top = (A^\top)^{-1}$.
+
+      **Symmetric matrices.** A square $A$ is **symmetric** if $A = A^\top$. The sum of two symmetric matrices is symmetric,
+      but their product usually isn't: $\begin{bmatrix} 1 & 0 \\ 0 & 0 \end{bmatrix}\begin{bmatrix} 0 & 1 \\ 1 & 0 \end{bmatrix} = \begin{bmatrix} 0 & 1 \\ 0 & 0 \end{bmatrix}$.
+
+      **Scalars** multiply every entry: $(\lambda A)_{ij} = \lambda a_{ij}$. For numbers $\lambda, \psi$:
+      $(\lambda\psi)A = \lambda(\psi A)$, $(\lambda + \psi)A = \lambda A + \psi A$ and $\lambda(A + B) = \lambda A + \lambda B$.
+      Scalars also move freely through products, $\lambda(AB) = (\lambda A)B = A(\lambda B)$, and $(\lambda A)^\top = \lambda A^\top$.
+
+  - id: inverse-check
+    type: question
+    title: Invert by hand
+    question:
+      id: lsm-inverse-entry
+      kind: numeric
+      prompt: |
+        Let $A = \begin{bmatrix} 2 & 1 \\ 5 & 3 \end{bmatrix}$. What is the entry in row 2, column 1 of $A^{-1}$?
+      answer: -5
+      tolerance: 0.000001
+      hints:
+        - "$ad - bc = 2 \\cdot 3 - 1 \\cdot 5$."
+        - "Swap $a$ and $d$, negate $b$ and $c$, divide by $ad - bc$."
+      explanation: |
+        $ad - bc = 6 - 5 = 1$, so $A^{-1} = \begin{bmatrix} 3 & -1 \\ -5 & 2 \end{bmatrix}$, and its $(2, 1)$ entry is $-5$.
+        Check: $\begin{bmatrix} 2 & 1 \\ 5 & 3 \end{bmatrix}\begin{bmatrix} 3 & -1 \\ -5 & 2 \end{bmatrix} = \begin{bmatrix} 1 & 0 \\ 0 & 1 \end{bmatrix}$.
+
+  - id: rules-check
+    type: question
+    title: Which rules hold?
+    question:
+      id: lsm-rules
+      kind: multi
+      prompt: Let $A, B$ be invertible $n \times n$ matrices. Which statements are true for **every** such $A, B$? (Select all that apply.)
+      options:
+        - {id: inv-product, text: "$(AB)^{-1} = A^{-1} B^{-1}$"}
+        - {id: transpose-product, text: "$(AB)^\\top = B^\\top A^\\top$"}
+        - {id: transpose-sum, text: "$(A + B)^\\top = A^\\top + B^\\top$"}
+        - {id: sym-product, text: "If $A$ and $B$ are symmetric, so is $AB$."}
+        - {id: sym-inverse, text: "If $A$ is symmetric, so is $A^{-1}$."}
+      answer: [transpose-product, transpose-sum, sym-inverse]
+      hints:
+        - "For the last one, use $(A^{-1})^\\top = (A^\\top)^{-1}$."
+      explanation: |
+        - **False:** the order reverses, $(AB)^{-1} = B^{-1} A^{-1}$. The two agree only when $A^{-1}$ and $B^{-1}$ commute.
+        - **True** (you proved it above).
+        - **True:** transposing works entry by entry, so it respects sums.
+        - **False:** the reading's example multiplies two symmetric matrices and gets a non-symmetric one.
+        - **True:** $(A^{-1})^\top = (A^\top)^{-1} = A^{-1}$, using $A^\top = A$.
+
+  - id: inverse-proof
+    type: question
+    title: "Prove it yourself: the inverse of a product"
+    question:
+      id: lsm-inverse-proof
+      kind: proof
+      prompt: |
+        Let $A, B \in \mathbf{R}^{n \times n}$ be invertible. Prove that $AB$ is invertible and $(AB)^{-1} = B^{-1} A^{-1}$.
+      rubric:
+        - "Computes $(AB)(B^{-1}A^{-1}) = A(BB^{-1})A^{-1} = AA^{-1} = I$, using associativity."
+        - "Also checks the other order: $(B^{-1}A^{-1})(AB) = I$."
+        - "Concludes by the definition of the inverse (a matrix that gives $I$ on both sides), using that the inverse is unique."
+      model_answer: |
+        By associativity, $(AB)(B^{-1}A^{-1}) = A(BB^{-1})A^{-1} = A I A^{-1} = AA^{-1} = I$, and
+        $(B^{-1}A^{-1})(AB) = B^{-1}(A^{-1}A)B = B^{-1} I B = B^{-1}B = I$.
+
+        So $B^{-1}A^{-1}$ multiplies $AB$ to the identity on both sides. By definition $AB$ is invertible, and since the
+        inverse is unique, $(AB)^{-1} = B^{-1}A^{-1}$. ∎
+      hints:
+        - "To show a matrix $C$ is the inverse of $M$, check $MC = I$ and $CM = I$."
+        - "Regroup $(AB)(B^{-1}A^{-1})$ with associativity so that $B$ meets $B^{-1}$."
+      explanation: Make sure you checked both orders. The definition of the inverse asks for $MC = I$ **and** $CM = I$.
+
+  # ------------------------------------------------------------------ 5. code
+  - id: code
+    type: code
+    title: "Code it: matrices by hand, then by NumPy"
+    exercise: la01-matrix-basics
+    intro: |
+      Write matrix multiplication from its formula, compute $Ax$ as a combination of columns, transpose, invert a
+      $2 \times 2$ matrix, and decide how many solutions a $2 \times 2$ system has. The tests compare you with NumPy.
+
+  # ------------------------------------------------------------------ 6. exit quiz
+  - id: exit
+    type: exit_quiz
+    title: Exit quiz
+    questions:
+      - id: lsm-exit-entry
+        kind: numeric
+        prompt: |
+          For $A = \begin{bmatrix} 2 & -1 \\ 0 & 3 \end{bmatrix}$ and $B = \begin{bmatrix} 1 & 4 \\ 2 & -1 \end{bmatrix}$, what is $(AB)_{21}$?
+        answer: 6
+        tolerance: 0.000001
+        hints:
+          - Row 2 of $A$ times column 1 of $B$.
+        explanation: $(AB)_{21} = 0 \cdot 1 + 3 \cdot 2 = 6$.
+      - id: lsm-exit-whole
+        kind: mcq
+        prompt: |
+          For $A = \begin{bmatrix} 2 & 0 & 1 \\ 1 & 3 & 0 \end{bmatrix}$ and $B = \begin{bmatrix} 1 & 2 \\ 0 & 1 \\ 3 & 0 \end{bmatrix}$, what is $AB$?
+        options:
+          - {id: ab, text: "$\\begin{bmatrix} 5 & 4 \\\\ 1 & 5 \\end{bmatrix}$"}
+          - {id: transposed, text: "$\\begin{bmatrix} 5 & 1 \\\\ 4 & 5 \\end{bmatrix}$"}
+          - {id: ba, text: "$\\begin{bmatrix} 4 & 6 & 1 \\\\ 1 & 3 & 0 \\\\ 6 & 0 & 3 \\end{bmatrix}$"}
+          - {id: undefined, text: "Not defined"}
+        answer: ab
+        hints:
+          - "$(2 \\times 3)(3 \\times 2)$ gives a $2 \\times 2$ matrix. Compute each entry as a row of $A$ times a column of $B$."
+        explanation: |
+          Row 1 $(2, 0, 1)$ gives $(2 + 0 + 3,\ 4 + 0 + 0) = (5, 4)$; row 2 $(1, 3, 0)$ gives $(1 + 0 + 0,\ 2 + 3 + 0) = (1, 5)$.
+          The $3 \times 3$ option is $BA$, and the other $2 \times 2$ option is $(AB)^\top$.
+      - id: lsm-exit-shapes
+        kind: mcq
+        prompt: Let $A \in \mathbf{R}^{4 \times 2}$ and $B \in \mathbf{R}^{2 \times 5}$. Which statement is true?
+        options:
+          - {id: right, text: "$AB$ is $4 \\times 5$, and $BA$ is not defined."}
+          - {id: both, text: "$AB$ is $4 \\times 5$, and $BA$ is $5 \\times 4$."}
+          - {id: square, text: "$AB$ is $2 \\times 2$."}
+          - {id: neither, text: "Neither product is defined."}
+        answer: right
+        hints:
+          - The inner sizes must match.
+        explanation: $(4 \times 2)(2 \times 5)$ has matching inner sizes and gives $4 \times 5$. $(2 \times 5)(4 \times 2)$ has inner sizes $5 \ne 4$, so $BA$ isn't defined.
+      - id: lsm-exit-count
+        kind: mcq
+        prompt: How many solutions does $\;x_1 + 3x_2 = 2,\;\; 2x_1 + 6x_2 = 4\;$ have?
+        options:
+          - {id: none, text: "None"}
+          - {id: one, text: "Exactly one"}
+          - {id: infinite, text: "Infinitely many"}
+        answer: infinite
+        hints:
+          - Compare the second equation with twice the first.
+        explanation: The second equation is exactly twice the first, so both describe the same line, and every point $(2 - 3t,\ t)$ on it is a solution.
+      - id: lsm-exit-inverse
+        kind: numeric
+        prompt: |
+          For $A = \begin{bmatrix} 4 & 7 \\ 2 & 6 \end{bmatrix}$, what is the entry in row 1, column 2 of $A^{-1}$?
+        answer: -0.7
+        tolerance: 0.000001
+        hints:
+          - "$ad - bc = 24 - 14$."
+        explanation: $ad - bc = 10$, so $A^{-1} = \tfrac{1}{10}\begin{bmatrix} 6 & -7 \\ -2 & 4 \end{bmatrix}$, and its $(1, 2)$ entry is $-0.7$.
+      - id: lsm-exit-facts
+        kind: multi
+        prompt: Which statements are true? (Select all that apply.)
+        options:
+          - {id: double-t, text: "$(A^\\top)^\\top = A$ for every matrix $A$."}
+          - {id: inv-order, text: "$(AB)^{-1} = B^{-1}A^{-1}$ for invertible $A, B$ of the same size."}
+          - {id: sym-sum, text: "The sum of two symmetric $n \\times n$ matrices is symmetric."}
+          - {id: commute, text: "$AB = BA$ for all square matrices $A, B$ of the same size."}
+          - {id: hadamard, text: "In NumPy, `A * B` computes the matrix product $AB$."}
+        answer: [double-t, inv-order, sym-sum]
+        hints:
+          - "For the false ones, remember the guess at the start of the lesson, and what `@` is for in NumPy."
+        explanation: |
+          The first three are true. Matrix multiplication isn't commutative (the opening example), and NumPy's `A * B` is the
+          elementwise (Hadamard) product; the matrix product is `A @ B`.

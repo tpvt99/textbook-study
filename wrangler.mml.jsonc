@@ -1,0 +1,18 @@
+// Cloudflare Workers deployment of the Mathematics for Machine Learning study site (one site per book).
+// Build command (Workers Builds):  pip install pyyaml "pydantic>=2" && PYTHONPATH=src python -m studyengine.static_build --out dist --book mathematics-for-ml
+// Deploy command:                  npx wrangler deploy --config wrangler.mml.jsonc
+// Preview command:                 npx wrangler versions upload --config wrangler.mml.jsonc
+{
+  // Must match the Worker's name in the Cloudflare dashboard.
+  "name": "math-for-ml",
+  "main": "./worker/index.js",
+  "compatibility_date": "2026-11-30",
+  "assets": {
+    "directory": "./dist/",
+    "binding": "ASSETS",
+    "not_found_handling": "single-page-application",
+    "run_worker_first": ["/api/*"]
+  },
+  // The same sync database as the Convex Optimization site, so one sync key carries progress for both books.
+  "d1_databases": [{ "binding": "DB", "database_name": "study-sync", "database_id": "305fa0ea-780c-4841-82f9-7ac310ed5cc9" }]
+}

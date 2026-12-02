@@ -7,7 +7,35 @@ import { mountWidget } from "./widgets.js";
 import { initTutor, resetContext, setContext, setContextProvider } from "./tutor.js";
 import { initSyllabusToggle, renderSyllabus, showSyllabus } from "./syllabus.js";
 
-const BOOK = "convex-optimization";
+// The book this page is about. A public site carries one book (built with --book); the local server can carry
+// several, and then the menu shows a switcher. Set at boot, and by any /roadmap/<book> or /lesson/<book>/... route.
+let BOOK = null;
+let BOOKS = [];
+const BOOK_KEY = "textbook-study-book";
+function setBook(slug) {
+  if (!BOOKS.some((b) => b.slug === slug)) return;
+  BOOK = slug;
+  try { localStorage.setItem(BOOK_KEY, slug); } catch { /* storage blocked */ }
+  const b = BOOKS.find((x) => x.slug === slug);
+  document.title = b.title;
+  document.querySelector('[data-nav="map"]')?.setAttribute("href", `/roadmap/${slug}`);
+  const sel = document.getElementById("book-switch");
+  if (sel) sel.value = slug;
+}
+async function initBooks() {
+  BOOKS = await api("/api/books");
+  let stored = null;
+  try { stored = localStorage.getItem(BOOK_KEY); } catch { /* storage blocked */ }
+  setBook(BOOKS.some((b) => b.slug === stored) ? stored : BOOKS[0].slug);
+  if (BOOKS.length > 1) {
+    const sel = document.createElement("select");
+    sel.id = "book-switch"; sel.className = "book-switch"; sel.setAttribute("aria-label", "Book");
+    sel.innerHTML = BOOKS.map((b) => `<option value="${esc(b.slug)}">${esc(b.title)}</option>`).join("");
+    sel.value = BOOK;
+    sel.addEventListener("change", () => { setBook(sel.value); go("/"); });
+    document.querySelector(".rail .brand").after(sel);
+  }
+}
 const main = document.getElementById("main");
 
 // ------------------------------------------------------------------ router
@@ -23,6 +51,8 @@ const routes = [
 async function route() {
   if (location.pathname === "/" && await firstVisit()) history.replaceState({}, "", "/welcome");
   const path = location.pathname;
+  const inBook = path.match(/^\/(?:roadmap|map|lesson)\/([^/]+)/);
+  if (inBook) setBook(decodeURIComponent(inBook[1]));
   for (const [re, view, nav] of routes) {
     const m = path.match(re);
     if (!m) continue;
@@ -977,6 +1007,7 @@ async function renderSyncPanel(el) {
 await ready();
 await detectLocal();
 await startSync();
+await initBooks();
 initTutor();
 initSyllabusToggle();
 document.querySelector("[data-scrim]").addEventListener("click", () => document.body.classList.remove("syllabus-open", "tutor-open"));

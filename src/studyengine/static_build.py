@@ -26,8 +26,18 @@ STATIC_FLAG = '<script>window.STUDY_STATIC = true;</script>\n  '
 APP_TAG = '<script type="module" src="/static/app.js"></script>'
 
 
-def library_json(repo: Path) -> dict:
-    lib = load_library(repo / "books")
+def _select(lib: dict, only: list[str] | None) -> dict:
+    """Keep only the requested books (one site per book); all books when `only` is empty."""
+    if not only:
+        return lib
+    unknown = [s for s in only if s not in lib]
+    if unknown:
+        raise SystemExit(f"unknown book(s) {', '.join(unknown)}; available: {', '.join(lib)}")
+    return {s: lib[s] for s in only}
+
+
+def library_json(repo: Path, only: list[str] | None = None) -> dict:
+    lib = _select(load_library(repo / "books"), only)
     books = {}
     for slug, b in lib.items():
         books[slug] = {
@@ -47,7 +57,7 @@ def library_json(repo: Path) -> dict:
             "chat_tutor_rules": chat.read_text(encoding="utf-8") if chat.is_file() else rules}
 
 
-def build(repo: Path, out: Path) -> Path:
+def build(repo: Path, out: Path, only: list[str] | None = None) -> Path:
     if out.exists():
         shutil.rmtree(out)
     shutil.copytree(STATIC, out / "static", ignore=shutil.ignore_patterns("__pycache__"))
@@ -61,9 +71,9 @@ def build(repo: Path, out: Path) -> Path:
     (out / "favicon.ico").write_bytes((STATIC / "icon.svg").read_bytes())  # browsers that ask for /favicon.ico
     data = out / "data"
     data.mkdir(parents=True)
-    lib = library_json(repo)
+    lib = library_json(repo, only)
     (data / "library.json").write_text(json.dumps(lib, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
-    loaded = load_library(repo / "books")
+    loaded = _select(load_library(repo / "books"), only)
     for slug, b in loaded.items():
         for eid, e in b.exercises.items():
             z = data / "zips" / slug / f"{eid}.zip"
@@ -93,8 +103,10 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--repo", default=".", help="repo root (contains books/ and tutor/)")
     ap.add_argument("--out", default="dist")
     ap.add_argument("--serve", type=int, metavar="PORT", help="serve the build on 127.0.0.1:PORT after building")
+    ap.add_argument("--book", action="append", metavar="SLUG",
+                    help="include only this book (repeatable). One site per book: build each with its own --book")
     args = ap.parse_args(argv)
-    out = build(Path(args.repo).resolve(), Path(args.out).resolve())
+    out = build(Path(args.repo).resolve(), Path(args.out).resolve(), args.book)
     n = len(json.loads((out / "data" / "library.json").read_text())["books"])
     print(f"built {out} ({n} book{'s' if n != 1 else ''})")
     if args.serve:

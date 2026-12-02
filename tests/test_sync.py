@@ -279,4 +279,4 @@ def test_erase_all_keeps_other_books_progress(page):
     })()""")
     assert r["local"] == ["linear-algebra"]
     assert r["merged"] == ["linear-algebra"]
-    assert r["resets"] == ["convex-optimization"]
+    assert r["resets"] == sorted(page.js("Object.keys(window.LIB.books)")), "only this site's own books are erased"

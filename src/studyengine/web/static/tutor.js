@@ -2,7 +2,7 @@
 // attempted (so the "no solutions before an attempt" rule can't be bypassed from the browser).
 import { api, esc, isLocal, localStatus, md, node, toast } from "./util.js";
 
-let ctx = { book: "convex-optimization" };
+let ctx = { book: null };   // set by the router for the current book
 let conversationId = null;
 let status = null;
 let busy = false;

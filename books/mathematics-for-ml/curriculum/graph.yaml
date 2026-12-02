@@ -1,0 +1,93 @@
+# Topic graph for Mathematics for Machine Learning (Deisenroth, Faisal & Ong).
+# `pages` are book page numbers. A topic unlocks when every `requires` topic is done enough: one unaided pass, or
+# read through at Aware depth. Lessons are written in our own words with our own examples and exercises; the book's
+# text, figures and exercises are not reproduced (its free PDF is for personal use only).
+topics:
+  # ---------------------------------------------------------------- Chapter 2: Linear Algebra
+  - {id: la.systems-matrices, title: "Systems of linear equations and matrices", chapter: 2, sections: ["2.1", "2.2"], pages: [19, 27],
+     summary: "Linear systems, their row and column pictures, and the algebra of matrices."}
+  - {id: la.solving, title: "Solving linear systems", chapter: 2, sections: ["2.3"], pages: [27, 35], requires: [la.systems-matrices],
+     summary: "Gaussian elimination, row-echelon form, particular and general solutions, the inverse."}
+  - {id: la.vector-spaces, title: "Vector spaces and linear independence", chapter: 2, sections: ["2.4", "2.5"], pages: [35, 44], requires: [la.solving],
+     summary: "Groups, vector spaces, subspaces; linear combinations and independence."}
+  - {id: la.basis-rank, title: "Basis and rank", chapter: 2, sections: ["2.6"], pages: [44, 48], requires: [la.vector-spaces],
+     summary: "Generating sets, bases, dimension and the rank of a matrix."}
+  - {id: la.linear-maps, title: "Linear mappings and basis change", chapter: 2, sections: ["2.7.1", "2.7.2"], pages: [48, 58], requires: [la.basis-rank],
+     summary: "Linear maps, their matrices, and how a matrix changes with the basis."}
+  - {id: la.kernel-image-affine, title: "Image, kernel and affine spaces", chapter: 2, sections: ["2.7.3", "2.8"], pages: [58, 63], requires: [la.linear-maps],
+     summary: "Image and kernel, rank-nullity, affine subspaces and affine maps."}
+  # ---------------------------------------------------------------- Chapter 3: Analytic Geometry
+  - {id: ag.norms-inner, title: "Norms, inner products, lengths and angles", chapter: 3, sections: ["3.1", "3.2", "3.3", "3.4"], pages: [71, 78], requires: [la.basis-rank],
+     summary: "Norms, inner products and the lengths, distances and angles they induce."}
+  - {id: ag.orthogonality, title: "Orthonormal bases and orthogonal complements", chapter: 3, sections: ["3.5", "3.6", "3.7"], pages: [78, 81], requires: [ag.norms-inner],
+     summary: "Orthonormal bases, orthogonal complements, inner products of functions."}
+  - {id: ag.projections, title: "Orthogonal projections", chapter: 3, sections: ["3.8"], pages: [81, 91], requires: [ag.orthogonality, la.linear-maps],
+     summary: "Projecting onto lines and subspaces; Gram-Schmidt; projections onto affine spaces."}
+  - {id: ag.rotations, title: "Rotations", chapter: 3, sections: ["3.9"], pages: [91, 94], requires: [ag.orthogonality],
+     summary: "Rotations in two and more dimensions and their properties."}
+  # ---------------------------------------------------------------- Chapter 4: Matrix Decompositions
+  - {id: md.det-trace, title: "Determinant and trace", chapter: 4, sections: ["4.1"], pages: [99, 105], requires: [la.solving],
+     summary: "Determinants, their geometric meaning and rules; the trace."}
+  - {id: md.eigen, title: "Eigenvalues and eigenvectors", chapter: 4, sections: ["4.2"], pages: [105, 114], requires: [md.det-trace, la.kernel-image-affine],
+     summary: "Characteristic polynomial, eigenspaces, and what eigenvectors mean geometrically."}
+  - {id: md.cholesky-diag, title: "Cholesky and eigendecomposition", chapter: 4, sections: ["4.3", "4.4"], pages: [114, 119], requires: [md.eigen, ag.orthogonality],
+     summary: "The Cholesky factorization and diagonalizing a matrix with its eigenvectors."}
+  - {id: md.svd, title: "Singular value decomposition", chapter: 4, sections: ["4.5"], pages: [119, 129], requires: [md.cholesky-diag],
+     summary: "The SVD, its geometric picture, and how to compute it."}
+  - {id: md.approx, title: "Low-rank matrix approximation", chapter: 4, sections: ["4.6", "4.7"], pages: [129, 135], requires: [md.svd, ag.norms-inner],
+     summary: "Best rank-k approximations with the SVD; how the decompositions relate."}
+  # ---------------------------------------------------------------- Chapter 5: Vector Calculus
+  - {id: vc.univariate, title: "Derivatives of one variable and Taylor series", chapter: 5, sections: ["5.1"], pages: [141, 146],
+     summary: "Difference quotients, derivatives, Taylor polynomials and differentiation rules."}
+  - {id: vc.gradients, title: "Partial derivatives, gradients and Jacobians", chapter: 5, sections: ["5.2", "5.3"], pages: [146, 155], requires: [vc.univariate, la.systems-matrices],
+     summary: "Gradients of scalar functions, Jacobians of vector functions, the chain rule."}
+  - {id: vc.matrix-gradients, title: "Gradients of matrices and useful identities", chapter: 5, sections: ["5.4", "5.5"], pages: [155, 159], requires: [vc.gradients],
+     summary: "Derivatives with respect to matrices and a table of identities."}
+  - {id: vc.backprop, title: "Backpropagation and automatic differentiation", chapter: 5, sections: ["5.6"], pages: [159, 164], requires: [vc.gradients],
+     summary: "The chain rule organised as a computation graph; reverse-mode differentiation."}
+  - {id: vc.taylor, title: "Hessians and multivariate Taylor series", chapter: 5, sections: ["5.7", "5.8"], pages: [164, 170], requires: [vc.gradients],
+     summary: "Second derivatives, the Hessian, linearization and multivariate Taylor expansions."}
+  # ---------------------------------------------------------------- Chapter 6: Probability and Distributions
+  - {id: pr.spaces, title: "Probability spaces and random variables", chapter: 6, sections: ["6.1", "6.2"], pages: [172, 183],
+     summary: "Sample spaces, events, random variables; discrete and continuous distributions."}
+  - {id: pr.rules, title: "Sum rule, product rule and Bayes' theorem", chapter: 6, sections: ["6.3"], pages: [183, 186], requires: [pr.spaces],
+     summary: "Marginalization, factorization and Bayes' theorem."}
+  - {id: pr.statistics, title: "Means, covariances and independence", chapter: 6, sections: ["6.4"], pages: [186, 197], requires: [pr.rules, la.basis-rank],
+     summary: "Expectations, (co)variances, empirical statistics, independence, inner products of random variables."}
+  - {id: pr.gaussian, title: "The Gaussian distribution", chapter: 6, sections: ["6.5"], pages: [197, 205], requires: [pr.statistics, md.cholesky-diag],
+     summary: "Multivariate Gaussians, their marginals, conditionals, products and linear transformations."}
+  - {id: pr.exponential, title: "Conjugacy and the exponential family", chapter: 6, sections: ["6.6"], pages: [205, 214], requires: [pr.gaussian],
+     summary: "Conjugate priors, sufficient statistics and exponential-family distributions."}
+  - {id: pr.change-variables, title: "Change of variables", chapter: 6, sections: ["6.7"], pages: [214, 221], requires: [pr.statistics, vc.gradients],
+     summary: "Distribution functions, the change-of-variables formula and inverse transform sampling."}
+  # ---------------------------------------------------------------- Chapter 7: Continuous Optimization
+  - {id: op.gradient-descent, title: "Gradient descent", chapter: 7, sections: ["7.1"], pages: [227, 233], requires: [vc.gradients],
+     summary: "Gradient descent, step sizes, momentum and stochastic gradient descent."}
+  - {id: op.lagrange, title: "Constrained optimization and Lagrange multipliers", chapter: 7, sections: ["7.2"], pages: [233, 236], requires: [op.gradient-descent],
+     summary: "Lagrangians, the dual problem and how constraints enter."}
+  - {id: op.convex, title: "Convex optimization", chapter: 7, sections: ["7.3"], pages: [236, 246], requires: [op.lagrange, md.eigen],
+     summary: "Convex sets and functions, linear and quadratic programs, Legendre-Fenchel transform."}
+  # ---------------------------------------------------------------- Chapter 8: When Models Meet Data
+  - {id: mm.models-erm, title: "Models, data and empirical risk minimization", chapter: 8, sections: ["8.1", "8.2"], pages: [251, 265], requires: [op.gradient-descent, pr.statistics],
+     summary: "Data as vectors, models as functions, loss functions, regularization, cross-validation."}
+  - {id: mm.estimation, title: "Parameter estimation", chapter: 8, sections: ["8.3"], pages: [265, 272], requires: [mm.models-erm, pr.gaussian],
+     summary: "Maximum likelihood and maximum a posteriori estimation; model fitting."}
+  - {id: mm.probabilistic, title: "Probabilistic models, graphical models and model selection", chapter: 8, sections: ["8.4", "8.5", "8.6"], pages: [272, 288], requires: [mm.estimation],
+     summary: "Bayesian inference, latent variables, directed graphical models, model selection."}
+  # ---------------------------------------------------------------- Part II applications
+  - {id: lr.estimation, title: "Linear regression by least squares and maximum likelihood", chapter: 9, sections: ["9.1", "9.2"], pages: [289, 303], requires: [mm.estimation, ag.projections],
+     summary: "Problem formulation, maximum likelihood, overfitting, MAP and regularization."}
+  - {id: lr.bayesian, title: "Bayesian linear regression", chapter: 9, sections: ["9.3", "9.4"], pages: [303, 315], requires: [lr.estimation, mm.probabilistic],
+     summary: "Posteriors over parameters, predictive distributions, maximum likelihood as projection."}
+  - {id: pca.perspectives, title: "PCA by maximum variance and by projection", chapter: 10, sections: ["10.1", "10.2", "10.3"], pages: [317, 333], requires: [md.svd, pr.statistics],
+     summary: "Principal components as directions of maximum variance and as the best projection."}
+  - {id: pca.practice, title: "PCA in practice and the latent-variable view", chapter: 10, sections: ["10.4", "10.5", "10.6", "10.7"], pages: [333, 343], requires: [pca.perspectives, md.approx],
+     summary: "Computing PCA, high-dimensional data, the key steps, probabilistic PCA."}
+  - {id: gmm.model, title: "Gaussian mixture models and maximum likelihood", chapter: 11, sections: ["11.1", "11.2"], pages: [348, 360], requires: [mm.estimation, pr.gaussian],
+     summary: "Mixture densities, responsibilities and the maximum-likelihood updates."}
+  - {id: gmm.em, title: "The EM algorithm", chapter: 11, sections: ["11.3", "11.4"], pages: [360, 368], requires: [gmm.model],
+     summary: "EM as alternating updates; the latent-variable perspective."}
+  - {id: svm.primal, title: "Separating hyperplanes and the primal SVM", chapter: 12, sections: ["12.1", "12.2"], pages: [370, 383], requires: [op.convex, ag.norms-inner],
+     summary: "Margins, hard- and soft-margin SVMs and the hinge loss."}
+  - {id: svm.dual, title: "The dual SVM and kernels", chapter: 12, sections: ["12.3", "12.4", "12.5"], pages: [383, 392], requires: [svm.primal, op.lagrange],
+     summary: "The dual problem, convex hulls, kernels and numerical solution."}

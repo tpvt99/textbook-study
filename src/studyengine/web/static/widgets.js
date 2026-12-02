@@ -664,7 +664,66 @@ function psd2(container, params) {
   draw();
 }
 
-const WIDGETS = { segment, "convexity-tester": convexityTester, hull, cone, hyperplane, relint, "norm-ball": normBall, ellipsoid, polyhedron, psd2 };
+// ---------------------------------------------------------------- column picture: Ax = x1 a1 + x2 a2, aiming at b
+function columns(container, params) {
+  let a1 = params.a1 || [1, 1], a2 = params.a2 || [1, -1], b = params.b || [4, 2], x = params.x || [1, 1];
+  const svg = board(container, "Column picture: x1 times column a1 plus x2 times column a2, compared with the target b");
+  const defs = el("defs", {}, svg);
+  const arrow = (id, color) => { const m = el("marker", { id, viewBox: "0 0 10 10", refX: 9, refY: 5, markerWidth: 7, markerHeight: 7, orient: "auto" }, defs);
+    el("path", { d: "M0,0 L10,5 L0,10 Z", fill: color }, m); };
+  arrow("col-a1", "var(--e2)"); arrow("col-a2", "var(--e3)"); arrow("col-ax", "var(--ink)");
+  const span = el("g", {}, svg);
+  const v1 = el("line", { stroke: "var(--e2)", "stroke-width": 3, "marker-end": "url(#col-a1)" }, svg);
+  const v2 = el("line", { stroke: "var(--e3)", "stroke-width": 3, "marker-end": "url(#col-a2)" }, svg);
+  const ax = el("line", { stroke: "var(--ink)", "stroke-width": 1.5, "stroke-dasharray": "5 4", "marker-end": "url(#col-ax)" }, svg);
+  const bdot = el("circle", { r: 15, fill: "none", stroke: "var(--outside)", "stroke-width": 3 }, svg);   // a ring around b's handle
+  const labels = el("g", {}, svg), layer = el("g", {}, svg);
+  const ctl = controls(container);
+  const slider = (k, v) => `<label>${k} = <output>${v.toFixed(1)}</output><input data-k="${k}" type="range" min="-4" max="4" step="0.1" value="${v}"></label>`;
+  ctl.innerHTML = slider("x₁", x[0]) + slider("x₂", x[1]);
+  const ro = readout(container);
+  const places = [];
+  const line = (n, P, Q) => { const A = toPx(P), B = toPx(Q); n.setAttribute("x1", A[0]); n.setAttribute("y1", A[1]); n.setAttribute("x2", B[0]); n.setAttribute("y2", B[1]); };
+  const f1 = (v) => (Math.abs(v) < 0.005 ? 0 : v).toFixed(2);
+  const draw = () => {
+    const p1 = [x[0] * a1[0], x[0] * a1[1]], Axv = [p1[0] + x[1] * a2[0], p1[1] + x[1] * a2[1]];
+    line(v1, [0, 0], p1); line(v2, p1, Axv); line(ax, [0, 0], Axv);
+    const B = toPx(b); bdot.setAttribute("cx", B[0]); bdot.setAttribute("cy", B[1]);
+    span.innerHTML = "";
+    const det = a1[0] * a2[1] - a2[0] * a1[1];
+    if (Math.abs(det) < 1e-6) {   // the columns lie on one line: Ax can only reach that line
+      const d = Math.hypot(...a1) > 1e-9 ? a1 : a2, n = Math.hypot(...d) || 1;
+      if (Math.hypot(...d) > 1e-9) line(el("line", { stroke: "var(--outside-wash)", "stroke-width": 10 }, span), [-20 * d[0] / n, -20 * d[1] / n], [20 * d[0] / n, 20 * d[1] / n]);
+    }
+    labels.innerHTML = "";
+    [[a1, "a₁", "var(--e2)"], [a2, "a₂", "var(--e3)"], [b, "b", "var(--outside)"]].forEach(([q, t, c]) => { const [u, v] = toPx(q);
+      const n = el("text", { x: u + 10, y: v - 10, class: "lbl", fill: c }, labels); n.textContent = t; });
+    places.forEach((f) => f());
+    const outs = ctl.querySelectorAll("output"); outs[0].textContent = x[0].toFixed(1); outs[1].textContent = x[1].toFixed(1);
+    const miss = Math.hypot(Axv[0] - b[0], Axv[1] - b[1]);
+    let msg = `A = [a₁ a₂] = [${f1(a1[0])} ${f1(a2[0])}; ${f1(a1[1])} ${f1(a2[1])}]. Ax = x₁a₁ + x₂a₂ = (${f1(Axv[0])}, ${f1(Axv[1])}); b = (${f1(b[0])}, ${f1(b[1])}). `;
+    if (miss < 0.06) msg += "You've hit b: this x solves Ax = b. ";
+    if (Math.abs(det) >= 1e-6) {
+      const s1 = (b[0] * a2[1] - a2[0] * b[1]) / det, s2 = (a1[0] * b[1] - b[0] * a1[1]) / det;
+      msg += miss < 0.06 ? "" : `Distance to b: ${f1(miss)}. Exactly one x solves it.`;
+      ro.dataset.solution = `${s1},${s2}`;
+    } else {
+      const onLine = Math.abs(a1[0] * b[1] - a1[1] * b[0]) + Math.abs(a2[0] * b[1] - a2[1] * b[0]) < 1e-3 * (1 + Math.hypot(...b));
+      msg += `The columns lie on one line (shaded), so Ax can only reach that line: ${onLine ? "b is on it, so infinitely many x solve Ax = b." : "b is off it, so no x solves Ax = b."}`;
+      ro.dataset.solution = onLine ? "infinite" : "none";
+    }
+    ro.textContent = msg;
+  };
+  places.push(handle(svg, layer, () => a1, (v) => { a1 = v; draw(); }, "column a₁"));
+  places.push(handle(svg, layer, () => a2, (v) => { a2 = v; draw(); }, "column a₂"));
+  places.push(handle(svg, layer, () => b, (v) => { b = v; draw(); }, "target b"));
+  ctl.querySelectorAll("input").forEach((inp) => inp.addEventListener("input", (e) => {
+    const v = +e.target.value; if (e.target.dataset.k === "x₁") x[0] = v; else x[1] = v; draw();
+  }));
+  draw();
+}
+
+const WIDGETS = { segment, "convexity-tester": convexityTester, hull, cone, hyperplane, relint, "norm-ball": normBall, ellipsoid, polyhedron, psd2, columns };
 
 export function mountWidget(container, name, params = {}) {
   const fn = WIDGETS[name];

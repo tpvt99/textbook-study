@@ -72,9 +72,15 @@ PYTHONPATH=src python -m studyengine.static_build --out dist --serve 8770 # buil
 | Setting | Value |
 |---|---|
 | Worker name | `convex-optimization` (must match `name` in `wrangler.jsonc`) |
-| Build command | `pip install pyyaml "pydantic>=2" && PYTHONPATH=src python -m studyengine.static_build --out dist` |
+| Build command | `pip install pyyaml "pydantic>=2" && PYTHONPATH=src python -m studyengine.static_build --out dist --book convex-optimization` |
 | Deploy command | `npx wrangler deploy` |
 | Preview command | `npx wrangler versions upload` |
+
+**One site per book.** Each book is its own Worker built with `--book <slug>`. The second site,
+*Mathematics for Machine Learning*, uses `wrangler.mml.jsonc`: create a Worker named `math-for-ml` from the same repo
+with build command `… static_build --out dist --book mathematics-for-ml` and deploy command
+`npx wrangler deploy --config wrangler.mml.jsonc`. Both bind the same D1 database, so one sync key works on both sites.
+Locally, `uv run study serve` carries every book and shows a book switcher in the menu.
 
 Python comes from `.python-version` (3.12). `wrangler.jsonc` serves `dist/` as a single-page app and sends `/api/*` to
 `worker/index.js`.

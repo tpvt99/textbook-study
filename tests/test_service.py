@@ -113,7 +113,8 @@ def test_plan_roundtrip(service):
     view = service.set_plan({"days": ["MO", "TH"], "start": "06:30", "timezone": "Asia/Ho_Chi_Minh"})
     assert service.plan.days == ["MO", "TH"]
     pv = service.plan_view()
-    assert pv["projection"]["lessons_remaining"] == len(service.book(BOOK).lessons)
+    # the projection covers every book this site carries
+    assert pv["projection"]["lessons_remaining"] == sum(len(b.lessons) for b in service.library.values())
     assert "BEGIN:VEVENT" in service.ics()
 
 

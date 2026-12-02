@@ -15,3 +15,7 @@ They are not a substitute for the books, and no book text or PDF is distributed 
 
 - **Convex Optimization**, Stephen Boyd and Lieven Vandenberghe, Cambridge University Press, 2004.
   The authors provide the book free online: https://web.stanford.edu/~boyd/cvxbook/
+- **Mathematics for Machine Learning**, Marc Peter Deisenroth, A. Aldo Faisal and Cheng Soon Ong, Cambridge University
+  Press, 2020. Free PDF for personal use: https://mml-book.com. The lessons, examples and exercises are written
+  independently; the book's text, figures and exercises are not reproduced. The authors confirmed (December 2026) that
+  a free, non-commercial public study site based on the book is fine.

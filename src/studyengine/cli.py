@@ -60,6 +60,8 @@ def cmd_build_static(repo: Path, args) -> int:
     from .static_build import main as build_main
 
     argv = ["--repo", str(repo), "--out", args.output] + (["--serve", str(args.serve)] if args.serve else [])
+    for slug in args.book or []:
+        argv += ["--book", slug]
     return build_main(argv)
 
 
@@ -91,6 +93,7 @@ def main(argv: list[str] | None = None) -> int:
     bs = sub.add_parser("build-static", help="build the public static site")
     bs.add_argument("-o", "--output", default="dist")
     bs.add_argument("--serve", type=int, metavar="PORT", help="preview the build on this port")
+    bs.add_argument("--book", action="append", metavar="SLUG", help="include only this book (repeatable)")
     args = ap.parse_args(argv)
     repo = find_repo()
     return {"validate": cmd_validate, "serve": cmd_serve, "test": cmd_test, "build-static": cmd_build_static}[args.cmd](repo, args)
