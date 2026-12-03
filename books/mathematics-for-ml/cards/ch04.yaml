@@ -140,3 +140,56 @@ cards:
     back: |
       Repeat $x \leftarrow Ax / \|Ax\|$; for most starts it approaches the eigenvector of the eigenvalue of largest absolute value (if that one is unique).
       PageRank: with $A$ the matrix of click probabilities (columns add up to $1$), the long-run visit probabilities $x^*$ satisfy $Ax^* = x^*$, an eigenvector for $\lambda = 1$.
+
+  - id: cd.cholesky
+    topic: md.cholesky-diag
+    kind: recall
+    front: State the Cholesky factorization. Which matrices have one, and what are the formulas for $l_{jj}$ and $l_{ij}$ ($i > j$)?
+    back: |
+      Every symmetric positive definite $A$ is $A = LL^\top$ with $L$ lower triangular and positive on the diagonal; $L$ is unique.
+      $l_{jj} = \sqrt{a_{jj} - \sum_{k<j} l_{jk}^2}$ and $l_{ij} = \bigl(a_{ij} - \sum_{k<j} l_{ik}l_{jk}\bigr)/l_{jj}$, column by column.
+
+  - id: cd.cholesky-uses
+    topic: md.cholesky-diag
+    kind: why
+    front: Give three uses of the Cholesky factor $L$ of $A$.
+    back: |
+      $\det A = \prod l_{ii}^2$. Solve $Ax = b$ as $Ly = b$, then $L^\top x = y$ (two triangular systems). Sample from a Gaussian with covariance $A$ as $\mu + Lz$.
+      Also: the recipe fails (a square root of a number $\le 0$) exactly when a symmetric $A$ is not positive definite.
+
+  - id: cd.columns
+    topic: md.cholesky-diag
+    kind: why
+    front: Why must the columns of $P$ in $A = PDP^{-1}$ be eigenvectors of $A$?
+    back: |
+      $A = PDP^{-1}$ means $AP = PD$. Column $i$ of $AP$ is $Ap_i$, and column $i$ of $PD$ is $\lambda_i p_i$. So $Ap_i = \lambda_i p_i$, with the eigenvalues in $D$ in the same order.
+
+  - id: cd.when
+    topic: md.cholesky-diag
+    kind: recall
+    front: When can $A \in \mathbf{R}^{n \times n}$ be diagonalized? Name two kinds of matrices that can't, and one kind that always can.
+    back: |
+      Exactly when its eigenvectors form a basis of $\mathbf{R}^n$ (it is not defective). Can't: defective ones like $\begin{bmatrix} 3 & 1 \\ 0 & 3 \end{bmatrix}$, and (over $\mathbf{R}$)
+      rotations without real eigenvalues. Always: symmetric matrices, even as $PDP^\top$ with $P$ orthogonal; also any matrix with $n$ distinct real eigenvalues.
+
+  - id: cd.geometry
+    topic: md.cholesky-diag
+    kind: why
+    front: Describe $Ax = PDP^{-1}x$ as three steps. What does a symmetric matrix do to the unit circle?
+    back: |
+      $P^{-1}$: change to eigen-coordinates. $D$: stretch each coordinate by its eigenvalue. $P$: change back. A symmetric matrix turns the circle into an ellipse whose axes
+      point along the orthonormal eigenvectors, with semi-axes $|\lambda_i|$.
+
+  - id: cd.powers
+    topic: md.cholesky-diag
+    kind: recall
+    front: How do you compute $A^k$, $A^{-1}$ and $\det A$ from $A = PDP^{-1}$?
+    back: |
+      $A^k = PD^kP^{-1}$ (each eigenvalue to the power $k$). $A^{-1} = PD^{-1}P^{-1}$ if no eigenvalue is $0$. $\det A = \det D = \prod \lambda_i$.
+
+  - id: cd.pd-eigen
+    topic: md.cholesky-diag
+    kind: proof
+    front: Prove that a symmetric $A = PDP^\top$ ($P$ orthogonal) with all eigenvalues positive is positive definite.
+    back: |
+      For $x \ne 0$ put $y = P^\top x \ne 0$. Then $x^\top A x = y^\top D y = \sum_i \lambda_i y_i^2 > 0$, since every term is $\ge 0$ and one is $> 0$.

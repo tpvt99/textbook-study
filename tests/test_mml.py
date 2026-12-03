@@ -1715,3 +1715,171 @@ def test_eig2_widget(tmp_path):
             assert r == ["collapse", "x (0.50, 0.00)", "no"], r
         finally:
             b.close()
+
+
+# ---------------------------------------------------------------- md.cholesky-diag
+
+def _chol_or_none(A):
+    A = np.asarray(A, float)
+    if not np.allclose(A, A.T):
+        return None
+    try:
+        return np.linalg.cholesky(A)
+    except np.linalg.LinAlgError:
+        return None
+
+
+def _diagonalizable(A):
+    w, V = np.linalg.eig(np.asarray(A, float))
+    return np.abs(w.imag).max() < 1e-9 and np.linalg.matrix_rank(V, tol=1e-6) == len(A)
+
+
+def test_cd_answer_keys():
+    rng = np.random.default_rng(13)
+    for _ in range(5):                                              # A^3 = P D^3 P^-1
+        P, D = rng.normal(size=(3, 3)), np.diag(rng.normal(size=3))
+        A = P @ D @ np.linalg.inv(P)
+        assert np.allclose(A @ A @ A, P @ D ** 3 @ np.linalg.inv(P))
+    assert q("cd-pre-power").answer == "right"
+    # Cholesky: worked, faded, which
+    assert np.allclose(_chol_or_none([[4, 2], [2, 5]]), [[2, 0], [1, 2]])
+    L = _chol_or_none([[4, 2, -2], [2, 10, 2], [-2, 2, 6]])
+    assert np.allclose(L, [[2, 0, 0], [1, 3, 0], [-1, 1, 2]]) and np.isclose(np.prod(np.diag(L)) ** 2, 144)
+    l32 = {"right": 1, "nosub": 2 / 3, "sign": 1 / 3, "nodiv": 3}
+    assert {k for k, v in l32.items() if np.isclose(v, L[2, 1])} == {q("cd-faded-l32").answer}
+    assert np.isclose(2 / 3, 2 / L[1, 1]) and np.isclose(1 / 3, (2 + (-1)) / 3) and np.isclose(3, 2 - (-1) * 1)
+    mats = {"ex": [[4, 2], [2, 5]], "indef": [[1, 2], [2, 1]], "nonsym": [[2, 1], [0, 2]], "nine": [[9, 3], [3, 2]], "semi": [[1, 1], [1, 1]]}
+    assert {k for k, M in mats.items() if _chol_or_none(M) is not None} == set(q("cd-which").answer)
+    assert np.allclose(_chol_or_none(mats["nine"]), [[3, 0], [1, 1]]) and np.allclose(np.linalg.eigvalsh(mats["indef"]), [-1, 3])
+    # Cholesky recipe = numpy for random SPD, and the general formulas
+    for n in (2, 3, 5):
+        M = rng.normal(size=(n, n)); S = M @ M.T + np.eye(n)
+        Lr = np.zeros((n, n))
+        for j in range(n):
+            Lr[j, j] = np.sqrt(S[j, j] - Lr[j, :j] @ Lr[j, :j])
+            for i in range(j + 1, n):
+                Lr[i, j] = (S[i, j] - Lr[i, :j] @ Lr[j, :j]) / Lr[j, j]
+        assert np.allclose(Lr, np.linalg.cholesky(S)) and np.isclose(np.prod(np.diag(Lr)) ** 2, np.linalg.det(S))
+    # diagonalization
+    A = np.array([[5, -2], [1, 2]], float)
+    P, Pi, D = np.array([[2, 1], [1, 1]], float), np.array([[1, -1], [-1, 2]], float), np.diag([4, 3.])
+    assert np.allclose(P @ Pi, np.eye(2)) and np.allclose(P @ D, [[8, 3], [4, 3]]) and np.allclose(P @ D @ Pi, A)
+    po = {"right": [[1, 2], [1, 1]], "same": [[2, 1], [1, 1]], "transp": [[1, 1], [2, 1]], "inv": [[1, -1], [-1, 2]]}
+    ok = {k for k, M in po.items() if abs(np.linalg.det(M)) > 1e-9 and np.allclose(np.array(M) @ np.diag([3, 4.]) @ np.linalg.inv(M), A)}
+    assert ok == {q("cd-order").answer}
+    dm = {"jordan": [[3, 1], [0, 3]], "tri": [[1, 2], [0, 3]], "sym": [[0, 2], [2, 0]], "rot": [[0, -1], [1, 0]], "scalar": [[2, 0], [0, 2]]}
+    assert {k for k, M in dm.items() if _diagonalizable(M)} == set(q("cd-which-diag").answer)
+    assert np.allclose(np.array(dm["sym"]) @ [1, 1], [2, 2]) and np.allclose(np.array(dm["sym"]) @ [1, -1], [-2, 2])
+    # widget question: semi-axes of A(circle) = singular values = |eigenvalues| for symmetric A
+    S = np.array([[3, 1], [1, 3]], float)
+    r2 = np.sqrt(0.5)
+    Ps = np.array([[r2, -r2], [r2, r2]])
+    assert np.allclose(Ps @ np.diag([4, 2.]) @ Ps.T, S) and np.allclose(Ps.T @ Ps, np.eye(2))
+    assert np.isclose(np.linalg.svd(S, compute_uv=False).max(), q("cd-widget-axis").answer) and np.isclose(np.linalg.det(S), 8)
+    # powers
+    assert np.allclose(np.linalg.matrix_power(A, 3), [[101, -74], [37, -10]]) and np.allclose(P @ np.diag([64, 27.]), [[128, 27], [64, 27]])
+    assert np.isclose(np.linalg.matrix_power(A, 3)[0, 0], q("cd-power").answer)
+    for _ in range(5):
+        P2 = rng.normal(size=(3, 3)); d = rng.uniform(0.5, 2, 3)
+        B = P2 @ np.diag(d) @ np.linalg.inv(P2)
+        assert np.allclose(np.linalg.inv(B), P2 @ np.diag(1 / d) @ np.linalg.inv(P2)) and np.isclose(np.linalg.det(B), np.prod(d))
+        Q, _ = np.linalg.qr(rng.normal(size=(3, 3)))
+        C = Q @ np.diag(d) @ Q.T
+        x = rng.normal(size=3)
+        assert np.isclose(x @ C @ x, np.sum(d * (Q.T @ x) ** 2)) and x @ C @ x > 0
+    # exit quiz
+    E = _chol_or_none([[9, 6], [6, 8]])
+    assert np.allclose(E, [[3, 0], [2, 2]]) and np.isclose(E[1, 1], q("cd-exit-l22").answer)
+    assert np.isclose(np.prod([1, 2, 3]) ** 2, q("cd-exit-det").answer)
+    Pc = np.array([[3, 1], [1, 2.]]); Ac = Pc @ np.diag([5, -1.]) @ np.linalg.inv(Pc)
+    assert np.allclose(Ac @ Pc[:, 1], -Pc[:, 1]) and q("cd-exit-columns").answer == "right"
+    M = np.array([[0.9, 0.5], [0.1, 0.5]])
+    assert np.allclose(M @ [5, 1], [5, 1]) and np.allclose(M @ [1, -1], [0.4, -0.4])
+    Pm = np.array([[5, 1], [1, -1.]])
+    assert np.allclose(np.linalg.inv(Pm), np.array([[1, 1], [1, -5]]) / 6)
+    assert np.isclose(np.linalg.matrix_power(M, 200)[0, 0], q("cd-exit-limit").answer, atol=1e-4)
+    assert _chol_or_none([[1, 2], [2, 1]]) is None and not _diagonalizable([[3, 1], [0, 3]])
+    assert set(q("cd-exit-facts").answer) == {"sym", "inv", "unique"}
+
+
+MISTAKES_CD = {
+    "Cholesky without the subtraction on the diagonal": ("        s = A[j, j] - L[j, :j] @ L[j, :j]", "        s = A[j, j]"),
+    "Cholesky without the subtraction below": ("            L[i, j] = (A[i, j] - L[i, :j] @ L[j, :j]) / L[j, j]", "            L[i, j] = A[i, j] / L[j, j]"),
+    "Cholesky forgets to divide": ("            L[i, j] = (A[i, j] - L[i, :j] @ L[j, :j]) / L[j, j]", "            L[i, j] = A[i, j] - L[i, :j] @ L[j, :j]"),
+    "Cholesky returns the upper factor": ("    return L\n\n\ndef is_positive_definite", "    return L.T\n\n\ndef is_positive_definite"),
+    "semidefinite accepted": ("        if s <= 0:", "        if s < 0:"),
+    "non-symmetric accepted": ("    if A.shape != (n, n) or not np.allclose(A, A.T):", "    if A.shape != (n, n):"),
+    "determinant without the square": ("    return float(np.prod(np.diag(cholesky(A))) ** 2)", "    return float(np.prod(np.diag(cholesky(A))))"),
+    "back substitution with L instead of L^T": ("        x[i] = (y[i] - L[i + 1:, i] @ x[i + 1:]) / L[i, i]", "        x[i] = (y[i] - L[i, i + 1:] @ x[i + 1:]) / L[i, i]"),
+    "solve skips the second system": ("    return x\n\n\ndef sample_gaussian", "    return y\n\n\ndef sample_gaussian"),
+    "samples use L^T z": ("    return mean + Z @ L.T", "    return mean + Z @ L"),
+    "samples use the covariance itself": ("    return mean + Z @ L.T", "    return mean + Z @ np.asarray(cov, dtype=float).T"),
+    # (no "complex eigenvalues accepted" mutation: conjugate eigenvector pairs have equal real parts, so the rank check catches those matrices too)
+    "defective accepted": ("    if np.linalg.matrix_rank(P, tol=1e-6) < A.shape[0]:\n        return None\n", ""),
+    "power with P^T": ("    return P @ np.diag(d ** k) @ np.linalg.inv(P)", "    return P @ np.diag(d ** k) @ P.T"),
+    "power of the entries": ("    return P @ np.diag(d ** k) @ np.linalg.inv(P)", "    return np.asarray(A, dtype=float) ** k"),
+}
+
+
+@pytest.mark.parametrize("label", MISTAKES_CD)
+def test_md03_rejects_mistake(tmp_path, label):
+    ref = (MMLEX / "md03-cholesky-diag" / "solution_reference.py").read_text()
+    old, new = MISTAKES_CD[label]
+    assert ref.count(old) == 1, label
+    (tmp_path / "solution.py").write_text(ref.replace(old, new))
+    with np.errstate(all="ignore"):
+        assert not ex.run(LIB.exercises["md03-cholesky-diag"], tmp_path).all_passed, f"tests accepted a wrong solution ({label})"
+
+
+def test_md03_reference_starter_and_example(tmp_path):
+    d, e = MMLEX / "md03-cholesky-diag", LIB.exercises["md03-cholesky-diag"]
+    for name, ok in [("solution_reference.py", True), ("starter.py", False)]:
+        w = tmp_path / name
+        w.mkdir()
+        (w / "solution.py").write_text((d / name).read_text())
+        r = ex.run(e, w)
+        assert r.all_passed == ok and (ok or r.passed == 0)
+    w = tmp_path / "ex"
+    w.mkdir()
+    (w / "solution.py").write_text((d / "solution_reference.py").read_text())
+    (w / "example.py").write_text(yaml.safe_load((d / "exercise.yaml").read_text())["playground"])
+    out = subprocess.run([sys.executable, "example.py"], cwd=w, capture_output=True, text=True, check=True).stdout
+    for s in ["L for [[4, 2], [2, 5]]: [[2.0, 0.0], [1.0, 2.0]]", "L for the 3 x 3 example: [[2.0, 0.0, 0.0], [1.0, 3.0, 0.0], [-1.0, 1.0, 2.0]]",
+              "det: 144.0", "positive definite? True False False", "solve: [1. 2. 1.]", "sample mean: [ 1. -2.]",
+              "sample covariance: [[4.0, 2.0], [2.0, 5.0]]", "P D P^-1 = [[5.0, -2.0], [1.0, 2.0]]", "A^3 = [[101.0, -74.0], [37.0, -10.0]]",
+              "defective / rotation: None None", "click matrix ^ 50: [[0.8333, 0.8333], [0.1667, 0.1667]]"]:
+        assert s in out, (s, out)
+
+
+@pytest.mark.skipif(CHROME is None, reason="needs Chrome")
+def test_eigdecomp2_widget(tmp_path):
+    out = build(REPO, tmp_path / "dist", [MML])
+    with StaticServer(out) as srv:
+        b = Browser(srv.url + "/t")
+        try:
+            def mount(params):
+                return b.js(f"""(async () => {{ const w = await import('/static/widgets.js'); document.body.innerHTML = '';
+                    const d = document.createElement('div'); document.body.append(d);
+                    w.mountWidget(d, 'eigdecomp2', {json.dumps(params)}); const r = d.querySelector('.readout');
+                    return {{ ...r.dataset, text: r.textContent, disabled: d.querySelector('input[type=range]').disabled }}; }})()""")
+            r = mount({"preset": "sym", "stage": 0})
+            assert r["axes"] == "1,1" and "still a circle" in r["text"] and r["p1"] == "0.71,0.71"
+            r = mount({"preset": "sym", "stage": 1})
+            assert r["p1"] == "1,0" and r["p2"] == "0,1" and r["axes"] == "1,1"
+            r = mount({"preset": "sym", "stage": 2})
+            assert r["axes"] == "4,2" and r["p1"] == "4,0" and r["p2"] == "0,2"
+            r = mount({"preset": "sym", "stage": 3})
+            assert r["axes"] == "4,2" and r["p1"] == "2.83,2.83" and r["p2"] == "−1.41,1.41"
+            r = mount({"preset": "general", "stage": 1})
+            assert r["p1"] == "1,0" and r["p2"] == "0,1" and r["axes"] != "1,1", "P^-1 is not a rotation here"
+            r = mount({"preset": "general", "stage": 3})
+            assert r["p1"] == "8,4" and r["p2"] == "3,3", "A p_i = lambda_i p_i"
+            for k in ("shear", "rotate"):
+                r = mount({"preset": k})
+                assert r["diag"] == "no" and r["disabled"] and "Not diagonalizable" in r["text"]
+            r = b.js("""(() => { const s = document.querySelector('.widget select'); s.value = 'sym'; s.dispatchEvent(new Event('change'));
+                const g = document.querySelector('.widget input[type=range]'); g.value = '2'; g.dispatchEvent(new Event('input'));
+                const r = document.querySelector('.readout'); return [r.dataset.preset, r.dataset.stage, r.dataset.axes, g.disabled]; })()""")
+            assert r == ["sym", "2", "4,2", False], r
+        finally:
+            b.close()

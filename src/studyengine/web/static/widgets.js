@@ -1353,7 +1353,82 @@ function eig2(container, params) {
   draw();
 }
 
-const WIDGETS = { eig2, det2, compress2, rot2, segment, "convexity-tester": convexityTester, hull, cone, hyperplane, relint, "norm-ball": normBall, ellipsoid, polyhedron, psd2, columns, rowops, span2, linmap2, inner2, fninner, proj2 };
+// ---------------------------------------------------------------- eigdecomp2: A = P D P^-1 applied one factor at a time to the unit circle
+const R2 = Math.SQRT1_2;
+const DECOMP_PRESETS = {
+  sym: { name: "symmetric [3 1; 1 3]", A: [[3, 1], [1, 3]], P: [[R2, -R2], [R2, R2]], d: [4, 2] },
+  general: { name: "non-symmetric [5 −2; 1 2]", A: [[5, -2], [1, 2]], P: [[2, 1], [1, 1]], d: [4, 3] },
+  shear: { name: "shear [1 1; 0 1]", A: [[1, 1], [0, 1]], P: null,
+    why: "Not diagonalizable: λ = 1 twice, but the only eigen-direction is e₁. Without two independent eigenvectors there is no P." },
+  rotate: { name: "rotation by 90°", A: [[0, -1], [1, 0]], P: null,
+    why: "Not diagonalizable over the real numbers: a rotation by 90° has no real eigenvalues, so no real eigenvectors to put in P." },
+};
+function eigdecomp2(container, params) {
+  let key = params.preset in DECOMP_PRESETS ? params.preset : "sym", stage = params.stage ?? 0;
+  const svg = board(container, "The unit circle and the eigenvectors p1, p2, transformed by P inverse, then D, then P");
+  const defs = el("defs", {}, svg);
+  const mk = (id, color) => { const m = el("marker", { id, viewBox: "0 0 10 10", refX: 9, refY: 5, markerWidth: 7, markerHeight: 7, orient: "auto" }, defs);
+    el("path", { d: "M0,0 L10,5 L0,10 Z", fill: color }, m); };
+  mk("ed-1", "var(--e2)"); mk("ed-2", "var(--e3)");
+  const target = el("path", { fill: "none", stroke: "var(--graphite)", "stroke-width": 1.2, "stroke-dasharray": "4 5" }, svg);
+  const shape = el("path", { fill: "var(--inside)", "fill-opacity": 0.15, stroke: "var(--inside)", "stroke-width": 2 }, svg);
+  const v1 = el("line", { stroke: "var(--e2)", "stroke-width": 3, "marker-end": "url(#ed-1)" }, svg);
+  const v2 = el("line", { stroke: "var(--e3)", "stroke-width": 3, "marker-end": "url(#ed-2)" }, svg);
+  const labels = el("g", {}, svg);
+  const ctl = controls(container);
+  ctl.innerHTML = `<label>map: <select>${Object.entries(DECOMP_PRESETS).map(([k, p]) => `<option value="${k}">${p.name}</option>`).join("")}</select></label>`
+    + `<label>step: <output></output><input type="range" min="0" max="3" step="1"></label>`;
+  const sel = ctl.querySelector("select"), rng = ctl.querySelector("input");
+  sel.value = key; rng.value = stage;
+  const ro = readout(container);
+  const seg = (n, P, Q) => { const S = toPx(P), T = toPx(Q); n.setAttribute("x1", S[0]); n.setAttribute("y1", S[1]); n.setAttribute("x2", T[0]); n.setAttribute("y2", T[1]); };
+  const f = (v) => { const r = Math.round(v * 100) / 100; return String(Math.abs(r) < 0.005 ? 0 : r).replace("-", "−"); };
+  const mul = (M, N) => [[M[0][0] * N[0][0] + M[0][1] * N[1][0], M[0][0] * N[0][1] + M[0][1] * N[1][1]],
+                         [M[1][0] * N[0][0] + M[1][1] * N[1][0], M[1][0] * N[0][1] + M[1][1] * N[1][1]]];
+  const app = (M, v) => [M[0][0] * v[0] + M[0][1] * v[1], M[1][0] * v[0] + M[1][1] * v[1]];
+  const inv = (M) => { const d = M[0][0] * M[1][1] - M[0][1] * M[1][0]; return [[M[1][1] / d, -M[0][1] / d], [-M[1][0] / d, M[0][0] / d]]; };
+  const curve = (M) => { let d = ""; for (let k = 0; k <= 96; k++) { const t = 2 * Math.PI * k / 96, P = toPx(app(M, [Math.cos(t), Math.sin(t)]));
+    d += (k ? " L" : "M") + P[0].toFixed(1) + "," + P[1].toFixed(1); } return d + " Z"; };
+  const axes = (M) => { const a = M[0][0] ** 2 + M[1][0] ** 2, b = M[0][0] * M[0][1] + M[1][0] * M[1][1], c = M[0][1] ** 2 + M[1][1] ** 2;   // sqrt of eig(M^T M)
+    const m = (a + c) / 2, r = Math.sqrt(((a - c) / 2) ** 2 + b * b); return [Math.sqrt(m + r), Math.sqrt(Math.max(m - r, 0))]; };
+  const STEPS = ["Start: the unit circle and the eigenvectors p₁, p₂ (the columns of P).",
+    "Step 1, P⁻¹: change to the eigenbasis. p₁ and p₂ land on e₁ and e₂.",
+    "Step 2, D: stretch along the axes by the eigenvalues.",
+    "Step 3, P: change back. The result is A applied to the circle (dashed)."];
+  const draw = () => {
+    const pr = DECOMP_PRESETS[key];
+    target.setAttribute("d", curve(pr.A));
+    rng.disabled = !pr.P;
+    labels.innerHTML = "";
+    if (!pr.P) {
+      shape.setAttribute("d", curve(pr.A)); v1.setAttribute("display", "none"); v2.setAttribute("display", "none");
+      ctl.querySelector("output").textContent = "–";
+      ro.textContent = `A = [${f(pr.A[0][0])} ${f(pr.A[0][1])}; ${f(pr.A[1][0])} ${f(pr.A[1][1])}]. ${pr.why} The shaded shape is A applied to the unit circle.`;
+      ro.dataset.stage = ""; ro.dataset.axes = ""; ro.dataset.preset = key; ro.dataset.diag = "no";
+      return;
+    }
+    v1.setAttribute("display", "inline"); v2.setAttribute("display", "inline");
+    const P = pr.P, Pi = inv(P), D = [[pr.d[0], 0], [0, pr.d[1]]];
+    const M = [[[1, 0], [0, 1]], Pi, mul(D, Pi), mul(P, mul(D, Pi))][stage];
+    shape.setAttribute("d", curve(M));
+    const p1 = [P[0][0], P[1][0]], p2 = [P[0][1], P[1][1]], q1 = app(M, p1), q2 = app(M, p2);
+    seg(v1, [0, 0], q1); seg(v2, [0, 0], q2);
+    [[q1, stage === 0 ? "p₁" : "", "var(--e2)"], [q2, stage === 0 ? "p₂" : "", "var(--e3)"]].forEach(([q, t, c]) => { if (!t) return; const [u, v] = toPx(q);
+      const n = el("text", { x: Math.min(u + 12, SIZE - 24), y: Math.max(v - 12, 16), class: "lbl", fill: c }, labels); n.textContent = t; });
+    ctl.querySelector("output").textContent = String(stage);
+    const [a, b] = axes(M);
+    ro.textContent = `A = PDP⁻¹ with P = [${f(P[0][0])} ${f(P[0][1])}; ${f(P[1][0])} ${f(P[1][1])}], D = diag(${f(pr.d[0])}, ${f(pr.d[1])}). ${STEPS[stage]} `
+      + (Math.abs(a - b) < 1e-9 ? `The shape is still a circle of radius ${f(a)}.` : `The circle is now an ellipse with semi-axes ${f(a)} and ${f(b)}.`)
+      + ` p₁ ↦ (${f(q1[0])}, ${f(q1[1])}), p₂ ↦ (${f(q2[0])}, ${f(q2[1])}).`;
+    ro.dataset.stage = String(stage); ro.dataset.axes = `${f(a)},${f(b)}`; ro.dataset.preset = key; ro.dataset.diag = "yes";
+    ro.dataset.p1 = `${f(q1[0])},${f(q1[1])}`; ro.dataset.p2 = `${f(q2[0])},${f(q2[1])}`;
+  };
+  sel.addEventListener("change", () => { key = sel.value; draw(); });
+  rng.addEventListener("input", () => { stage = +rng.value; draw(); });
+  draw();
+}
+
+const WIDGETS = { eigdecomp2, eig2, det2, compress2, rot2, segment, "convexity-tester": convexityTester, hull, cone, hyperplane, relint, "norm-ball": normBall, ellipsoid, polyhedron, psd2, columns, rowops, span2, linmap2, inner2, fninner, proj2 };
 
 export function mountWidget(container, name, params = {}) {
   const fn = WIDGETS[name];
