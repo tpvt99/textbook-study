@@ -15,6 +15,7 @@
   <script type="module" src="/static/app.js"></script>
 </head>
 <body>
+  <script>try { var t = localStorage.getItem("textbook-study-theme"); if (t && !document.body.dataset.bookTheme) document.body.dataset.bookTheme = t; } catch (e) {}</script>
   <a class="skip" href="#main">Skip to content</a>
   <div class="shell">
     <nav class="rail" aria-label="Main">

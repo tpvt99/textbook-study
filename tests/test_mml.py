@@ -701,3 +701,18 @@ def test_linmap2_widget(tmp_path):
             assert mount("[[0, 0], [0, 0]]").startswith("0|")
         finally:
             b.close()
+
+
+def test_one_book_site_has_its_look_before_any_script_runs(tmp_path):
+    """No flash of the convex (Atlas) look: a one-book build writes the theme, icon, fonts, title and brand into index.html."""
+    html = (build(REPO, tmp_path / "mml", [MML]) / "index.html").read_text()
+    assert '<body data-book-theme="typeset">' in html
+    assert 'rel="icon" type="image/svg+xml" href="/static/icon-typeset.svg"' in html and "STIX+Two+Text" in html
+    assert "<title>Mathematics for Machine Learning</title>" in html
+    brand = html.split('<a class="brand"')[1].split("</a>")[0]
+    assert "icon-typeset.svg" in brand and "<polygon" not in brand, "the convex gradient mark is gone"
+    assert (tmp_path / "mml" / "favicon.ico").read_bytes() == (REPO / "src/studyengine/web/static/icon-typeset.svg").read_bytes()
+    cvx = (build(REPO, tmp_path / "cvx", ["convex-optimization"]) / "index.html").read_text()
+    assert "<body>" in cvx and "<polygon" in cvx and "data-book-theme=" not in cvx.split("<body")[1].split(">")[0]
+    both = (build(REPO, tmp_path / "both") / "index.html").read_text()
+    assert "<body>" in both and "textbook-study-theme" in both, "multi-book: the remembered theme is applied before paint"

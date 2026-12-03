@@ -21,6 +21,7 @@ const theme = () => document.body.dataset.bookTheme || "atlas";
 function applyTheme(b) {
   const t = THEME_ICON[b.theme] ? b.theme : "atlas";
   document.body.dataset.bookTheme = t;
+  try { localStorage.setItem("textbook-study-theme", t); } catch { /* storage blocked */ }
   document.querySelector('link[rel="icon"]')?.setAttribute("href", THEME_ICON[t]);
   if (THEME_FONTS[t] && !document.querySelector(`link[data-theme-fonts="${t}"]`)) {
     const l = document.createElement("link");

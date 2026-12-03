@@ -57,6 +57,32 @@ def library_json(repo: Path, only: list[str] | None = None) -> dict:
             "chat_tutor_rules": chat.read_text(encoding="utf-8") if chat.is_file() else rules}
 
 
+# The look of a one-book site, written into index.html so the first paint already has it (app.js applyTheme does
+# the same at runtime; keep the two in step).
+THEME_ICON = {"atlas": "icon.svg", "typeset": "icon-typeset.svg"}
+THEME_FONTS = {"typeset": "https://fonts.googleapis.com/css2?family=STIX+Two+Text:ital,wght@0,400;0,600;1,400;1,600"
+                          "&family=Source+Sans+3:wght@400;500;600;700&display=swap"}
+
+
+def themed_index(index: str, book) -> str:
+    import html
+    import re
+    t = book.theme if book.theme in THEME_ICON else "atlas"
+    index = index.replace("<title>Study</title>", f"<title>{html.escape(book.title)}</title>", 1)
+    if t == "atlas":
+        return index
+    index = index.replace("<body>", f'<body data-book-theme="{t}">', 1)
+    index = index.replace('href="/static/icon.svg"', f'href="/static/{THEME_ICON[t]}"', 1)
+    if t in THEME_FONTS:
+        index = index.replace("</head>", f'  <link rel="stylesheet" href="{THEME_FONTS[t]}" data-theme-fonts="{t}">\n</head>', 1)
+    brand = (f'<img src="/static/{THEME_ICON[t]}" alt="" width="30" height="30">'
+             f'<span class="brand-name">{html.escape(book.title)}</span>')
+    new, n = re.subn(r'(<a class="brand"[^>]*>).*?(</a>)', lambda m: m.group(1) + brand + m.group(2), index, count=1, flags=re.S)
+    if n != 1:
+        raise SystemExit("index.html no longer has the brand link; update static_build.themed_index")
+    return new
+
+
 def build(repo: Path, out: Path, only: list[str] | None = None) -> Path:
     if out.exists():
         shutil.rmtree(out)
@@ -64,11 +90,16 @@ def build(repo: Path, out: Path, only: list[str] | None = None) -> Path:
     index = (STATIC / "index.html").read_text(encoding="utf-8")
     if APP_TAG not in index:
         raise SystemExit("index.html no longer loads /static/app.js the expected way; update static_build.APP_TAG")
-    (out / "index.html").write_text(index.replace(APP_TAG, STATIC_FLAG + APP_TAG), encoding="utf-8")
+    index = index.replace(APP_TAG, STATIC_FLAG + APP_TAG)
+    books = _select(load_library(repo / "books"), only)
+    theme = next(iter(books.values())).book.theme if len(books) == 1 else "atlas"
+    if len(books) == 1:
+        index = themed_index(index, next(iter(books.values())).book)
+    (out / "index.html").write_text(index, encoding="utf-8")
     # Cloudflare reads _headers: browsers must revalidate every file, so a new app.js is never paired with a
     # cached old module it imports (unchanged files still answer 304, so this costs almost nothing).
     (out / "_headers").write_text("/*\n  Cache-Control: no-cache\n", encoding="utf-8")
-    (out / "favicon.ico").write_bytes((STATIC / "icon.svg").read_bytes())  # browsers that ask for /favicon.ico
+    (out / "favicon.ico").write_bytes((STATIC / THEME_ICON.get(theme, "icon.svg")).read_bytes())  # browsers that ask for /favicon.ico
     data = out / "data"
     data.mkdir(parents=True)
     lib = library_json(repo, only)
