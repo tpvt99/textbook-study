@@ -1,0 +1,86 @@
+# Chapter 3 review cards. A card enters the FSRS schedule when its topic's exit quiz is taken.
+# kinds: recall (state it), why (explain it), proof (prove it on paper, then compare)
+cards:
+  - id: ni.norm-rules
+    topic: ag.norms-inner
+    kind: recall
+    front: State the three rules a norm $\|\cdot\|$ must satisfy.
+    back: |
+      Absolutely homogeneous: $\|\lambda x\| = |\lambda|\,\|x\|$. Triangle inequality: $\|x + y\| \le \|x\| + \|y\|$. Positive definite: $\|x\| \ge 0$, and $\|x\| = 0$ only for $x = 0$.
+
+  - id: ni.l1-l2
+    topic: ag.norms-inner
+    kind: recall
+    front: Define the ℓ1 and ℓ2 norms on $\mathbf{R}^n$, and sketch their unit "circles" in $\mathbf{R}^2$.
+    back: |
+      $\|x\|_1 = \sum_i |x_i|$ (a diamond with corners $(\pm1, 0)$, $(0, \pm1)$); $\|x\|_2 = \sqrt{x^\top x}$ (the round circle). For $(3, -4)$: $7$ and $5$.
+
+  - id: ni.inner-def
+    topic: ag.norms-inner
+    kind: recall
+    front: What three properties make a function $\langle x, y\rangle$ an inner product? What does that mean for $x^\top A y$ on $\mathbf{R}^n$?
+    back: |
+      Bilinear, symmetric, positive definite ($\langle x, x\rangle > 0$ for $x \ne 0$). $x^\top A y$ is an inner product exactly when $A$ is symmetric and
+      positive definite: $A = A^\top$ and $x^\top A x > 0$ for all $x \ne 0$.
+
+  - id: ni.diag-not-enough
+    topic: ag.norms-inner
+    kind: why
+    front: $A = \begin{bmatrix} 1 & 2 \\ 2 & 3 \end{bmatrix}$ is symmetric with a positive diagonal. Why is $x^\top A y$ still not an inner product?
+    back: |
+      $x^\top A x = (x_1 + 2x_2)^2 - x_2^2$, which is $-1$ at $x = (-2, 1)$. Positive definiteness needs $x^\top A x > 0$ for **every** $x \ne 0$; a
+      positive diagonal only checks the directions $e_1, e_2$.
+
+  - id: ni.lengths-angles
+    topic: ag.norms-inner
+    kind: recall
+    front: Given an inner product, how are length, distance and angle defined? What guarantees the angle exists?
+    back: |
+      $\|x\| = \sqrt{\langle x, x\rangle}$, $d(x, y) = \|x - y\|$, and $\cos\omega = \dfrac{\langle x, y\rangle}{\|x\|\,\|y\|}$ with $\omega \in [0, \pi]$. Cauchy–Schwarz,
+      $|\langle x, y\rangle| \le \|x\|\,\|y\|$, puts the quotient in $[-1, 1]$.
+
+  - id: ni.orth-depends
+    topic: ag.norms-inner
+    kind: why
+    front: Give an example showing that orthogonality depends on the inner product.
+    back: |
+      $x = (1, 1)$ and $y = (-1, 1)$: $x^\top y = 0$, but with $\langle x, y\rangle = x^\top \mathrm{diag}(1, 3)\, y$ we get $-1 + 3 = 2 \ne 0$ (the angle is $60°$).
+
+  - id: ni.orth-matrix
+    topic: ag.norms-inner
+    kind: proof
+    front: $Q$ is an orthogonal matrix. Prove that it keeps dot products, $(Qx)^\top(Qy) = x^\top y$, and conclude that it keeps lengths and angles.
+    back: |
+      $(Qx)^\top(Qy) = x^\top Q^\top Q y = x^\top I y = x^\top y$, since $Q^\top Q = I$ (orthonormal columns). With $y = x$, $\|Qx\| = \|x\|$; then the cosine
+      $\dfrac{(Qx)^\top(Qy)}{\|Qx\|\|Qy\|}$ equals $\dfrac{x^\top y}{\|x\|\|y\|}$.
+
+  - id: or.onb-coords
+    topic: ag.orthogonality
+    kind: proof
+    front: Show that in an orthonormal basis $(b_1, \dots, b_n)$ the coordinates of $x$ are $\alpha_i = \langle x, b_i\rangle$. What changes for an orthogonal basis?
+    back: |
+      Write $x = \sum_j \alpha_j b_j$. Then $\langle x, b_i\rangle = \sum_j \alpha_j \langle b_j, b_i\rangle = \alpha_i$, because $\langle b_j, b_i\rangle$ is $1$ for $j = i$ and $0$ otherwise.
+      For an orthogonal basis $\langle b_i, b_i\rangle$ need not be $1$, so $\alpha_i = \langle x, b_i\rangle / \langle b_i, b_i\rangle$.
+
+  - id: or.complement
+    topic: ag.orthogonality
+    kind: recall
+    front: Define $U^\perp$. What are its dimension and its intersection with $U$, and how do you compute it in $\mathbf{R}^D$?
+    back: |
+      All vectors orthogonal to every vector of $U$. $\dim U^\perp = D - \dim U$ and $U \cap U^\perp = \{0\}$. Put a spanning set of $U$ into the rows of a
+      matrix; $U^\perp$ is its kernel.
+
+  - id: or.normal
+    topic: ag.orthogonality
+    kind: why
+    front: Why can a plane through $0$ in $\mathbf{R}^3$ be written as one equation $w^\top x = 0$?
+    back: |
+      Its orthogonal complement has dimension $3 - 2 = 1$, spanned by the normal vector $w$. Since $\dim U^\perp = 1$ and $U$ is exactly the set of vectors
+      orthogonal to $U^\perp$, the plane is $\{x : w^\top x = 0\}$. Example: $\operatorname{span}[(1, 1, 1), (1, 0, -1)] = \{x : x_1 - 2x_2 + x_3 = 0\}$.
+
+  - id: or.functions
+    topic: ag.orthogonality
+    kind: why
+    front: Define the inner product of two functions on $[a, b]$. Why are $\sin$ and $\cos$ orthogonal on $[-\pi, \pi]$?
+    back: |
+      $\langle u, v\rangle = \int_a^b u(x)v(x)\,dx$. $\sin x\cos x$ is odd (odd times even), and an odd function integrates to $0$ over $[-\pi, \pi]$.

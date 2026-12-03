@@ -1,0 +1,424 @@
+topic: ag.norms-inner
+title: Norms, inner products, lengths and angles
+minutes: 65
+objectives:
+  - State the three rules of a norm, and compute the Manhattan (ℓ1) and Euclidean (ℓ2) norms.
+  - Decide whether a formula $\langle x, y\rangle = x^\top A y$ is an inner product, using symmetry and positive definiteness.
+  - Compute lengths, distances and angles from an inner product, and see that they change when the inner product changes.
+  - Recognize orthogonal matrices and explain why they keep lengths and angles.
+
+steps:
+  # ------------------------------------------------------------------ 1. guess first
+  - id: pre
+    type: prequestion
+    title: Before we start, a guess
+    question:
+      id: ni-pre-orth
+      kind: mcq
+      prompt: |
+        $x = (1, 1)$ and $y = (-1, 1)$ are perpendicular: $x^\top y = -1 + 1 = 0$. Without moving either vector, could they **stop**
+        being perpendicular?
+      options:
+        - {id: never, text: "No. Perpendicular is a fact about the two arrows."}
+        - {id: measure, text: "Yes, if we change how we measure lengths and angles."}
+        - {id: rotate, text: "Only if we rotate the plane."}
+      answer: measure
+      hints:
+        - "Where does the number $x^\\top y$ come from? Is it the only sensible choice?"
+      explanation: |
+        Yes. "Perpendicular" means the **inner product** of the two vectors is $0$, and the dot product is only one of many
+        inner products. With another one, the same two arrows can meet at $60°$. This lesson shows how.
+
+  # ------------------------------------------------------------------ 2. norms
+  - id: norms
+    type: read
+    title: Norms measure length
+    pages: [71, 72]
+    notes:
+      - "The unit 'circle' $\\{x : \\|x\\| = 1\\}$ of a norm shows its shape: a diamond for ℓ1, a round circle for ℓ2."
+      - "In machine learning both appear all the time, for example as penalties on the size of a model's weights."
+    body: |
+      A **norm** on a vector space $V$ gives every vector $x$ a length $\|x\| \in \mathbf{R}$, following three rules. For all
+      $x, y \in V$ and $\lambda \in \mathbf{R}$:
+
+      - **Absolutely homogeneous:** $\|\lambda x\| = |\lambda|\,\|x\|$. Doubling a vector doubles its length, and flipping it changes nothing.
+      - **Triangle inequality:** $\|x + y\| \le \|x\| + \|y\|$. One side of a triangle is never longer than the other two together.
+      - **Positive definite:** $\|x\| \ge 0$, and $\|x\| = 0$ only for $x = 0$.
+
+      Two norms on $\mathbf{R}^n$ matter most:
+
+      $$\|x\|_1 = \sum_{i=1}^n |x_i| \quad \text{(Manhattan, or } \ell_1 \text{)}, \qquad \|x\|_2 = \sqrt{\sum_{i=1}^n x_i^2} = \sqrt{x^\top x} \quad \text{(Euclidean, or } \ell_2 \text{)}.$$
+
+      The Manhattan norm counts the distance walked along a street grid: along each axis in turn. The Euclidean norm is the
+      straight-line length. For $x = (3, -4)$: $\|x\|_1 = 3 + 4 = 7$ but $\|x\|_2 = \sqrt{9 + 16} = 5$.
+
+      The set of vectors with norm $1$ shows the difference. In $\mathbf{R}^2$, $\|x\|_1 = 1$ is a diamond with corners at $(\pm 1, 0)$ and
+      $(0, \pm 1)$; $\|x\|_2 = 1$ is the usual circle. From now on, **$\|x\|$ means the Euclidean norm** unless we say otherwise.
+
+  - id: norm-numbers
+    type: question
+    title: Two lengths of one vector
+    question:
+      id: ni-l2
+      kind: numeric
+      prompt: For $x = (2, -3, 6)$, $\|x\|_1 = 11$. What is $\|x\|_2$?
+      answer: 7
+      tolerance: 0.000001
+      hints:
+        - "Square the entries, add them, take the square root."
+      explanation: $\|x\|_2 = \sqrt{4 + 9 + 36} = \sqrt{49} = 7$. The straight-line length is shorter than the grid walk of $11$.
+
+  - id: which-norms
+    type: question
+    title: Which are norms?
+    question:
+      id: ni-which-norms
+      kind: multi
+      prompt: Which of these functions on $\mathbf{R}^2$ are norms? (Select all that apply.)
+      options:
+        - {id: double, text: "$f(x) = 2\\|x\\|_2$"}
+        - {id: sum, text: "$f(x) = x_1 + x_2$"}
+        - {id: first, text: "$f(x) = |x_1|$"}
+        - {id: square, text: "$f(x) = \\|x\\|_2^2 = x_1^2 + x_2^2$"}
+        - {id: mix, text: "$f(x) = |x_1| + 3|x_2|$"}
+      answer: [double, mix]
+      hints:
+        - "Test each rule with a small example: a negative vector, a doubled vector, a nonzero vector with value $0$."
+      explanation: |
+        - **Norm:** each rule for $\|\cdot\|_2$ survives multiplying by $2$.
+        - **Not a norm:** $f(-1, 0) = -1 < 0$.
+        - **Not a norm:** $f(0, 1) = 0$ for a nonzero vector, so it is not positive definite.
+        - **Not a norm:** $f(2x) = 4f(x)$, not $2f(x)$, so it is not absolutely homogeneous. (Its square root, $\|x\|_2$, is a norm.)
+        - **Norm:** a weighted ℓ1 norm. All three rules hold because they hold for each $|x_i|$ and the weights are positive.
+
+  # ------------------------------------------------------------------ 3. inner products
+  - id: inner
+    type: read
+    title: Inner products
+    pages: [72, 74]
+    notes:
+      - "An inner product is a machine that takes two vectors and returns a number. Lengths and angles come out of it."
+      - "Symmetric alone is not enough, and positive diagonal entries are not enough either. You need $x^\\top A x > 0$ for **every** $x \\ne 0$."
+    body: |
+      The **dot product** $x^\top y = \sum_i x_i y_i$ is the inner product you already know. In general, an **inner product** on $V$ is a
+      function $\langle x, y\rangle$ of two vectors that is
+
+      - **bilinear:** linear in each argument, e.g. $\langle \lambda x + \psi y, z\rangle = \lambda\langle x, z\rangle + \psi\langle y, z\rangle$, and the same in the second slot;
+      - **symmetric:** $\langle x, y\rangle = \langle y, x\rangle$;
+      - **positive definite:** $\langle x, x\rangle > 0$ for every $x \ne 0$ (and $\langle 0, 0\rangle = 0$).
+
+      $V$ together with an inner product is an **inner product space**; with the dot product on $\mathbf{R}^n$ it is a **Euclidean vector space**.
+
+      **Every inner product is a matrix.** Pick a basis $(b_1, \dots, b_n)$ and write $x$ and $y$ in coordinates $\hat x$, $\hat y$. By
+      bilinearity, $\langle x, y\rangle = \hat x^\top A\,\hat y$ with $A_{ij} = \langle b_i, b_j\rangle$. Symmetry of the inner product makes $A$
+      symmetric, and positive definiteness gives $\hat x^\top A \hat x > 0$ for all $\hat x \ne 0$.
+
+      A symmetric $A \in \mathbf{R}^{n \times n}$ with $x^\top A x > 0$ for all $x \ne 0$ is called **symmetric, positive definite** (or just
+      positive definite). If only $x^\top A x \ge 0$ holds, it is **positive semidefinite**. The converse also holds: $\langle x, y\rangle$ is an inner
+      product **if and only if** it equals $\hat x^\top A \hat y$ for a symmetric, positive definite $A$. In $\mathbf{R}^n$ with the standard basis,
+      coordinates are just the entries, so the inner products on $\mathbf{R}^n$ are exactly $x^\top A y$ with such an $A$; $A = I$ gives the dot product.
+
+      Two consequences of positive definiteness: $Ax \ne 0$ whenever $x \ne 0$ (since $x^\top A x > 0$), so the kernel of $A$ is $\{0\}$; and every
+      diagonal entry is positive, since $a_{ii} = e_i^\top A e_i > 0$.
+
+  - id: inner-worked
+    type: worked_example
+    title: "Worked example: is it an inner product?"
+    problem: |
+      Is $\langle x, y\rangle = 2x_1y_1 + x_1y_2 + x_2y_1 + x_2y_2$ an inner product on $\mathbf{R}^2$?
+    lines:
+      - text: "Read off the matrix: the coefficient of $x_iy_j$ is $a_{ij}$, so $\\langle x, y\\rangle = x^\\top A y$ with $A = \\begin{bmatrix} 2 & 1 \\\\ 1 & 1 \\end{bmatrix}$."
+        why: Why does the $x_1y_2$ term go to position $(1, 2)$ and not $(2, 1)$?
+      - text: "$A$ is symmetric ($a_{12} = a_{21} = 1$), and the formula is bilinear because it is $x^\\top A y$."
+      - text: "Positive definite? $x^\\top A x = 2x_1^2 + 2x_1x_2 + x_2^2 = x_1^2 + (x_1 + x_2)^2$."
+        why: Expand $x_1^2 + (x_1 + x_2)^2$ to check this.
+      - text: "A sum of two squares is $\\ge 0$, and it is $0$ only if $x_1 = 0$ and $x_1 + x_2 = 0$, i.e. $x = 0$. So yes, it is an inner product. ∎"
+
+  - id: inner-faded
+    type: faded_example
+    title: "Your turn, with scaffolding: one that fails"
+    problem: |
+      Is $\langle x, y\rangle = x^\top A y$ with $A = \begin{bmatrix} 1 & 2 \\ 2 & 3 \end{bmatrix}$ an inner product on $\mathbf{R}^2$?
+    lines:
+      - text: "Symmetric: yes. Diagonal entries $1$ and $3$: both positive. That looks hopeful, but it is not the test."
+      - text: "Complete the square: $x^\\top A x = x_1^2 + 4x_1x_2 + 3x_2^2 = (x_1 + 2x_2)^2 - x_2^2$."
+        question:
+          id: ni-faded-witness
+          kind: mcq
+          prompt: Which vector proves that this is **not** an inner product?
+          options:
+            - {id: right, text: "$x = (-2, 1)$"}
+            - {id: e1, text: "$x = (1, 0)$"}
+            - {id: e2, text: "$x = (0, 1)$"}
+            - {id: ones, text: "$x = (1, 1)$"}
+          answer: right
+          hints:
+            - "Make the square $(x_1 + 2x_2)^2$ vanish while $x_2 \\ne 0$."
+          explanation: |
+            $x = (-2, 1)$ gives $(-2 + 2)^2 - 1 = -1 < 0$: a nonzero vector with negative "squared length". The others give
+            $1$, $3$ and $8$, all positive, so they prove nothing. One counterexample is enough to fail; passing examples never prove success.
+      - text: "So $A$ is symmetric but not positive definite, and $x^\\top A y$ is not an inner product. ∎"
+        why: "Why can't a matrix with $x^\\top A x < 0$ for some $x$ define lengths?"
+
+  - id: symmetry-check
+    type: question
+    title: Positive is not enough
+    question:
+      id: ni-nonsym
+      kind: mcq
+      prompt: |
+        Let $A = \begin{bmatrix} 1 & 1 \\ 0 & 1 \end{bmatrix}$. Then $x^\top A x = x_1^2 + x_1x_2 + x_2^2 > 0$ for every $x \ne 0$. Is $\langle x, y\rangle = x^\top A y$ an
+        inner product on $\mathbf{R}^2$?
+      options:
+        - {id: no-sym, text: "No: $\\langle e_1, e_2\\rangle = 1$ but $\\langle e_2, e_1\\rangle = 0$."}
+        - {id: pos, text: "Yes: it is bilinear and $x^\\top A x > 0$ for all $x \\ne 0$."}
+        - {id: no-zero, text: "No: $A$ has a zero entry."}
+      answer: no-sym
+      hints:
+        - "Check the three rules one by one. Compute $e_1^\\top A e_2$ and $e_2^\\top A e_1$."
+      explanation: |
+        An inner product must be **symmetric**, and $e_1^\top A e_2 = a_{12} = 1 \ne 0 = a_{21} = e_2^\top A e_1$. Positivity alone doesn't make an inner
+        product. Zero entries are harmless: the identity matrix has them too.
+
+  # ------------------------------------------------------------------ 4. lengths and distances
+  - id: lengths
+    type: read
+    title: Lengths and distances from an inner product
+    pages: [75, 76]
+    notes:
+      - "Inner product → norm → distance. Each step needs only the one before it."
+      - "Large inner product = similar vectors; small distance = similar vectors. They point in opposite directions."
+    body: |
+      Every inner product gives a norm, the **induced norm**:
+
+      $$\|x\| = \sqrt{\langle x, x\rangle}.$$
+
+      With the dot product this is the Euclidean norm. Not every norm arises this way: the Manhattan norm is not induced by any
+      inner product.
+
+      **Cauchy–Schwarz inequality.** For the induced norm of any inner product,
+
+      $$|\langle x, y\rangle| \le \|x\|\,\|y\| .$$
+
+      The **distance** between $x$ and $y$ is the length of their difference, $d(x, y) = \|x - y\| = \sqrt{\langle x - y,\ x - y\rangle}$; with the
+      dot product it is the **Euclidean distance**. The function $d$ is a **metric**: for all $x, y, z$,
+
+      1. $d(x, y) \ge 0$, and $d(x, y) = 0$ only when $x = y$;
+      2. $d(x, y) = d(y, x)$;
+      3. $d(x, z) \le d(x, y) + d(y, z)$ (the triangle inequality).
+
+      A distance only needs a norm, not an inner product. When it does come from an inner product, changing the inner product
+      changes the distances. Note the opposite directions: two very similar vectors have a **large** inner product but a **small**
+      distance.
+
+  - id: distance-check
+    type: question
+    title: A distance under another inner product
+    question:
+      id: ni-distance
+      kind: numeric
+      prompt: |
+        Use $\langle x, y\rangle = x^\top A y$ with $A = \begin{bmatrix} 2 & 1 \\ 1 & 1 \end{bmatrix}$ (the inner product from the worked example). For $x = (2, 1)$
+        and $y = (1, -1)$, what is $d(x, y)^2$?
+      answer: 10
+      tolerance: 0.000001
+      hints:
+        - "First $x - y$. Then $\\langle x - y, x - y\\rangle = (x - y)^\\top A (x - y)$."
+      explanation: |
+        $x - y = (1, 2)$, and $(1, 2)\,A\,(1, 2)^\top = 2 \cdot 1 + 2 \cdot 1 \cdot 2 + 1 \cdot 4 = 10$, so $d = \sqrt{10}$. With the dot product the same
+        two points are only $\sqrt{1 + 4} = \sqrt 5$ apart.
+
+  - id: cs-proof
+    type: question
+    title: "Prove it yourself: Cauchy–Schwarz at work"
+    question:
+      id: ni-cs-proof
+      kind: proof
+      prompt: |
+        Use the Cauchy–Schwarz inequality for the dot product on $\mathbf{R}^n$ to prove that for any real numbers $a_1, \dots, a_n$,
+        $$(a_1 + a_2 + \cdots + a_n)^2 \le n\,(a_1^2 + a_2^2 + \cdots + a_n^2).$$
+      rubric:
+        - "Chooses two vectors, e.g. $x = (a_1, \\dots, a_n)$ and $y = (1, \\dots, 1)$."
+        - "Computes $x^\\top y = a_1 + \\cdots + a_n$, $\\|x\\|^2 = \\sum a_i^2$ and $\\|y\\|^2 = n$."
+        - "Squares $|x^\\top y| \\le \\|x\\|\\|y\\|$ to get the claim."
+      model_answer: |
+        Let $x = (a_1, \dots, a_n)$ and $y = (1, \dots, 1)$. Then $x^\top y = \sum_i a_i$, $\|x\|^2 = \sum_i a_i^2$ and $\|y\|^2 = n$. Cauchy–Schwarz gives
+        $|x^\top y| \le \|x\|\,\|y\|$. Both sides are non-negative, so squaring keeps the inequality:
+        $\left(\sum_i a_i\right)^2 \le \|x\|^2 \|y\|^2 = n \sum_i a_i^2$. ∎
+      hints:
+        - "Which vector $y$ turns $x^\\top y$ into the plain sum $a_1 + \\cdots + a_n$?"
+      explanation: |
+        The trick is to choose the second vector well. Dividing both sides by $n^2$ gives another way to say it: the square of
+        the average is at most the average of the squares.
+
+  # ------------------------------------------------------------------ 5. angles and orthogonality
+  - id: angles
+    type: read
+    title: Angles and orthogonality
+    pages: [76, 78]
+    notes:
+      - "Orthogonal is always relative to an inner product. With no inner product named, we mean the dot product."
+      - "Orthogonal matrices keep lengths and angles. Those are the rotations and reflections of space."
+    body: |
+      By Cauchy–Schwarz, for $x, y \ne 0$ the number $\dfrac{\langle x, y\rangle}{\|x\|\,\|y\|}$ lies in $[-1, 1]$. So there is exactly one angle
+      $\omega \in [0, \pi]$ with
+
+      $$\cos\omega = \frac{\langle x, y\rangle}{\|x\|\,\|y\|} .$$
+
+      This $\omega$ is the **angle** between $x$ and $y$. It measures how similar their directions are: $y = 4x$ gives $\omega = 0$, and
+      $y = -x$ gives $\omega = \pi$.
+
+      $x$ and $y$ are **orthogonal**, written $x \perp y$, if $\langle x, y\rangle = 0$. If they are also unit vectors ($\|x\| = \|y\| = 1$), they
+      are **orthonormal**. The zero vector is orthogonal to every vector. Orthogonality depends on the inner product: two vectors
+      orthogonal under one inner product need not be orthogonal under another. That answers the opening question.
+
+      **Orthogonal matrices.** A square matrix $A$ is **orthogonal** if its columns are orthonormal (for the dot product), which
+      means
+
+      $$A^\top A = I = AA^\top, \qquad \text{so} \qquad A^{-1} = A^\top .$$
+
+      (A more exact name would be "orthonormal matrix", but "orthogonal" is the convention.) Such a map keeps lengths:
+      $\|Ax\|^2 = (Ax)^\top(Ax) = x^\top A^\top A x = x^\top x = \|x\|^2$. The same computation shows $(Ax)^\top(Ay) = x^\top y$, so the angle between $Ax$
+      and $Ay$ equals the angle between $x$ and $y$. Orthogonal matrices are the rotations, possibly combined with a flip.
+
+  - id: angle-check
+    type: question
+    title: An angle in three dimensions
+    question:
+      id: ni-angle
+      kind: numeric
+      prompt: What is the angle, in degrees, between $x = (1, 0, 1)$ and $y = (0, 1, 1)$ (dot product)?
+      answer: 60
+      tolerance: 0.5
+      hints:
+        - "$x^\\top y = 1$ and $\\|x\\| = \\|y\\| = \\sqrt 2$. Which angle has cosine $\\tfrac12$?"
+      explanation: $\cos\omega = \dfrac{1}{\sqrt 2 \sqrt 2} = \dfrac12$, so $\omega = 60°$ (that is, $\pi/3$).
+
+  - id: playground
+    type: widget
+    title: Change the inner product, watch the geometry change
+    widget: inner2
+    params: {a: [[1, 0], [0, 3]], x: [1, 1], y: [-1, 1]}
+    notes:
+      - "The handles snap to half-units, so you can land exactly on the vectors in the question."
+    task: |
+      The sliders set a symmetric matrix $A$, and the widget uses $\langle x, y\rangle = x^\top A y$. The solid curve is the unit "circle"
+      $\{v : \langle v, v\rangle = 1\}$ of this inner product; the dashed circle is the one for the dot product.
+
+      1. Set $A$ to the identity (sliders $1, 0, 1$): $x = (1, 1)$ and $y = (-1, 1)$ meet at $90°$.
+      2. Move $a_{22}$ back to $3$, without touching the vectors: the angle becomes $60°$ and the unit circle squashes into an ellipse.
+      3. Drag $y$ until the readout says orthogonal again.
+      4. Push $a_{12}$ up until $a_{12}^2 \ge a_{11}a_{22}$: the readout shows a nonzero vector with $\langle v, v\rangle \le 0$, so it's no longer an inner product.
+    question:
+      id: ni-widget
+      kind: multi
+      prompt: With $\langle x, y\rangle = x^\top \begin{bmatrix} 1 & 0 \\ 0 & 3 \end{bmatrix} y$, which vectors are orthogonal to $x = (1, 1)$? (Select all that apply.)
+      options:
+        - {id: dot, text: "$(1, -1)$"}
+        - {id: p3m1, text: "$(3, -1)$"}
+        - {id: m3p1, text: "$(-3, 1)$"}
+        - {id: p1m3, text: "$(1, -3)$"}
+      answer: [p3m1, m3p1]
+      hints:
+        - "$\\langle x, y\\rangle = x_1y_1 + 3x_2y_2$. Set it to $0$ with $x = (1, 1)$."
+      explanation: |
+        $\langle (1, 1), y\rangle = y_1 + 3y_2$, which is $0$ for $(3, -1)$ and its multiple $(-3, 1)$. $(1, -1)$ is orthogonal for the **dot** product,
+        but here $\langle x, (1, -1)\rangle = 1 - 3 = -2$. $(1, -3)$ gives $1 - 9 = -8$.
+
+  - id: orth-matrices
+    type: question
+    title: Which matrices are orthogonal?
+    question:
+      id: ni-orth-matrix
+      kind: multi
+      prompt: Which of these matrices are orthogonal? (Select all that apply.)
+      options:
+        - {id: perm, text: "$\\begin{bmatrix} 0 & 1 \\\\ 1 & 0 \\end{bmatrix}$"}
+        - {id: rot, text: "$\\dfrac{1}{\\sqrt 2}\\begin{bmatrix} 1 & 1 \\\\ -1 & 1 \\end{bmatrix}$"}
+        - {id: unnorm, text: "$\\begin{bmatrix} 1 & 1 \\\\ -1 & 1 \\end{bmatrix}$"}
+        - {id: stretch, text: "$\\begin{bmatrix} 2 & 0 \\\\ 0 & \\tfrac12 \\end{bmatrix}$"}
+        - {id: refl, text: "$\\begin{bmatrix} 1 & 0 \\\\ 0 & -1 \\end{bmatrix}$"}
+      answer: [perm, rot, refl]
+      hints:
+        - "Are the columns orthogonal to each other? Does each have length $1$?"
+      explanation: |
+        - **Orthogonal:** it swaps the axes; the columns are $e_2$ and $e_1$.
+        - **Orthogonal:** the columns $\tfrac{1}{\sqrt2}(1, -1)$ and $\tfrac{1}{\sqrt2}(1, 1)$ are orthonormal. It is a rotation.
+        - **Not orthogonal:** the columns are orthogonal but have length $\sqrt 2$. "Orthogonal matrix" needs ortho**normal** columns.
+        - **Not orthogonal:** it stretches $e_1$ to length $2$.
+        - **Orthogonal:** a reflection across the first axis.
+
+  # ------------------------------------------------------------------ 6. code
+  - id: code
+    type: code
+    title: "Code it: inner products, lengths and angles"
+    exercise: ag01-inner-products
+    intro: |
+      Write inner products, induced norms, distances and angles for any $x^\top A y$, a test for whether $A$ defines an inner
+      product, and a test for orthogonal matrices.
+
+  # ------------------------------------------------------------------ 7. exit quiz
+  - id: exit
+    type: exit_quiz
+    title: Exit quiz
+    questions:
+      - id: ni-exit-l2
+        kind: numeric
+        prompt: What is $\|(4, -1, -2, 2)\|_2$?
+        answer: 5
+        tolerance: 0.000001
+        hints:
+          - "$16 + 1 + 4 + 4$."
+        explanation: $\sqrt{16 + 1 + 4 + 4} = \sqrt{25} = 5$.
+      - id: ni-exit-inner
+        kind: mcq
+        prompt: |
+          Is $\langle x, y\rangle = x_1y_1 - x_1y_2 - x_2y_1 + 3x_2y_2$ an inner product on $\mathbf{R}^2$?
+        options:
+          - {id: inner, text: "Yes."}
+          - {id: neg, text: "No: it has negative coefficients."}
+          - {id: sym, text: "No: it isn't symmetric."}
+          - {id: zero, text: "No: $\\langle x, x\\rangle = 0$ for some $x \\ne 0$."}
+        answer: inner
+        hints:
+          - "Write it as $x^\\top A y$ and complete the square in $x^\\top A x$."
+        explanation: |
+          $A = \begin{bmatrix} 1 & -1 \\ -1 & 3 \end{bmatrix}$ is symmetric, and $x^\top A x = x_1^2 - 2x_1x_2 + 3x_2^2 = (x_1 - x_2)^2 + 2x_2^2$, which is $0$ only when
+          $x_2 = 0$ and $x_1 = x_2$, i.e. $x = 0$. Negative entries are allowed.
+      - id: ni-exit-facts
+        kind: multi
+        prompt: Which statements are true? (Select all that apply.)
+        options:
+          - {id: everynorm, text: "Every norm is induced by some inner product."}
+          - {id: depends, text: "Whether $x \\perp y$ can depend on the inner product."}
+          - {id: zero, text: "The zero vector is orthogonal to every vector."}
+          - {id: product, text: "If $\\langle x, y\\rangle = 0$, then $x = 0$ or $y = 0$."}
+          - {id: inverse, text: "An orthogonal matrix $Q$ has $Q^{-1} = Q^\\top$."}
+        answer: [depends, zero, inverse]
+        hints:
+          - "Think of the Manhattan norm, of $(1, 1)$ and $(-1, 1)$, and of the columns of an orthogonal matrix."
+        explanation: |
+          The Manhattan norm comes from no inner product. $(1, 1) \perp (-1, 1)$ for the dot product shows that orthogonal vectors
+          can both be nonzero. $\langle 0, y\rangle = 0$ by linearity, and $Q^\top Q = I$ means $Q^{-1} = Q^\top$.
+      - id: ni-exit-angle
+        kind: numeric
+        prompt: What is the angle, in degrees, between $x = (1, 0)$ and $y = (-1, 1)$ (dot product)?
+        answer: 135
+        tolerance: 0.5
+        hints:
+          - "$\\cos\\omega = \\dfrac{-1}{1 \\cdot \\sqrt 2}$."
+        explanation: $\cos\omega = -\tfrac{1}{\sqrt 2}$, so $\omega = 135°$ ($3\pi/4$). A negative inner product means an angle above $90°$.
+      - id: ni-exit-distance
+        kind: mcq
+        prompt: |
+          With $\langle x, y\rangle = x^\top \begin{bmatrix} 2 & 1 \\ 1 & 3 \end{bmatrix} y$, what is the distance between $x = (1, 2)$ and $y = (0, 1)$?
+        options:
+          - {id: right, text: "$\\sqrt 7$"}
+          - {id: dot, text: "$\\sqrt 2$"}
+          - {id: nosqrt, text: "$7$"}
+          - {id: wrong, text: "$\\sqrt 5$"}
+        answer: right
+        hints:
+          - "$x - y = (1, 1)$. Compute $(1, 1)\\,A\\,(1, 1)^\\top$."
+        explanation: |
+          $(1, 1)\,A\,(1, 1)^\top = 2 + 1 + 1 + 3 = 7$, so $d = \sqrt 7$. $\sqrt 2$ is the Euclidean distance, and $7$ forgets the square root.

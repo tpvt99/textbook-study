@@ -1,0 +1,346 @@
+topic: ag.orthogonality
+title: Orthonormal bases and orthogonal complements
+minutes: 55
+objectives:
+  - Recognize orthogonal and orthonormal bases, and read off coordinates in them with inner products instead of solving a system.
+  - Find the orthogonal complement of a subspace as a kernel, and use $\dim U^\perp = D - \dim U$.
+  - Describe a plane in $\mathbf{R}^3$ by its normal vector.
+  - Compute with inner products of functions, and spot orthogonal functions by symmetry.
+
+steps:
+  # ------------------------------------------------------------------ 1. guess first
+  - id: pre
+    type: prequestion
+    title: Before we start, a guess
+    question:
+      id: or-pre-coords
+      kind: mcq
+      prompt: |
+        $b_1 = (0.6, 0.8)$ and $b_2 = (-0.8, 0.6)$ are a basis of $\mathbf{R}^2$. What are the coordinates of $x = (3, 4)$ in this basis?
+      options:
+        - {id: right, text: "$(5, 0)$"}
+        - {id: same, text: "$(3, 4)$"}
+        - {id: swap, text: "$(4, 3)$"}
+        - {id: unknown, text: "There's no way to tell without solving a $2 \\times 2$ system."}
+      answer: right
+      hints:
+        - "Compare $x$ with $b_1$. Is $x$ a multiple of it?"
+      explanation: |
+        $x = (3, 4) = 5 \cdot (0.6, 0.8) = 5b_1 + 0b_2$, so the coordinates are $(5, 0)$. There is a faster route than solving a system:
+        $b_1, b_2$ are orthonormal, and then the coordinates are just $x^\top b_1 = 1.8 + 3.2 = 5$ and $x^\top b_2 = -2.4 + 2.4 = 0$. This lesson shows why.
+
+  # ------------------------------------------------------------------ 2. orthonormal bases
+  - id: onb
+    type: read
+    title: Orthonormal bases
+    pages: [78, 79]
+    notes:
+      - "In an orthonormal basis, coordinate $i$ is one inner product: $\\alpha_i = \\langle x, b_i\\rangle$. No system to solve."
+      - "Orthogonal but not unit length? Divide: $\\alpha_i = \\langle x, b_i\\rangle / \\langle b_i, b_i\\rangle$."
+    body: |
+      A basis $(b_1, \dots, b_n)$ of an inner product space is an **orthonormal basis** (ONB) if
+
+      $$\langle b_i, b_j\rangle = 0 \ \text{ for } i \ne j \qquad \text{and} \qquad \langle b_i, b_i\rangle = 1 .$$
+
+      The second condition says every basis vector has length $1$. If only the first holds, it is an **orthogonal basis**. The
+      standard basis of $\mathbf{R}^n$ is an ONB for the dot product, and so is $\tfrac{1}{\sqrt2}(1, 1),\ \tfrac{1}{\sqrt2}(1, -1)$ in $\mathbf{R}^2$.
+
+      **Why they are convenient.** Write $x = \alpha_1 b_1 + \cdots + \alpha_n b_n$ and take the inner product with $b_i$. Bilinearity gives
+      $\langle x, b_i\rangle = \sum_j \alpha_j \langle b_j, b_i\rangle$, and orthonormality kills every term except $j = i$:
+
+      $$\alpha_i = \langle x, b_i\rangle, \qquad \text{so} \qquad x = \sum_{i=1}^n \langle x, b_i\rangle\, b_i .$$
+
+      For an orthogonal basis the same computation gives $\langle x, b_i\rangle = \alpha_i \langle b_i, b_i\rangle$, so $\alpha_i = \langle x, b_i\rangle / \langle b_i, b_i\rangle$.
+      Dividing each vector of an orthogonal basis by its length, $b_i / \|b_i\|$, turns it into an ONB.
+
+      **Matrix view (dot product).** Put an ONB of $\mathbf{R}^n$ into the columns of $B$. Then $B^\top B = I$, so $B$ is an orthogonal matrix and
+      $B^{-1} = B^\top$: the coordinates are $\alpha = B^\top x$, a matrix–vector product instead of Gaussian elimination.
+
+      Any basis can be turned into an orthonormal one by the **Gram–Schmidt process**. It is built from projections, so it comes
+      in the lesson on orthogonal projections.
+
+  - id: which-onb
+    type: question
+    title: Which are orthonormal bases?
+    question:
+      id: or-which-onb
+      kind: multi
+      prompt: With the dot product, which of these are orthonormal bases of $\mathbf{R}^2$ or $\mathbf{R}^3$? (Select all that apply.)
+      options:
+        - {id: a, text: "$\\tfrac{1}{\\sqrt2}(1, 1)$, $\\tfrac{1}{\\sqrt2}(1, -1)$"}
+        - {id: b, text: "$(1, 1)$, $(1, -1)$"}
+        - {id: c, text: "$(0.6, 0.8)$, $(0.8, 0.6)$"}
+        - {id: d, text: "$(1, 0, 0)$, $(0, 0.6, 0.8)$, $(0, -0.8, 0.6)$"}
+        - {id: e, text: "$(1, 0, 0)$, $(0, 1, 0)$ as a basis of $\\mathbf{R}^3$"}
+      answer: [a, d]
+      hints:
+        - "Check three things: pairwise inner products $0$, every length $1$, and enough vectors to be a basis."
+      explanation: |
+        - **ONB.**
+        - **Orthogonal basis, not orthonormal:** each vector has length $\sqrt 2$.
+        - **Not orthogonal:** $(0.6, 0.8)^\top(0.8, 0.6) = 0.96$. Both vectors have length $1$, but that isn't enough.
+        - **ONB:** the inner products are $0$, and $0.6^2 + 0.8^2 = 1$.
+        - **Not a basis of $\mathbf{R}^3$:** orthonormal, but two vectors can't span $\mathbf{R}^3$.
+
+  - id: coords-faded
+    type: faded_example
+    title: "Your turn, with scaffolding: coordinates in an ONB of R³"
+    problem: |
+      $b_1 = \tfrac13(1, 2, 2)$, $b_2 = \tfrac13(2, 1, -2)$, $b_3 = \tfrac13(2, -2, 1)$ form an orthonormal basis of $\mathbf{R}^3$. Find the coordinates of
+      $x = (0, 3, 3)$.
+    lines:
+      - text: "Check one pair and one length: $b_1^\\top b_2 = \\tfrac19(2 + 2 - 4) = 0$ and $\\|b_1\\|^2 = \\tfrac19(1 + 4 + 4) = 1$. (The others work the same way.)"
+      - text: "Coordinate 1 is one inner product: $\\alpha_1 = x^\\top b_1 = \\tfrac13(0 + 6 + 6) = 4$."
+        question:
+          id: or-faded-coords
+          kind: mcq
+          prompt: What are $\alpha_2$ and $\alpha_3$?
+          options:
+            - {id: right, text: "$\\alpha_2 = -1,\\ \\alpha_3 = -1$"}
+            - {id: nothird, text: "$\\alpha_2 = -3,\\ \\alpha_3 = -3$"}
+            - {id: entries, text: "$\\alpha_2 = 3,\\ \\alpha_3 = 3$"}
+            - {id: sign, text: "$\\alpha_2 = 1,\\ \\alpha_3 = 1$"}
+          answer: right
+          hints:
+            - "Don't forget the factor $\\tfrac13$ inside each $b_i$, or the minus signs."
+          explanation: |
+            $\alpha_2 = \tfrac13(0 + 3 - 6) = -1$ and $\alpha_3 = \tfrac13(0 - 6 + 3) = -1$. Dropping the $\tfrac13$ gives $-3$. The entries $3, 3$ of $x$ are its
+            coordinates in the **standard** basis, not in this one.
+      - text: "Check: $4b_1 - b_2 - b_3 = \\tfrac13\\big((4, 8, 8) - (2, 1, -2) - (2, -2, 1)\\big) = \\tfrac13(0, 9, 9) = (0, 3, 3)$. ∎"
+        why: How many arithmetic steps would Gaussian elimination have taken for the same answer?
+
+  - id: orthogonal-coords
+    type: question
+    title: Orthogonal, but not unit length
+    question:
+      id: or-orth-coef
+      kind: numeric
+      prompt: |
+        $b_1 = (1, 1, 0)$, $b_2 = (1, -1, 1)$, $b_3 = (-1, 1, 2)$ are pairwise orthogonal (check one pair). Write $x = (3, 1, 4)$ as
+        $\alpha_1 b_1 + \alpha_2 b_2 + \alpha_3 b_3$. What is $\alpha_2$?
+      answer: 2
+      tolerance: 0.000001
+      hints:
+        - "$\\alpha_2 = \\dfrac{x^\\top b_2}{b_2^\\top b_2}$. Don't forget the denominator."
+      explanation: |
+        $x^\top b_2 = 3 - 1 + 4 = 6$ and $b_2^\top b_2 = 3$, so $\alpha_2 = 2$. (Similarly $\alpha_1 = 4/2 = 2$ and $\alpha_3 = 6/6 = 1$, and indeed
+        $2b_1 + 2b_2 + b_3 = (3, 1, 4)$.) The answer $6$ forgets to divide by $\|b_2\|^2$.
+
+  # ------------------------------------------------------------------ 3. orthogonal complement
+  - id: complement
+    type: read
+    title: The orthogonal complement
+    pages: [79, 80]
+    notes:
+      - "To find $U^\\perp$: put a spanning set of $U$ into the **rows** of a matrix and compute its kernel."
+      - "Chapter 10 (dimensionality reduction) builds on this: keep the part of each data point in a subspace $U$, drop the part in $U^\\perp$."
+    body: |
+      Let $U$ be a subspace of $V$ with $\dim U = M$ and $\dim V = D$. Its **orthogonal complement** $U^\perp$ is the set of all vectors of $V$
+      that are orthogonal to every vector of $U$. It is a subspace of dimension $D - M$, and $U \cap U^\perp = \{0\}$.
+
+      Every $x \in V$ splits in exactly one way into a part in $U$ and a part in $U^\perp$: with a basis $(b_1, \dots, b_M)$ of $U$ and a basis
+      $(b_1^\perp, \dots, b_{D-M}^\perp)$ of $U^\perp$,
+
+      $$x = \sum_{m=1}^{M} \lambda_m b_m + \sum_{j=1}^{D-M} \psi_j b_j^\perp \qquad \text{with unique } \lambda_m, \psi_j .$$
+
+      **Computing it (dot product on $\mathbf{R}^D$).** $x \in U^\perp$ means $u^\top x = 0$ for every $u \in U$. It is enough to check this for a
+      spanning set $u_1, \dots, u_k$ of $U$, since every vector of $U$ is a combination of them. Stack $u_1^\top, \dots, u_k^\top$ as the rows of a matrix
+      $M_U$: then $U^\perp = \ker M_U$, which Gaussian elimination finds. Rank–nullity confirms the dimension: $\dim U^\perp = D - \operatorname{rk}(M_U) = D - \dim U$.
+
+      **Planes and normal vectors.** A plane $U$ through $0$ in $\mathbf{R}^3$ has $\dim U^\perp = 1$, so $U^\perp$ is spanned by a single unit vector $w$,
+      the **normal vector** of $U$. The plane is then everything orthogonal to $w$: $U = \{x : w^\top x = 0\}$. In the same way, orthogonal
+      complements describe hyperplanes in $\mathbf{R}^n$.
+
+  - id: complement-worked
+    type: worked_example
+    title: "Worked example: the normal vector of a plane"
+    problem: |
+      Find the normal vector of the plane $U = \operatorname{span}[(1, 1, 1),\ (1, 0, -1)]$ in $\mathbf{R}^3$, and write $U$ as one equation.
+    lines:
+      - text: "The spanning vectors become rows: $U^\\perp = \\ker \\begin{bmatrix} 1 & 1 & 1 \\\\ 1 & 0 & -1 \\end{bmatrix}$."
+      - text: "Solve $x_1 + x_2 + x_3 = 0$ and $x_1 - x_3 = 0$: $x_1 = x_3$ and $x_2 = -2x_3$, so $U^\\perp = \\operatorname{span}[(1, -2, 1)]$."
+        why: The two rows are independent. What does that tell you about $\dim U^\perp$ before solving anything?
+      - text: "Check: $(1, -2, 1)^\\top(1, 1, 1) = 0$ and $(1, -2, 1)^\\top(1, 0, -1) = 0$. Normalize: $w = \\tfrac{1}{\\sqrt6}(1, -2, 1)$."
+      - text: "So $U = \\{x : x_1 - 2x_2 + x_3 = 0\\}$, the vectors orthogonal to $w$. ∎"
+
+  - id: complement-dim
+    type: question
+    title: The size of a complement
+    question:
+      id: or-comp-dim
+      kind: numeric
+      prompt: $U = \operatorname{span}[(1, 0, 2, 0),\ (0, 1, 0, -1)]$ in $\mathbf{R}^4$. What is $\dim U^\perp$?
+      answer: 2
+      tolerance: 0.000001
+      hints:
+        - "$\\dim U^\\perp = D - \\dim U$. Are the two vectors independent?"
+      explanation: The two vectors are independent, so $\dim U = 2$ and $\dim U^\perp = 4 - 2 = 2$.
+
+  - id: complement-members
+    type: question
+    title: Which vectors are in it?
+    question:
+      id: or-comp-members
+      kind: multi
+      prompt: With the same $U = \operatorname{span}[(1, 0, 2, 0),\ (0, 1, 0, -1)]$, which vectors are in $U^\perp$? (Select all that apply.)
+      options:
+        - {id: a, text: "$(-2, 0, 1, 0)$"}
+        - {id: b, text: "$(0, 1, 0, 1)$"}
+        - {id: c, text: "$(2, 0, -1, 1)$"}
+        - {id: d, text: "$(1, 0, 2, 0)$"}
+        - {id: z, text: "$(0, 0, 0, 0)$"}
+      answer: [a, b, z]
+      hints:
+        - "Take the dot product with **both** spanning vectors. Both must be $0$."
+      explanation: |
+        - **In $U^\perp$:** $-2 + 2 = 0$ and $0$.
+        - **In $U^\perp$:** $0$ and $1 - 1 = 0$.
+        - **Not in it:** orthogonal to the first vector ($2 - 2 = 0$) but not the second ($-1$). One is not enough.
+        - **Not in it:** it lies in $U$, and its dot product with itself is $5$.
+        - **In $U^\perp$:** $0$ is in every subspace and orthogonal to everything.
+
+  - id: intersection-proof
+    type: question
+    title: "Prove it yourself: U and its complement share only 0"
+    question:
+      id: or-cap-proof
+      kind: proof
+      prompt: Let $U$ be a subspace of an inner product space $V$. Prove that $U \cap U^\perp = \{0\}$.
+      rubric:
+        - "Shows $0$ is in both ($U$ is a subspace; $\\langle 0, u\\rangle = 0$ for all $u$)."
+        - "For $x$ in both, uses $x \\in U^\\perp$ with the vector $x \\in U$ itself to get $\\langle x, x\\rangle = 0$."
+        - "Concludes $x = 0$ from positive definiteness of the inner product."
+      model_answer: |
+        $0 \in U$ because $U$ is a subspace, and $0 \in U^\perp$ because $\langle 0, u\rangle = 0$ for every $u$. Now let $x \in U \cap U^\perp$. Since $x \in U^\perp$, it is
+        orthogonal to every vector of $U$, in particular to $x$ itself (because $x \in U$). So $\langle x, x\rangle = 0$. An inner product is positive definite:
+        $\langle x, x\rangle > 0$ for every $x \ne 0$. Hence $x = 0$, and $U \cap U^\perp = \{0\}$. ∎
+      hints:
+        - "If $x$ is in both, which vector of $U$ should you test $x$ against?"
+      explanation: Testing $x$ against itself is the whole trick. Positive definiteness is exactly the rule that makes it work.
+
+  # ------------------------------------------------------------------ 4. functions
+  - id: functions
+    type: read
+    title: Inner products of functions
+    pages: [80, 81]
+    notes:
+      - "Think of a function as a vector with one entry for every $x$. The sum in $\\sum_i u_i v_i$ becomes an integral."
+      - "Odd times even is odd, and an odd function integrates to $0$ over $[-a, a]$. That settles many orthogonality questions at a glance."
+    body: |
+      A vector in $\mathbf{R}^n$ is a list of $n$ values. A function $u : \mathbf{R} \to \mathbf{R}$ is like a vector with a value for every $x$. Replacing the sum
+      of the dot product by an integral gives an inner product of functions on an interval $[a, b]$:
+
+      $$\langle u, v\rangle = \int_a^b u(x)\, v(x)\, dx .$$
+
+      Lengths and orthogonality follow as before: $u$ and $v$ are **orthogonal** if $\langle u, v\rangle = 0$. (Making this fully rigorous needs
+      measure theory and Hilbert spaces, and such integrals can even be infinite on unbounded intervals. We won't need that.)
+
+      **Symmetry does the work.** A function is **odd** if $f(-x) = -f(x)$ (like $x$, $\sin x$) and **even** if $f(-x) = f(x)$ (like $1$, $x^2$,
+      $\cos x$). The product of an odd and an even function is odd, and an odd function integrates to $0$ over $[-a, a]$: the area
+      on the left cancels the area on the right. So on $[-\pi, \pi]$, $\sin$ and $\cos$ are orthogonal.
+
+      More is true: on $[-\pi, \pi]$, the functions $1, \cos x, \cos 2x, \cos 3x, \dots$ are pairwise orthogonal. Writing a function as a
+      combination of such orthogonal functions is the idea behind **Fourier series**, the same "one inner product per coordinate"
+      trick as in an orthonormal basis.
+
+  - id: fn-widget
+    type: widget
+    title: Orthogonal functions
+    widget: fninner
+    params: {u: "sin x", v: "cos x"}
+    task: |
+      Choose $u$ and $v$. The curve is the product $u(x)v(x)$ on $[-\pi, \pi]$; green area counts as positive and red as negative,
+      and the readout gives the total, $\langle u, v\rangle$. Start with $\sin x$ and $\cos x$: the areas cancel exactly. Then try $x$ with $\sin x$,
+      and $\sin x$ with itself.
+    question:
+      id: or-fn-pairs
+      kind: multi
+      prompt: On $[-\pi, \pi]$, which pairs of functions are orthogonal? (Select all that apply.)
+      options:
+        - {id: one-x, text: "$1$ and $x$"}
+        - {id: x-sin, text: "$x$ and $\\sin x$"}
+        - {id: s1s2, text: "$\\sin x$ and $\\sin 2x$"}
+        - {id: one-x2, text: "$1$ and $x^2$"}
+        - {id: c1c2, text: "$\\cos x$ and $\\cos 2x$"}
+      answer: [one-x, s1s2, c1c2]
+      hints:
+        - "Is the product odd? If not, is it positive everywhere? If neither, use the widget."
+      explanation: |
+        - **Orthogonal:** the product $x$ is odd.
+        - **Not orthogonal:** $x\sin x$ is even and never negative on $[-\pi, \pi]$ (both factors have the same sign), so the integral is positive. It equals $2\pi$.
+        - **Orthogonal:** the product is even, so symmetry doesn't decide it, but the widget shows the areas cancel.
+        - **Not orthogonal:** $x^2 \ge 0$, so the integral is positive ($2\pi^3/3$).
+        - **Orthogonal:** two members of the family $1, \cos x, \cos 2x, \dots$.
+
+  # ------------------------------------------------------------------ 5. code
+  - id: code
+    type: code
+    title: "Code it: orthonormal bases, complements and function inner products"
+    exercise: ag02-orthonormal
+    intro: |
+      Test orthonormality under any inner product, read off coordinates in orthonormal and orthogonal bases, normalize a basis,
+      compute an orthogonal complement as a kernel, and approximate the inner product of two functions.
+
+  # ------------------------------------------------------------------ 6. exit quiz
+  - id: exit
+    type: exit_quiz
+    title: Exit quiz
+    questions:
+      - id: or-exit-coords
+        kind: mcq
+        prompt: What are the coordinates of $x = (1, 2)$ in the orthonormal basis $b_1 = (0.6, 0.8)$, $b_2 = (-0.8, 0.6)$?
+        options:
+          - {id: right, text: "$(2.2,\\ 0.4)$"}
+          - {id: std, text: "$(1,\\ 2)$"}
+          - {id: swap, text: "$(0.4,\\ 2.2)$"}
+          - {id: sign, text: "$(2.2,\\ -0.4)$"}
+        answer: right
+        hints:
+          - "$\\alpha_i = x^\\top b_i$."
+        explanation: $x^\top b_1 = 0.6 + 1.6 = 2.2$ and $x^\top b_2 = -0.8 + 1.2 = 0.4$. Check $2.2\,b_1 + 0.4\,b_2 = (1.32 - 0.32,\ 1.76 + 0.24) = (1, 2)$.
+      - id: or-exit-members
+        kind: multi
+        prompt: $U = \operatorname{span}[(1, 2, -1)]$ in $\mathbf{R}^3$. Which vectors are in $U^\perp$? (Select all that apply.)
+        options:
+          - {id: a, text: "$(1, 0, 1)$"}
+          - {id: b, text: "$(2, -1, 0)$"}
+          - {id: c, text: "$(1, 1, 1)$"}
+          - {id: d, text: "$(0, 1, 2)$"}
+        answer: [a, b, d]
+        hints:
+          - "Dot product with $(1, 2, -1)$."
+        explanation: |
+          The dot products are $0$, $0$, $2$ and $0$. $U^\perp$ is the plane $x_1 + 2x_2 - x_3 = 0$, of dimension $3 - 1 = 2$, with normal vector $(1, 2, -1)$.
+      - id: or-exit-dim
+        kind: numeric
+        prompt: $U$ is a 3-dimensional subspace of $\mathbf{R}^7$. What is $\dim U^\perp$?
+        answer: 4
+        tolerance: 0.000001
+        hints:
+          - "$\\dim U + \\dim U^\\perp = D$."
+        explanation: $\dim U^\perp = 7 - 3 = 4$.
+      - id: or-exit-odd
+        kind: mcq
+        prompt: Are $u(x) = x$ and $v(x) = x^2$ orthogonal for $\langle u, v\rangle = \int_{-1}^{1} u(x)v(x)\,dx$?
+        options:
+          - {id: ortho, text: "Yes: $x^3$ is odd, so its integral over $[-1, 1]$ is $0$."}
+          - {id: no-pos, text: "No: both are positive for $x > 0$."}
+          - {id: no-diff, text: "No: they are different functions."}
+        answer: ortho
+        hints:
+          - "Is $x \\cdot x^2$ odd or even?"
+        explanation: $\int_{-1}^{1} x^3\,dx = 0$ because the area on $[-1, 0]$ cancels the area on $[0, 1]$. Orthogonal vectors are usually different; that's not the test.
+      - id: or-exit-facts
+        kind: multi
+        prompt: Which statements are true? (Select all that apply.)
+        options:
+          - {id: orthnorm, text: "Every orthogonal basis is orthonormal."}
+          - {id: cap, text: "$U \\cap U^\\perp = \\{0\\}$ for every subspace $U$."}
+          - {id: normal, text: "The normal vector of a plane through $0$ in $\\mathbf{R}^3$ spans the plane's orthogonal complement."}
+          - {id: plain, text: "In any orthogonal basis, the coordinates of $x$ are $\\alpha_i = \\langle x, b_i\\rangle$."}
+        answer: [cap, normal]
+        hints:
+          - "What changes when the basis vectors are not unit length?"
+        explanation: |
+          $(1, 1), (1, -1)$ is orthogonal but not orthonormal. In an orthogonal basis you must divide: $\alpha_i = \langle x, b_i\rangle / \langle b_i, b_i\rangle$; the plain
+          formula needs an **orthonormal** basis. The other two statements are from the lesson.

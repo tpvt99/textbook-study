@@ -1,0 +1,17 @@
+topic: ag.orthogonality
+title: Orthonormal bases, complements and function inner products
+playground: |
+  import numpy as np
+  from solution import (is_orthonormal, onb_coordinates, orthogonal_coordinates, normalize,
+                        complement_basis, function_inner)
+
+  B = np.array([[1, 2, 2], [2, 1, -2], [2, -2, 1]]).T / 3          # columns b1, b2, b3
+  print("orthonormal?", is_orthonormal(B))                           # True
+  print("coordinates of (0, 3, 3):", onb_coordinates(B, [0.0, 3.0, 3.0]))   # [4, -1, -1]
+  O = np.array([[1.0, 1.0, 0.0], [1.0, -1.0, 1.0], [-1.0, 1.0, 2.0]]).T   # orthogonal, not unit length
+  print("orthonormal?", is_orthonormal(O), " coordinates of (3, 1, 4):", orthogonal_coordinates(O, [3.0, 1.0, 4.0]))   # False [2, 2, 1]
+  print("normalized:", is_orthonormal(normalize(O)))                 # True
+  C = complement_basis(np.array([[1.0, 1.0], [1.0, 0.0], [1.0, -1.0]]))   # U spanned by (1,1,1), (1,0,-1)
+  print("U-perp has", C.shape[1], "basis vector(s); first is", C[:, 0] / C[0, 0])   # 1 ... [1, -2, 1]
+  print("<sin, cos> on [-pi, pi]:", round(function_inner(np.sin, np.cos, -np.pi, np.pi), 10) + 0.0)   # 0.0
+  print("<x, sin x> on [-pi, pi]:", round(function_inner(lambda t: t, np.sin, -np.pi, np.pi), 6), " 2*pi =", round(2 * np.pi, 6))

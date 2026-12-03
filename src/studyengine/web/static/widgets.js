@@ -39,17 +39,18 @@ function svgPoint(svg, evt) {
 
 const clamp = (v) => Math.max(-LIM + 0.2, Math.min(LIM - 0.2, v));
 
-// A draggable, keyboard-movable point. onMove(newXY).
-function handle(svg, layer, getXY, onMove, name) {
+// A draggable, keyboard-movable point. onMove(newXY). opts.step: arrow-key step (default 0.1, 0.5 with Shift);
+// opts.show: the point as announced to screen readers (default getXY), for widgets that zoom the board.
+function handle(svg, layer, getXY, onMove, name, opts = {}) {
   const c = el("circle", { r: 9, class: "handle", tabindex: 0, role: "slider", "aria-label": `${name}: drag or use arrow keys` }, layer);
   const place = () => { const [x, y] = toPx(getXY()); c.setAttribute("cx", x); c.setAttribute("cy", y);
-    c.setAttribute("aria-valuetext", `${name} ${fmt(getXY())}`); };
+    c.setAttribute("aria-valuetext", `${name} ${fmt((opts.show || getXY)())}`); };
   let dragging = false;
   c.addEventListener("pointerdown", (e) => { dragging = true; c.setPointerCapture(e.pointerId); e.preventDefault(); });
   c.addEventListener("pointermove", (e) => { if (dragging) { const [x, y] = svgPoint(svg, e); onMove([clamp(x), clamp(y)]); } });
   c.addEventListener("pointerup", () => { dragging = false; });
   c.addEventListener("keydown", (e) => {
-    const d = e.shiftKey ? 0.5 : 0.1, [x, y] = getXY();
+    const d = opts.step ?? (e.shiftKey ? 0.5 : 0.1), [x, y] = getXY();
     const mv = { ArrowLeft: [-d, 0], ArrowRight: [d, 0], ArrowUp: [0, d], ArrowDown: [0, -d] }[e.key];
     if (mv) { e.preventDefault(); onMove([clamp(x + mv[0]), clamp(y + mv[1])]); }
   });
@@ -922,13 +923,140 @@ function linmap2(container, params) {
       + `= ${f(x[0])}·Ae₁ + ${f(x[1])}·Ae₂. ${what}`;
     ro.dataset.rank = rank;
   };
-  places.push(handle(svg, layer, () => c1, (v) => { c1 = snap(v); draw(); }, "Ae₁"));
-  places.push(handle(svg, layer, () => c2, (v) => { c2 = snap(v); draw(); }, "Ae₂"));
-  places.push(handle(svg, layer, () => x, (v) => { x = snap(v); draw(); }, "x"));
+  places.push(handle(svg, layer, () => c1, (v) => { c1 = snap(v); draw(); }, "Ae₁", { step: 0.5 }));
+  places.push(handle(svg, layer, () => c2, (v) => { c2 = snap(v); draw(); }, "Ae₂", { step: 0.5 }));
+  places.push(handle(svg, layer, () => x, (v) => { x = snap(v); draw(); }, "x", { step: 0.5 }));
   draw();
 }
 
-const WIDGETS = { segment, "convexity-tester": convexityTester, hull, cone, hyperplane, relint, "norm-ball": normBall, ellipsoid, polyhedron, psd2, columns, rowops, span2, linmap2 };
+// ---------------------------------------------------------------- inner products <x, y> = x^T A y on the plane
+function inner2(container, params) {
+  const A0 = params.a || [[1, 0], [0, 1]];
+  let a = A0[0][0], b = A0[0][1], c = A0[1][1];
+  let x = params.x || [1, 1], y = params.y || [-1, 1];
+  const snap = (v) => v.map((t) => Math.round(t * 2) / 2);
+  const Z = 2, P = (q) => toPx([q[0] * Z, q[1] * Z]);   // zoomed in: the board shows [-2.5, 2.5]², grid lines every 0.5
+  const svg = board(container, "Two vectors x and y with the inner product x^T A y; the solid curve is its unit circle, the dashed circle is the unit circle of the dot product");
+  const defs = el("defs", {}, svg);
+  const mk = (id, color) => { const m = el("marker", { id, viewBox: "0 0 10 10", refX: 9, refY: 5, markerWidth: 7, markerHeight: 7, orient: "auto" }, defs);
+    el("path", { d: "M0,0 L10,5 L0,10 Z", fill: color }, m); };
+  mk("ip-x", "var(--e2)"); mk("ip-y", "var(--e3)");
+  const O = P([0, 0]), R1 = P([1, 0])[0] - O[0];
+  el("circle", { cx: O[0], cy: O[1], r: R1, fill: "none", stroke: "var(--graphite)", "stroke-width": 1.2, "stroke-dasharray": "4 4" }, svg);
+  const unit = el("path", { fill: "var(--inside-wash)", "fill-opacity": 0.7, stroke: "var(--inside)", "stroke-width": 2.5 }, svg);
+  const witness = el("line", { stroke: "var(--outside)", "stroke-width": 2, "stroke-dasharray": "6 5" }, svg);
+  const ax = el("line", { stroke: "var(--e2)", "stroke-width": 3, "marker-end": "url(#ip-x)" }, svg);
+  const ay = el("line", { stroke: "var(--e3)", "stroke-width": 3, "marker-end": "url(#ip-y)" }, svg);
+  const labels = el("g", {}, svg), layer = el("g", {}, svg);
+  const ctl = controls(container);
+  const slider = (k, label, v) => `<label>${label} = <output>${v}</output><input data-k="${k}" type="range" min="-3" max="4" step="0.5" value="${v}"></label>`;
+  ctl.innerHTML = slider("a", "a₁₁", a) + slider("b", "a₁₂ = a₂₁", b) + slider("c", "a₂₂", c);
+  const ro = readout(container);
+  const places = [];
+  const f = (v) => { const r = Math.round(v * 100) / 100; return String(Math.abs(r) < 0.005 ? 0 : r).replace("-", "−"); };
+  const seg = (n, A1, A2) => { const S = P(A1), T = P(A2); n.setAttribute("x1", S[0]); n.setAttribute("y1", S[1]); n.setAttribute("x2", T[0]); n.setAttribute("y2", T[1]); };
+  const ip = (u, v) => u[0] * (a * v[0] + b * v[1]) + u[1] * (b * v[0] + c * v[1]);
+  const deg = (u, v, g) => { const q = g(u, v) / Math.sqrt(g(u, u) * g(v, v)); return Math.acos(Math.max(-1, Math.min(1, q))) * 180 / Math.PI; };
+  const dot = (u, v) => u[0] * v[0] + u[1] * v[1];
+  const draw = () => {
+    let d = "", pen = false;
+    for (let k = 0; k <= 720; k++) {                 // the curve <v, v> = 1, where it fits in the picture
+      const t = (k / 720) * 2 * Math.PI, u = [Math.cos(t), Math.sin(t)], q = ip(u, u);
+      if (q > 1e-9 && 1 / Math.sqrt(q) < (LIM * 1.4) / Z) {
+        const Q = P([u[0] / Math.sqrt(q), u[1] / Math.sqrt(q)]); d += (pen ? " L" : " M") + Q[0].toFixed(1) + "," + Q[1].toFixed(1); pen = true;
+      } else pen = false;
+    }
+    const pd = a > 0 && a * c - b * b > 0;
+    unit.setAttribute("d", d + (pd ? " Z" : ""));
+    unit.setAttribute("fill-opacity", pd ? 0.7 : 0);
+    seg(ax, [0, 0], x); seg(ay, [0, 0], y);
+    labels.innerHTML = "";
+    [[x, "x", "var(--e2)"], [y, "y", "var(--e3)"]].forEach(([q, t, col]) => {
+      const [u, v] = P(q); const n = el("text", { x: u + 10, y: v - 10, class: "lbl", fill: col }, labels); n.textContent = t; });
+    places.forEach((fn) => fn());
+    ctl.querySelectorAll("output").forEach((o, i) => { o.textContent = f([a, b, c][i]); });
+    let text = `A = [${f(a)} ${f(b)}; ${f(b)} ${f(c)}]. `;
+    if (!pd) {
+      // a nonzero v with <v, v> <= 0: e1 if a <= 0, else v = (-b, a), for which <v, v> = a(ac - b²) <= 0
+      const v = a <= 0 ? [1, 0] : [-b, a], q = ip(v, v), L = Math.hypot(...v);
+      seg(witness, [-LIM * 2 * v[0] / L, -LIM * 2 * v[1] / L], [LIM * 2 * v[0] / L, LIM * 2 * v[1] / L]);
+      witness.setAttribute("display", "inline");
+      text += `Not positive definite: v = (${f(v[0])}, ${f(v[1])}) is not 0 but ⟨v, v⟩ = ${f(q)} ≤ 0 (dashed line). `
+        + `So xᵀAy is not an inner product, and lengths and angles are not defined.`;
+      ro.dataset.pd = "false"; ro.dataset.angle = ""; ro.dataset.orth = "";
+    } else {
+      witness.setAttribute("display", "none");
+      const zero = (v) => v[0] === 0 && v[1] === 0, g = ip(x, y);
+      text += `⟨x, y⟩ = ${f(g)}, ‖x‖ = ${f(Math.sqrt(ip(x, x)))}, ‖y‖ = ${f(Math.sqrt(ip(y, y)))}. `;
+      if (zero(x) || zero(y)) { text += "One vector is 0: it is orthogonal to everything, and the angle is not defined."; ro.dataset.angle = ""; }
+      else {
+        const w = deg(x, y, ip);
+        text += `Angle ${f(w)}°` + (Math.abs(g) < 1e-9 ? ": x ⊥ y, orthogonal for this inner product." : ".")
+          + ` With the dot product: ${f(deg(x, y, dot))}°` + (Math.abs(dot(x, y)) < 1e-9 ? " (orthogonal)." : ".");
+        ro.dataset.angle = f(w);
+      }
+      ro.dataset.pd = "true"; ro.dataset.orth = String(Math.abs(g) < 1e-9);
+    }
+    ro.textContent = text;
+  };
+  const zoomed = (get) => ({ step: 0.5 * Z, show: get });     // one arrow key = one half-unit snap
+  places.push(handle(svg, layer, () => [x[0] * Z, x[1] * Z], (v) => { x = snap([v[0] / Z, v[1] / Z]); draw(); }, "x", zoomed(() => x)));
+  places.push(handle(svg, layer, () => [y[0] * Z, y[1] * Z], (v) => { y = snap([v[0] / Z, v[1] / Z]); draw(); }, "y", zoomed(() => y)));
+  ctl.querySelectorAll("input").forEach((inp) => inp.addEventListener("input", (e) => {
+    const v = +e.target.value; ({ a: () => (a = v), b: () => (b = v), c: () => (c = v) })[e.target.dataset.k](); draw();
+  }));
+  draw();
+}
+
+// ---------------------------------------------------------------- inner product of functions on [-π, π]
+const FNS = { "1": () => 1, "x": (t) => t, "x²": (t) => t * t, "sin x": Math.sin, "cos x": Math.cos,
+  "sin 2x": (t) => Math.sin(2 * t), "cos 2x": (t) => Math.cos(2 * t) };
+function fninner(container, params) {
+  let u = params.u in FNS ? params.u : "sin x", v = params.v in FNS ? params.v : "cos x";
+  const svg = board(container, "The product u(x)v(x) on [−π, π]: area above the axis counts as positive, below as negative; the total is the inner product");
+  const SX = 4.6 / Math.PI;                         // x = ±π sits at ±4.6 on the board
+  const pos = el("path", { fill: "var(--inside-wash)", stroke: "none" }, svg);
+  const neg = el("path", { fill: "var(--outside-wash)", stroke: "none" }, svg);
+  const curve = el("path", { fill: "none", stroke: "var(--ink)", "stroke-width": 2.5 }, svg);
+  const labels = el("g", {}, svg);
+  [[-Math.PI, "−π"], [Math.PI, "π"]].forEach(([t, s]) => { const [px, py] = toPx([t * SX, 0]);
+    el("line", { x1: px, y1: py - 6, x2: px, y2: py + 6, stroke: "var(--ink)", "stroke-width": 1.5 }, labels);
+    const n = el("text", { x: px - 8, y: py + 22, class: "lbl" }, labels); n.textContent = s; });
+  const ctl = controls(container);
+  const sel = (k, cur) => `<label>${k}(x) = <select data-k="${k}">${Object.keys(FNS).map((n) => `<option${n === cur ? " selected" : ""}>${n}</option>`).join("")}</select></label>`;
+  ctl.innerHTML = sel("u", u) + sel("v", v);
+  const ro = readout(container);
+  const N = 2000, h = (2 * Math.PI) / N;
+  const draw = () => {
+    const p = (t) => FNS[u](t) * FNS[v](t);
+    let top = 0; for (let k = 0; k <= N; k++) top = Math.max(top, Math.abs(p(-Math.PI + k * h)));
+    const SY = top > 0 ? 4 / top : 1;
+    let dc = "", dp = "", dn = "";
+    const base = (t) => toPx([t * SX, 0]);
+    for (let k = 0; k <= N; k += 4) {
+      const t = -Math.PI + k * h, val = p(t), P = toPx([t * SX, val * SY]);
+      dc += (k ? " L" : "M") + P[0].toFixed(1) + "," + P[1].toFixed(1);
+      const Pp = toPx([t * SX, Math.max(val, 0) * SY]), Pn = toPx([t * SX, Math.min(val, 0) * SY]);
+      dp += (k ? " L" : "M" + base(t).join(",") + " L") + Pp[0].toFixed(1) + "," + Pp[1].toFixed(1);
+      dn += (k ? " L" : "M" + base(t).join(",") + " L") + Pn[0].toFixed(1) + "," + Pn[1].toFixed(1);
+    }
+    const end = base(Math.PI).join(",");
+    curve.setAttribute("d", dc); pos.setAttribute("d", dp + " L" + end + " Z"); neg.setAttribute("d", dn + " L" + end + " Z");
+    let s = p(-Math.PI) + p(Math.PI);                 // Simpson's rule
+    for (let k = 1; k < N; k++) s += (k % 2 ? 4 : 2) * p(-Math.PI + k * h);
+    const I = (s * h) / 3, zero = Math.abs(I) < 1e-6;
+    ro.dataset.value = zero ? "0" : I.toFixed(4);
+    ro.textContent = `⟨u, v⟩ = ∫ from −π to π of (${u})·(${v}) dx ${zero ? "= 0" : "≈ " + I.toFixed(3).replace("-", "−")}. `
+      + (zero ? "The positive and negative areas cancel: u and v are orthogonal on [−π, π]."
+        : "The areas don't cancel, so u and v are not orthogonal on [−π, π].")
+      + ` (The curve is scaled to fit; the largest |u·v| is ${top.toFixed(2)}.)`;
+  };
+  ctl.querySelectorAll("select").forEach((sl) => sl.addEventListener("change", (e) => {
+    if (e.target.dataset.k === "u") u = e.target.value; else v = e.target.value; draw(); }));
+  draw();
+}
+
+const WIDGETS = { segment, "convexity-tester": convexityTester, hull, cone, hyperplane, relint, "norm-ball": normBall, ellipsoid, polyhedron, psd2, columns, rowops, span2, linmap2, inner2, fninner };
 
 export function mountWidget(container, name, params = {}) {
   const fn = WIDGETS[name];

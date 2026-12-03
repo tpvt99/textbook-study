@@ -716,3 +716,274 @@ def test_one_book_site_has_its_look_before_any_script_runs(tmp_path):
     assert "<body>" in cvx and "<polygon" in cvx and "data-book-theme=" not in cvx.split("<body")[1].split(">")[0]
     both = (build(REPO, tmp_path / "both") / "index.html").read_text()
     assert "<body>" in both and "textbook-study-theme" in both, "multi-book: the remembered theme is applied before paint"
+
+
+# ---------------------------------------------------------------- ag.norms-inner
+
+def _opt_vectors(qid):
+    """Parse options written as "$(a, b, ...)$" into numpy vectors."""
+    import re
+    out = {}
+    for o in q(qid).options:
+        m = re.search(r"\(([-0-9., ]+)\)", o.text)
+        out[o.id] = np.array([float(t) for t in m.group(1).split(",")])
+    return out
+
+
+def _norm_violations(f, rng, n=4000):
+    """Search for a counterexample to each norm rule; return the set of rules that fail."""
+    bad = set()
+    pts = rng.normal(size=(n, 2)) * rng.choice([0.1, 1, 10], size=(n, 1))
+    pts = np.vstack([pts, np.eye(2), -np.eye(2)])
+    for i in range(len(pts) - 1):
+        x, y, lam = pts[i], pts[i + 1], rng.normal() * 3
+        if f(x) < -1e-12 or (np.any(x) and abs(f(x)) < 1e-12):
+            bad.add("positive")
+        if abs(f(lam * x) - abs(lam) * f(x)) > 1e-9 * (1 + abs(f(x))):
+            bad.add("homogeneous")
+        if f(x + y) > f(x) + f(y) + 1e-9:
+            bad.add("triangle")
+    return bad
+
+
+def test_ni_answer_keys():
+    rng = np.random.default_rng(3)
+    assert np.linalg.norm([2, -3, 6]) == q("ni-l2").answer and np.abs([2, -3, 6]).sum() == 11
+    fs = {"double": lambda x: 2 * np.linalg.norm(x), "sum": lambda x: x[0] + x[1], "first": lambda x: abs(x[0]),
+          "square": lambda x: x @ x, "mix": lambda x: abs(x[0]) + 3 * abs(x[1])}
+    assert {k for k, f in fs.items() if not _norm_violations(f, rng)} == set(q("ni-which-norms").answer)
+    A = np.array([[2, 1], [1, 1]])
+    assert np.linalg.eigvalsh(A).min() > 0
+    for x in rng.normal(size=(50, 2)):
+        assert np.isclose(x @ A @ x, x[0] ** 2 + (x[0] + x[1]) ** 2)
+    F = np.array([[1, 2], [2, 3]])
+    vals = {k: v @ F @ v for k, v in _opt_vectors("ni-faded-witness").items()}
+    assert {k for k, v in vals.items() if v <= 0} == {q("ni-faded-witness").answer} and vals["right"] == -1
+    for x in rng.normal(size=(50, 2)):
+        assert np.isclose(x @ F @ x, (x[0] + 2 * x[1]) ** 2 - x[1] ** 2)
+    N = np.array([[1, 1], [0, 1]])
+    assert np.linalg.eigvalsh((N + N.T) / 2).min() > 0 and N[0, 1] != N[1, 0] and q("ni-nonsym").answer == "no-sym"
+    d = np.array([2, 1]) - np.array([1, -1])
+    assert d @ A @ d == q("ni-distance").answer and d @ d == 5
+    ang = lambda x, y, M=np.eye(2): np.degrees(np.arccos(x @ M @ y / np.sqrt((x @ M @ x) * (y @ M @ y))))
+    assert np.isclose(ang(np.array([1, 0, 1]), np.array([0, 1, 1]), np.eye(3)), q("ni-angle").answer)
+    D3 = np.diag([1, 3])
+    assert np.isclose(ang(np.array([1, 1]), np.array([-1, 1]), D3), 60)          # the widget task's claim
+    assert np.isclose(ang(np.array([1, 1]), np.array([-1, 1])), 90)
+    orth = {k for k, v in _opt_vectors("ni-widget").items() if abs(np.array([1, 1]) @ D3 @ v) < 1e-12}
+    assert orth == set(q("ni-widget").answer)
+    assert np.sqrt(3) > 1.5 and 2 ** 2 >= 1 * 3, "the widget's a12 slider reaches a non-inner-product"
+    s = 1 / np.sqrt(2)
+    Ms = {"perm": [[0, 1], [1, 0]], "rot": [[s, s], [-s, s]], "unnorm": [[1, 1], [-1, 1]], "stretch": [[2, 0], [0, .5]], "refl": [[1, 0], [0, -1]]}
+    assert {k for k, M in Ms.items() if np.allclose(np.array(M).T @ np.array(M), np.eye(2))} == set(q("ni-orth-matrix").answer)
+    assert np.linalg.norm([4, -1, -2, 2]) == q("ni-exit-l2").answer
+    E = np.array([[1, -1], [-1, 3]])
+    assert np.linalg.eigvalsh(E).min() > 0 and q("ni-exit-inner").answer == "inner"
+    for x in rng.normal(size=(50, 2)):
+        assert np.isclose(x @ E @ x, (x[0] - x[1]) ** 2 + 2 * x[1] ** 2)
+    assert np.isclose(ang(np.array([1, 0]), np.array([-1, 1])), q("ni-exit-angle").answer)
+    G = np.array([[2, 1], [1, 3]])
+    d = np.array([1, 2]) - np.array([0, 1])
+    assert d @ G @ d == 7 and d @ d == 2 and q("ni-exit-distance").answer == "right"
+    assert set(q("ni-exit-facts").answer) == {"depends", "zero", "inverse"} and q("ni-pre-orth").answer == "measure"
+    # the lesson's claim that the Manhattan norm comes from no inner product: it breaks the parallelogram law
+    x, y = np.array([1, 0]), np.array([0, 1])
+    n1 = lambda v: np.abs(v).sum()
+    assert n1(x + y) ** 2 + n1(x - y) ** 2 != 2 * n1(x) ** 2 + 2 * n1(y) ** 2
+    # Cauchy-Schwarz exercise: (sum a)^2 <= n sum a^2
+    for _ in range(200):
+        a = rng.normal(size=int(rng.integers(1, 9)))
+        assert a.sum() ** 2 <= len(a) * (a @ a) + 1e-12
+
+
+# ---------------------------------------------------------------- ag.orthogonality
+
+def test_or_answer_keys():
+    b1, b2 = np.array([0.6, 0.8]), np.array([-0.8, 0.6])
+    assert np.allclose([np.array([3, 4]) @ b1, np.array([3, 4]) @ b2], [5, 0]) and q("or-pre-coords").answer == "right"
+    s = 1 / np.sqrt(2)
+    sets = {"a": [[s, s], [s, -s]], "b": [[1, 1], [1, -1]], "c": [[.6, .8], [.8, .6]], "d": [[1, 0, 0], [0, .6, .8], [0, -.8, .6]], "e": [[1, 0, 0], [0, 1, 0]]}
+    onb = {k for k, v in sets.items() if (B := np.array(v, float).T).shape[0] == B.shape[1] and np.allclose(B.T @ B, np.eye(B.shape[1]))}
+    assert onb == set(q("or-which-onb").answer)
+    B = np.array([[1, 2, 2], [2, 1, -2], [2, -2, 1]]).T / 3
+    assert np.allclose(B.T @ B, np.eye(3)) and np.allclose(B.T @ [0, 3, 3], [4, -1, -1]) and q("or-faded-coords").answer == "right"
+    assert not np.allclose(B.T @ [0, 3, 3], [0, 3, 3]), "coordinates differ from the entries"
+    O = np.array([[1, 1, 0], [1, -1, 1], [-1, 1, 2]]).T
+    G = O.T @ O
+    assert np.allclose(G, np.diag(np.diag(G)))
+    alpha = (O.T @ [3, 1, 4]) / np.diag(G)
+    assert np.allclose(alpha, [2, 2, 1]) and np.allclose(O @ alpha, [3, 1, 4]) and alpha[1] == q("or-orth-coef").answer
+    W = np.array([[1, 1, 1], [1, 0, -1]])
+    assert not (W @ [1, -2, 1]).any() and np.linalg.matrix_rank(W) == 2
+    U = np.array([[1, 0, 2, 0], [0, 1, 0, -1]])
+    assert 4 - np.linalg.matrix_rank(U) == q("or-comp-dim").answer
+    members = {"a": [-2, 0, 1, 0], "b": [0, 1, 0, 1], "c": [2, 0, -1, 1], "d": [1, 0, 2, 0], "z": [0, 0, 0, 0]}
+    assert {k for k, v in members.items() if not (U @ v).any()} == set(q("or-comp-members").answer)
+    t = np.linspace(-np.pi, np.pi, 400001)
+    integ = lambda y: np.trapezoid(y, t)
+    pairs = {"one-x": t, "x-sin": t * np.sin(t), "s1s2": np.sin(t) * np.sin(2 * t), "one-x2": t * t, "c1c2": np.cos(t) * np.cos(2 * t)}
+    vals = {k: integ(y) for k, y in pairs.items()}
+    assert {k for k, v in vals.items() if abs(v) < 1e-6} == set(q("or-fn-pairs").answer)
+    assert np.isclose(vals["x-sin"], 2 * np.pi) and np.isclose(vals["one-x2"], 2 * np.pi ** 3 / 3)
+    assert np.isclose(integ(np.sin(t) * np.cos(t)), 0, atol=1e-9)
+    for j in range(4):                                          # 1, cos x, cos 2x, cos 3x pairwise orthogonal
+        for k in range(j + 1, 4):
+            assert abs(integ(np.cos(j * t) * np.cos(k * t))) < 1e-6
+    x = np.array([1, 2])
+    assert np.allclose([x @ b1, x @ b2], [2.2, 0.4]) and np.allclose(2.2 * b1 + 0.4 * b2, x) and q("or-exit-coords").answer == "right"
+    u = np.array([1, 2, -1])
+    ex_m = {"a": [1, 0, 1], "b": [2, -1, 0], "c": [1, 1, 1], "d": [0, 1, 2]}
+    assert {k for k, v in ex_m.items() if u @ v == 0} == set(q("or-exit-members").answer)
+    assert q("or-exit-dim").answer == 7 - 3 and q("or-exit-odd").answer == "ortho"
+    s1 = np.linspace(-1, 1, 200001)
+    assert abs(np.trapezoid(s1 ** 3, s1)) < 1e-12
+    assert set(q("or-exit-facts").answer) == {"cap", "normal"}
+
+
+MISTAKES_AG = {
+    ("ag01-inner-products", "angle without clipping"): (
+        "    return float(np.arccos(np.clip(c, -1.0, 1.0)))", "    return float(np.arccos(c))"),
+    ("ag01-inner-products", "angle in degrees"): (
+        "    return float(np.arccos(np.clip(c, -1.0, 1.0)))", "    return float(np.degrees(np.arccos(np.clip(c, -1.0, 1.0))))"),
+    ("ag01-inner-products", "norm without square root"): (
+        "    return float(np.sqrt(inner(x, x, A)))", "    return float(inner(x, x, A))"),
+    ("ag01-inner-products", "inner ignores A"): (
+        "    return float(x @ _A(A, len(x)) @ y)", "    return float(x @ y)"),
+    ("ag01-inner-products", "positive diagonal only"): (
+        "        for i in range(k + 1, n):\n            U[i] -= U[i, k] / U[k, k] * U[k]\n", ""),
+    ("ag01-inner-products", "no symmetry check"): (
+        "    if not np.allclose(A, A.T, atol=tol, rtol=0):\n        return False\n", ""),
+    ("ag01-inner-products", "orthogonal matrix need not be square"): (
+        "    if Q.ndim != 2 or Q.shape[0] != Q.shape[1]:\n        return False\n    return bool(np.allclose(Q.T @ Q, np.eye(len(Q)), atol=tol, rtol=0))",
+        "    return bool(np.allclose(Q.T @ Q, np.eye(Q.shape[1]), atol=tol, rtol=0))"),
+    ("ag01-inner-products", "orthogonal columns are enough"): (
+        "    return bool(np.allclose(Q.T @ Q, np.eye(len(Q)), atol=tol, rtol=0))",
+        "    G = Q.T @ Q\n    return bool(np.allclose(G - np.diag(np.diag(G)), 0, atol=tol))"),
+    ("ag01-inner-products", "norm1 without absolute values"): (
+        "    return float(np.sum(np.abs(np.asarray(x, dtype=float))))", "    return float(np.sum(np.asarray(x, dtype=float)))"),
+    ("ag02-orthonormal", "orthogonal coordinates without dividing"): (
+        '    return (B.T @ M @ x) / np.einsum("ij,ij->j", B, M @ B)', "    return B.T @ M @ x"),
+    ("ag02-orthonormal", "orthonormal = orthogonal"): (
+        "    return bool(np.allclose(G, np.eye(B.shape[1]), atol=tol, rtol=0))",
+        "    return bool(np.allclose(G - np.diag(np.diag(G)), 0, atol=tol))"),
+    ("ag02-orthonormal", "normalize with the dot product"): (
+        '    return B / np.sqrt(np.einsum("ij,ij->j", B, M @ B))', '    return B / np.sqrt(np.einsum("ij,ij->j", B, B))'),
+    ("ag02-orthonormal", "onb coordinates ignore A"): ("    return B.T @ _A(A, len(x)) @ x", "    return B.T @ x"),
+    ("ag02-orthonormal", "kernel of U instead of U^T"): (
+        "    R, piv = _rref(U.T, tol)\n    D = U.shape[0]", "    R, piv = _rref(U, tol)\n    D = U.shape[1]"),
+    ("ag02-orthonormal", "Simpson without h/3"): ("    return float(h / 3 * (", "    return float(("),
+    ("ag02-orthonormal", "trapezoid rule"): (
+        "    return float(h / 3 * (f[0] + f[-1] + 4 * f[1:-1:2].sum() + 2 * f[2:-1:2].sum()))",
+        "    return float(h * (f[0] / 2 + f[-1] / 2 + f[1:-1].sum()))"),
+    ("ag02-orthonormal", "ignores the interval"): ("    x = np.linspace(a, b, n + 1)", "    x = np.linspace(-np.pi, np.pi, n + 1)"),
+}
+
+
+@pytest.mark.parametrize("key", MISTAKES_AG, ids=[f"{e}:{l}" for e, l in MISTAKES_AG])
+def test_ag01_ag02_reject_mistakes(tmp_path, key):
+    ex_id, label = key
+    ref = (MMLEX / ex_id / "solution_reference.py").read_text()
+    old, new = MISTAKES_AG[key]
+    assert ref.count(old) == 1, label
+    (tmp_path / "solution.py").write_text(ref.replace(old, new))
+    assert not ex.run(LIB.exercises[ex_id], tmp_path).all_passed, f"tests accepted a wrong solution ({label})"
+
+
+@pytest.mark.parametrize("ex_id,expect", [
+    ("ag01-inner-products", ["dot: 1.0  with A: 2.0", "lengths of (3, -4): 7.0 5.0", "d(x, y)^2 with A: 10.0",
+                             "inner products? True False", "orthogonal? True False"]),
+    ("ag02-orthonormal", ["coordinates of (0, 3, 3): [ 4. -1. -1.]", "orthonormal? False  coordinates of (3, 1, 4): [2. 2. 1.]",
+                          "normalized: True", "U-perp has 1 basis vector(s); first is [ 1. -2.  1.]",
+                          "<sin, cos> on [-pi, pi]: 0.0", "<x, sin x> on [-pi, pi]: 6.283185  2*pi = 6.283185"]),
+])
+def test_ag01_ag02_reference_starter_and_example(tmp_path, ex_id, expect):
+    d, e = MMLEX / ex_id, LIB.exercises[ex_id]
+    for name, ok in [("solution_reference.py", True), ("starter.py", False)]:
+        w = tmp_path / name
+        w.mkdir()
+        (w / "solution.py").write_text((d / name).read_text())
+        r = ex.run(e, w)
+        assert r.all_passed == ok and (ok or r.passed == 0)
+    w = tmp_path / "ex"
+    w.mkdir()
+    (w / "solution.py").write_text((d / "solution_reference.py").read_text())
+    (w / "example.py").write_text(yaml.safe_load((d / "exercise.yaml").read_text())["playground"])
+    out = subprocess.run([sys.executable, "example.py"], cwd=w, capture_output=True, text=True, check=True).stdout
+    for s in expect:
+        assert s in out, (s, out)
+    assert "angle (degrees): 60" in out if ex_id.startswith("ag01") else True
+
+
+@pytest.mark.skipif(CHROME is None, reason="needs Chrome")
+def test_inner2_and_fninner_widgets(tmp_path):
+    out = build(REPO, tmp_path / "dist", [MML])
+    with StaticServer(out) as srv:
+        b = Browser(srv.url + "/t")
+        try:
+            def mount(name, params):
+                return b.js(f"""(async () => {{ const w = await import('/static/widgets.js'); document.body.innerHTML = '';
+                    const d = document.createElement('div'); document.body.append(d);
+                    w.mountWidget(d, '{name}', {json.dumps(params)}); const r = d.querySelector('.readout');
+                    return {{ ...r.dataset, text: r.textContent }}; }})()""")
+            r = mount("inner2", {"a": [[1, 0], [0, 3]], "x": [1, 1], "y": [-1, 1]})
+            assert r["pd"] == "true" and r["angle"] == "60" and r["orth"] == "false"
+            assert "With the dot product: 90° (orthogonal)" in r["text"]
+            r = mount("inner2", {"a": [[1, 0], [0, 3]], "x": [1, 1], "y": [3, -1]})
+            assert r["orth"] == "true" and "x ⊥ y" in r["text"]
+            r = mount("inner2", {"a": [[1, 2], [2, 3]], "x": [1, 1], "y": [-1, 1]})
+            assert r["pd"] == "false" and "v = (−2, 1)" in r["text"] and "⟨v, v⟩ = −1" in r["text"]
+            r = mount("inner2", {"a": [[-1, 0], [0, 2]]})
+            assert r["pd"] == "false" and "v = (1, 0)" in r["text"] and "⟨v, v⟩ = −1" in r["text"]
+            r = mount("inner2", {"a": [[1, 0], [0, 1]], "x": [0, 0], "y": [1, 2]})
+            assert "orthogonal to everything" in r["text"]
+            # arrow keys move a snapping handle by one half-unit (not 0.1, which the snap would undo); screen readers hear real coordinates
+            key = lambda k: b.js(f"""(() => {{ const h = document.querySelector('.handle'); h.dispatchEvent(new KeyboardEvent('keydown', {{ key: '{k}', bubbles: true }}));
+                return [document.querySelector('.readout').textContent, h.getAttribute('aria-valuetext')]; }})()""")
+            mount("inner2", {"a": [[1, 0], [0, 1]], "x": [1, 1], "y": [-1, 1]})
+            text, aria = key("ArrowRight")
+            assert "‖x‖ = 1.8" in text and aria == "x (1.50, 1.00)", (text, aria)
+            b.js("""(async () => { const w = await import('/static/widgets.js'); document.body.innerHTML = '';
+                const d = document.createElement('div'); document.body.append(d); w.mountWidget(d, 'linmap2', { m: [[2, -1], [1, 3]], x: [1, 1] }); return 1; })()""")
+            text, aria = key("ArrowUp")
+            assert "A = [2 −1; 1.5 3]" in text and aria == "Ae₁ (2.00, 1.50)", (text, aria)
+            for u, v, val in [("sin x", "cos x", 0), ("x", "sin x", 2 * np.pi), ("1", "x²", 2 * np.pi ** 3 / 3),
+                              ("sin x", "sin 2x", 0), ("cos x", "cos 2x", 0), ("sin x", "sin x", np.pi), ("1", "x", 0)]:
+                r = mount("fninner", {"u": u, "v": v})
+                assert abs(float(r["value"]) - val) < 1e-4, (u, v, r)
+                assert ("orthogonal" in r["text"]) == (val == 0) or "not orthogonal" in r["text"]
+        finally:
+            b.close()
+
+
+@pytest.mark.skipif(CHROME is None, reason="needs Chrome")
+@pytest.mark.parametrize("topic", [t for t in LIB.lessons if LIB.topics[t].kind != "checkpoint"])
+def test_lessons_render_on_a_phone(tmp_path, topic):
+    """Every step of every lesson, on a 390 px wide phone: no math errors and no sideways scrolling."""
+    out = build(REPO, tmp_path / "dist", [MML])
+    with StaticServer(out) as srv:
+        b = Browser(srv.url + "/plan")
+        try:
+            b.call("Emulation.setDeviceMetricsOverride", width=390, height=844, deviceScaleFactor=1, mobile=True)
+            b.wait("document.querySelector('main .page')", timeout=20)
+            others = [t for t in LIB.topics if t in LIB.lessons and t != topic and LIB.topics[t].kind == "lesson"]   # graph order
+            b.js(f"""(async () => {{ const u = await import('/static/util.js'); const e = await u.engine();
+                const lib = await (await fetch('/data/library.json')).json();
+                for (const t of {json.dumps(others)}) {{     // unlock everything but this topic
+                  const qs = lib.books['{MML}'].lessons[t].steps.at(-1).questions;
+                  try {{ e.handle('POST', '/api/books/{MML}/lessons/' + t + '/exit', {{ answers: Object.fromEntries(qs.map((x) => [x.id,
+                    {{ response: x.kind === 'proof' ? {{ text: 'p', checked: x.rubric.map((_, i) => i) }} : x.answer }}])) }}); }} catch (err) {{}} }}
+                return 1; }})()""")
+            for i, step in enumerate(LIB.lessons[topic].steps):
+                b.js(f"""(async () => {{ const u = await import('/static/util.js'); const e = await u.engine();
+                    e.handle('POST', '/api/books/{MML}/lessons/{topic}/progress', {{ step_index: {i} }}); return 1; }})()""")
+                b.call("Page.navigate", url=srv.url + f"/lesson/{MML}/{topic}")
+                b.wait("document.querySelector('#step')", timeout=20)
+                time.sleep(0.6)
+                assert b.js("document.querySelector('.step-kicker').textContent").startswith(f"Step {i + 1}"), (topic, step.id)
+                errs = b.js("[...document.querySelectorAll('.katex-error')].map((e) => e.textContent.slice(0, 80))")
+                assert errs == [], (topic, step.id, errs)
+                assert not b.js("document.documentElement.scrollWidth > document.documentElement.clientWidth"), (topic, step.id)
+                if step.type == "widget":
+                    assert b.js("!!document.querySelector('.widget .readout')"), step.id
+        finally:
+            b.close()

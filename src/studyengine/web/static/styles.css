@@ -157,7 +157,9 @@ textarea.code { font: 400 .9rem/1.5 var(--mono); min-height: 22rem; tab-size: 4;
 .prose { max-width: var(--measure); }
 .prose table { border-collapse: collapse; margin: 1rem 0; font-size: .95rem; }
 .prose th, .prose td { border-bottom: 1px solid var(--rule); padding: .4rem .8rem .4rem 0; text-align: left; }
-.prose .katex-display { overflow-x: auto; overflow-y: hidden; padding: .25rem 0; }
+/* a displayed formula wider than the screen scrolls inside its own box, wherever it appears (prose, prompts, options) */
+.katex-display { overflow-x: auto; overflow-y: hidden; max-width: 100%; }
+.prose .katex-display { padding: .25rem 0; }
 .pages { font: 400 .85rem/1.3 var(--sans); color: var(--graphite); margin-top: 1rem; }
 .task { border-left: 3px solid var(--ink); padding: .25rem 0 .25rem 1rem; margin: 1rem 0 1.5rem; }
 
