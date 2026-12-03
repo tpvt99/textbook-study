@@ -1269,7 +1269,91 @@ function det2(container, params) {
   draw();
 }
 
-const WIDGETS = { det2, compress2, rot2, segment, "convexity-tester": convexityTester, hull, cone, hyperplane, relint, "norm-ball": normBall, ellipsoid, polyhedron, psd2, columns, rowops, span2, linmap2, inner2, fninner, proj2 };
+// ---------------------------------------------------------------- eig2: find the directions a 2 x 2 matrix only stretches
+const EIG_PRESETS = {
+  sym: { name: "symmetric [2 1; 1 2]", m: [[2, 1], [1, 2]] },
+  stretch: { name: "stretch [3 0; 0 0.5]", m: [[3, 0], [0, 0.5]] },
+  shear: { name: "shear [1 1; 0 1]", m: [[1, 1], [0, 1]] },
+  rotate: { name: "rotation by 45°", m: [[Math.SQRT1_2, -Math.SQRT1_2], [Math.SQRT1_2, Math.SQRT1_2]] },
+  collapse: { name: "collapse [0.5 1; 0.5 1]", m: [[0.5, 1], [0.5, 1]] },
+  flip: { name: "reflection [0 1; 1 0]", m: [[0, 1], [1, 0]] },
+};
+function eig2(container, params) {
+  let key = params.preset in EIG_PRESETS ? params.preset : "sym", x = params.x || [2, 0], show = !!params.show;
+  const snap = (v) => v.map((t) => Math.round(t * 2) / 2);
+  const svg = board(container, "A vector x and its image Ax; x is an eigenvector when both lie on one line through the origin");
+  const defs = el("defs", {}, svg);
+  const mk = (id, color) => { const m = el("marker", { id, viewBox: "0 0 10 10", refX: 9, refY: 5, markerWidth: 7, markerHeight: 7, orient: "auto" }, defs);
+    el("path", { d: "M0,0 L10,5 L0,10 Z", fill: color }, m); };
+  mk("eg-x", "var(--e2)"); mk("eg-ax", "var(--e3)");
+  const eigLines = el("g", {}, svg);
+  const xline = el("line", { stroke: "var(--graphite)", "stroke-width": 1.2, "stroke-dasharray": "4 5" }, svg);
+  const ax = el("line", { stroke: "var(--e3)", "stroke-width": 3, "marker-end": "url(#eg-ax)" }, svg);
+  const xv = el("line", { stroke: "var(--e2)", "stroke-width": 3, "marker-end": "url(#eg-x)" }, svg);
+  const labels = el("g", {}, svg), layer = el("g", {}, svg);
+  const ctl = controls(container);
+  ctl.innerHTML = `<label>map: <select>${Object.entries(EIG_PRESETS).map(([k, p]) => `<option value="${k}">${p.name}</option>`).join("")}</select></label>`
+    + `<label><input type="checkbox"> show eigen-directions</label>`;
+  const sel = ctl.querySelector("select"), box = ctl.querySelector("input[type=checkbox]");
+  sel.value = key; box.checked = show;
+  const ro = readout(container);
+  const places = [];
+  const seg = (n, P, Q) => { const S = toPx(P), T = toPx(Q); n.setAttribute("x1", S[0]); n.setAttribute("y1", S[1]); n.setAttribute("x2", T[0]); n.setAttribute("y2", T[1]); };
+  const f = (v) => { const r = Math.round(v * 100) / 100; return String(Math.abs(r) < 0.005 ? 0 : r).replace("-", "−"); };
+  const longLine = (n, d) => { const L = Math.hypot(...d) || 1; seg(n, [-20 * d[0] / L, -20 * d[1] / L], [20 * d[0] / L, 20 * d[1] / L]); };
+  // real eigenvalues and one eigenvector each (null vector of A - lambda I); null when the whole plane is an eigenspace
+  const eigen = (A) => {
+    const t = A[0][0] + A[1][1], d = A[0][0] * A[1][1] - A[0][1] * A[1][0], disc = t * t - 4 * d;
+    if (disc < -1e-12) return [];
+    const r = Math.sqrt(Math.max(disc, 0)), lams = r < 1e-9 ? [t / 2] : [(t + r) / 2, (t - r) / 2];
+    return lams.map((l) => {
+      const a = A[0][0] - l, b = A[0][1], c = A[1][0], e = A[1][1] - l;
+      const v = Math.hypot(a, b) > 1e-9 ? [-b, a] : Math.hypot(c, e) > 1e-9 ? [-e, c] : null;
+      return { l, v };
+    });
+  };
+  const draw = () => {
+    const A = EIG_PRESETS[key].m, Ax = [A[0][0] * x[0] + A[0][1] * x[1], A[1][0] * x[0] + A[1][1] * x[1]];
+    seg(xv, [0, 0], x); seg(ax, [0, 0], Ax);
+    const nx = Math.hypot(...x), nAx = Math.hypot(...Ax);
+    if (nx > 1e-9) longLine(xline, x);
+    xline.setAttribute("display", nx > 1e-9 ? "inline" : "none");
+    eigLines.innerHTML = "";
+    const eig = eigen(A);
+    if (show) eig.forEach(({ l, v }, i) => {
+      if (!v) return;
+      const n = el("line", { stroke: "var(--inside)", "stroke-width": 6, opacity: 0.3 }, eigLines); longLine(n, v);
+      const L = Math.hypot(...v), s = v[0] * (i ? -1 : 1) >= 0 ? 1 : -1, p = [4.2 * s * v[0] / L, 4.2 * s * v[1] / L], [u, w] = toPx(p);
+      const tx = el("text", { x: Math.max(8, Math.min(u + 6, SIZE - 70)), y: Math.max(16, Math.min(w - 8, SIZE - 8)), class: "lbl", fill: "var(--inside)" }, eigLines);
+      tx.textContent = `λ = ${f(l)}`;
+    });
+    labels.innerHTML = "";
+    [[x, "x", "var(--e2)"], [Ax, "Ax", "var(--e3)"]].forEach(([q, t, c]) => { const [u, v] = toPx(q);
+      const n = el("text", { x: Math.max(8, Math.min(u + 14, SIZE - 28)), y: Math.max(16, Math.min(v - 14, SIZE - 8)), class: "lbl", fill: c }, labels); n.textContent = t; });
+    places.forEach((fn) => fn());
+    const cross = x[0] * Ax[1] - x[1] * Ax[0];
+    const isEig = nx > 1e-9 && Math.abs(cross) <= 1e-9 * Math.max(1, nx * nAx);
+    const lam = isEig ? (x[0] * Ax[0] + x[1] * Ax[1]) / (nx * nx) : null;
+    xline.setAttribute("stroke", isEig ? "var(--inside)" : "var(--graphite)"); xline.setAttribute("stroke-width", isEig ? 2.5 : 1.2);
+    xline.setAttribute("stroke-dasharray", isEig ? "none" : "4 5");
+    let what;
+    if (nx <= 1e-9) what = "x = 0 is never an eigenvector: A0 = λ0 for every λ.";
+    else if (isEig) what = `x is an eigenvector: Ax = ${f(lam)}·x, so its eigenvalue is ${f(lam)}.`
+      + (lam < 0 ? " The direction is flipped." : Math.abs(lam) < 1e-9 ? " x is squashed to 0: it is in the kernel." : "");
+    else what = `x is not an eigenvector: A turns it by ${f(Math.acos(Math.max(-1, Math.min(1, (x[0] * Ax[0] + x[1] * Ax[1]) / (nx * nAx)))) * 180 / Math.PI)}°.`;
+    const spec = eig.length === 0 ? "This map has no real eigenvalues." : `Real eigenvalues: ${eig.map((e) => f(e.l)).join(" and ")}.`;
+    ro.textContent = `A = [${f(A[0][0])} ${f(A[0][1])}; ${f(A[1][0])} ${f(A[1][1])}]. x = (${f(x[0])}, ${f(x[1])}), Ax = (${f(Ax[0])}, ${f(Ax[1])}). ${what}`
+      + (show ? ` ${spec}` : "");
+    ro.dataset.eig = isEig ? "yes" : "no"; ro.dataset.lambda = isEig ? f(lam) : ""; ro.dataset.preset = key;
+    ro.dataset.spectrum = eig.map((e) => f(e.l)).join(",");
+  };
+  places.push(handle(svg, layer, () => x, (v) => { x = snap(v); draw(); }, "x", { step: 0.5 }));
+  sel.addEventListener("change", () => { key = sel.value; draw(); });
+  box.addEventListener("change", () => { show = box.checked; draw(); });
+  draw();
+}
+
+const WIDGETS = { eig2, det2, compress2, rot2, segment, "convexity-tester": convexityTester, hull, cone, hyperplane, relint, "norm-ball": normBall, ellipsoid, polyhedron, psd2, columns, rowops, span2, linmap2, inner2, fninner, proj2 };
 
 export function mountWidget(container, name, params = {}) {
   const fn = WIDGETS[name];

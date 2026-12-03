@@ -1522,3 +1522,196 @@ def test_det2_widget(tmp_path):
             assert r == ["7.5", "a₂ (-0.50, 2.00)"], r
         finally:
             b.close()
+
+
+# ---------------------------------------------------------------- md.eigen
+
+def _real_eigs(M):
+    w = np.linalg.eigvals(np.asarray(M, float))
+    return sorted(float(v.real) for v in w if abs(v.imag) < 1e-9)
+
+
+def _is_eigvec(M, x):
+    M, x = np.asarray(M, float), np.asarray(x, float)
+    if not x.any():
+        return False
+    y = M @ x
+    return np.allclose(y, (x @ y) / (x @ x) * x)
+
+
+def _geo(M, lam):
+    M = np.asarray(M, float)
+    return M.shape[0] - np.linalg.matrix_rank(M - lam * np.eye(M.shape[0]))
+
+
+def test_eg_answer_keys():
+    rng = np.random.default_rng(12)
+    S = [[2, 1], [1, 2]]
+    pre = {"e1": (1, 0), "diag": (1, 1), "v12": (1, 2), "v21": (2, 1)}
+    assert {k for k, v in pre.items() if _is_eigvec(S, v)} == {q("eg-pre-stretch").answer} and _is_eigvec(S, (1, -1))
+    A = [[1, 2], [2, 1]]
+    opts = {"v11": (1, 1), "v1m1": (1, -1), "v22": (-2, -2), "zero": (0, 0), "e1": (1, 0)}
+    assert {k for k, v in opts.items() if _is_eigvec(A, v)} == set(q("eg-which").answer)
+    # worked and faded examples
+    W = np.array([[5, -2], [1, 2]], float)
+    assert _real_eigs(W) == pytest.approx([3, 4]) and np.allclose(W @ [2, 1], [8, 4]) and np.allclose(W @ [1, 1], [3, 3])
+    assert np.isclose(np.trace(W), 7) and np.isclose(np.linalg.det(W), 12)
+    F = np.array([[4, 1], [2, 3]], float)
+    assert _real_eigs(F) == pytest.approx([2, 5]) and np.allclose(F @ [1, 1], [5, 5])
+    fo = {"right": (1, -2), "other": (1, 1), "rows": (2, 1), "swap": (-2, 1)}
+    assert {k for k, v in fo.items() if _is_eigvec(F, v) and np.allclose(F @ np.array(v, float), 2 * np.array(v, float))} == {q("eg-faded-vec").answer}
+    assert np.allclose(F @ [-2, 1], [-7, -1])
+    T = [[3, 5, 1], [0, -1, 2], [0, 0, 4]]
+    to = {"d1": 3, "d2": -1, "d3": 4, "above": 5, "tr": 6}
+    assert {k for k, v in to.items() if any(np.isclose(v, e) for e in _real_eigs(T))} == set(q("eg-triangular").answer) and np.trace(T) == 6
+    # geometry read step and widget question
+    c = np.cos(np.pi / 4)
+    maps = {"stretch": [[3, 0], [0, 0.5]], "shear": [[1, 1], [0, 1]], "rotate": [[c, -c], [c, c]], "collapse": [[0.5, 1], [0.5, 1]], "flip": [[0, 1], [1, 0]]}
+    assert _real_eigs(maps["stretch"]) == pytest.approx([0.5, 3]) and _real_eigs(maps["shear"]) == pytest.approx([1, 1]) and _geo(maps["shear"], 1) == 1
+    assert _real_eigs(maps["rotate"]) == [] and np.allclose(np.poly(maps["rotate"]), [1, -np.sqrt(2), 1])
+    assert _real_eigs(maps["collapse"]) == pytest.approx([0, 1.5]) and _is_eigvec(maps["collapse"], (2, -1)) and _is_eigvec(maps["collapse"], (1, 1))
+    assert _real_eigs(maps["flip"]) == pytest.approx([-1, 1]) and _is_eigvec(maps["flip"], (1, 1)) and _is_eigvec(maps["flip"], (1, -1))
+    assert np.isclose(np.linalg.det(maps["shear"]), 1) and np.isclose(np.linalg.det(maps["collapse"]), 0)
+    grid = [(a / 2, b / 2) for a in range(-9, 10) for b in range(-9, 10)]
+    none = {k for k in ("shear", "rotate", "collapse", "flip") if not any(_is_eigvec(maps[k], v) for v in grid)}
+    assert none == {q("eg-widget-none").answer}
+    # multiplicities
+    J = [[3, 1], [0, 3]]
+    assert _real_eigs(J) == pytest.approx([3, 3]) and _geo(J, 3) == 1 and _geo(3 * np.eye(2), 3) == 2
+    G = [[2, 0, 0], [0, 2, 1], [0, 0, 2]]
+    assert _real_eigs(G) == pytest.approx([2, 2, 2]) and _geo(G, 2) == q("eg-geo").answer
+    defs = {"jordan": [[3, 1], [0, 3]], "scalar": [[3, 0], [0, 3]], "distinct": [[1, 2], [0, 3]], "nil": [[0, 1], [0, 0]], "zero": [[0, 0], [0, 0]]}
+    defective = {k for k, M in defs.items() if sum(_geo(M, l) for l in set(np.round(_real_eigs(M), 8))) < 2}
+    assert defective == set(q("eg-defective").answer)
+    # spectral worked example
+    Sp = np.array([[2, 1, 1], [1, 2, 1], [1, 1, 2]], float)
+    assert _real_eigs(Sp) == pytest.approx([1, 1, 4]) and _geo(Sp, 1) == 2 and np.isclose(np.linalg.det(Sp), 4) and np.trace(Sp) == 6
+    x1, x2, x3 = np.array([-1, 1, 0.]), np.array([-1, 0, 1.]), np.array([1, 1, 1.])
+    x2p = x2 - (x1 @ x2) / (x1 @ x1) * x1
+    assert np.allclose(x2p, [-0.5, -0.5, 1]) and x1 @ x2 == 1
+    for v, l in ((x1, 1), (x2, 1), (x2p, 1), (x3, 4)):
+        assert np.allclose(Sp @ v, l * v)
+    assert np.isclose(x1 @ x2p, 0) and np.isclose(x1 @ x3, 0) and np.isclose(x2p @ x3, 0)
+    # trace/det question
+    tdo = {"right": (3, -2), "sign": (-3, 2), "swap": (1, -6), "six": (6, -1)}
+    assert {k for k, (a, b) in tdo.items() if np.isclose(a + b, 1) and np.isclose(a * b, -6)} == {q("eg-trdet").answer}
+    # facts
+    U = np.array([[1, 1], [0, 2.]])
+    assert _is_eigvec(U, (1, 1)) and not _is_eigvec(U.T, (1, 1)) and _is_eigvec(U.T, (0, 1)) and _real_eigs(U) == _real_eigs(U.T)
+    for _ in range(10):
+        M = rng.normal(size=(4, 4))
+        assert np.allclose(np.sort_complex(np.linalg.eigvals(M)), np.sort_complex(np.linalg.eigvals(M.T)))
+        P = M.T @ M
+        assert np.allclose(P, P.T) and (np.linalg.eigvalsh(P) >= -1e-10).all()
+        assert np.isclose(np.prod(np.linalg.eigvals(M)).real, np.linalg.det(M)) and np.isclose(np.sum(np.linalg.eigvals(M)).real, np.trace(M))
+        Q = rng.normal(size=(4, 4)); Q = Q @ Q.T + 0.1 * np.eye(4)
+        assert (np.linalg.eigvalsh(Q) > 0).all()
+    assert _real_eigs([[0, -1], [1, 0]]) == []
+    assert set(q("eg-facts").answer) == {"transp-val", "ata", "indep"}
+    # PageRank
+    P = np.array([[0.9, 0.5], [0.1, 0.5]])
+    assert np.allclose(P.sum(axis=0), 1) and np.allclose(P @ [5, 1], [5, 1]) and _real_eigs(P) == pytest.approx([0.4, 1])
+    x = np.array([0.5, 0.5])
+    for _ in range(200):
+        x = P @ x
+    assert np.isclose(x[0], q("eg-pagerank").answer, atol=1e-4)
+    # exit quiz
+    E = np.array([[3, 1], [2, 2]], float)
+    assert np.allclose(E @ [1, -2], q("eg-exit-lambda").answer * np.array([1, -2])) and _real_eigs(E) == pytest.approx([1, 4]) and _is_eigvec(E, (1, 1))
+    eo = {"right": (5, -1), "diag": (1, 3), "sign": (-5, 1), "plus": (2, 2)}
+    assert {k for k, v in eo.items() if sorted(v) == pytest.approx(_real_eigs([[1, 4], [2, 3]]))} == {q("eg-exit-eigs").answer}
+    K = [[4, 1, 0], [0, 4, 1], [0, 0, 4]]
+    assert _geo(K, 4) == q("eg-exit-geo").answer
+    assert np.isclose(np.linalg.det(np.diag([2, -1, 3])), q("eg-exit-det").answer)
+    D = np.diag([1., 2.])
+    assert not _is_eigvec(D, (1, 1)) and _is_eigvec(D, (-3, 0)) and set(q("eg-exit-facts").answer) == {"scale", "zero", "sym"}
+
+
+MISTAKES_EG = {
+    "eig2 with t^2 + 4d": ("    disc = t * t - 4 * d", "    disc = t * t + 4 * d"),
+    "eig2 smaller first": ("        return ((t + r) / 2, (t - r) / 2)\n    r = cmath", "        return ((t - r) / 2, (t + r) / 2)\n    r = cmath"),
+    "eig2 forgets to halve": ("        return ((t + r) / 2, (t - r) / 2)\n    r = cmath", "        return (t + r, t - r)\n    r = cmath"),
+    "eig2 drops complex roots": ("    r = cmath.sqrt(disc)\n    return ((t + r) / 2, (t - r) / 2)", "    return (t / 2, t / 2)"),
+    "zero vector gets eigenvalue 0": ("    if np.linalg.norm(x) == 0:\n        return None\n", "    if np.linalg.norm(x) == 0:\n        return 0.0\n"),
+    "eigenvalue by dividing entries": ("    lam = float(x @ Ax / (x @ x))", "    lam = float(Ax[0] / x[0])"),
+    "never rejects": ("    if np.linalg.norm(Ax - lam * x) <= tol * max(1.0, np.linalg.norm(Ax)):\n        return lam\n    return None",
+                      "    return lam"),
+    "geometric multiplicity is the rank": ("    return int(n - np.linalg.matrix_rank(A - lam * np.eye(n), tol=tol))",
+                                           "    return int(np.linalg.matrix_rank(A - lam * np.eye(n), tol=tol))"),
+    "algebraic counts distinct values": ("    return int(np.sum(np.abs(np.linalg.eigvals(np.asarray(A, dtype=float)) - lam) <= tol))",
+                                         "    return int(np.any(np.abs(np.linalg.eigvals(np.asarray(A, dtype=float)) - lam) <= tol))"),
+    "defective checks only the first eigenvalue": ("        if geometric_multiplicity(A, v, tol) < algebraic_multiplicity(A, v, tol):\n            return True\n",
+                                                   "        return geometric_multiplicity(A, v, tol) < algebraic_multiplicity(A, v, tol)\n"),
+    "defective with the comparison reversed": ("        if geometric_multiplicity(A, v, tol) < algebraic_multiplicity(A, v, tol):",
+                                               "        if geometric_multiplicity(A, v, tol) > algebraic_multiplicity(A, v, tol):"),
+    "power iteration without rescaling": ("        x = A @ x\n        x = x / np.linalg.norm(x)\n    return", "        x = A @ x\n    x = x / np.linalg.norm(x)\n    return"),
+    "power iteration eigenvalue by norm": ("    return float(x @ A @ x), x", "    return float(np.linalg.norm(A @ x)), x"),
+    "power iteration changes x0": ("    x = np.asarray(x0, dtype=float)\n    x = x / np.linalg.norm(x)", "    x = np.asarray(x0, dtype=float)\n    x /= np.linalg.norm(x)"),
+    "pagerank with unit length": ("        x = x / x.sum()", "        x = x / np.linalg.norm(x)"),
+}
+
+
+@pytest.mark.parametrize("label", MISTAKES_EG)
+def test_md02_rejects_mistake(tmp_path, label):
+    ref = (MMLEX / "md02-eigen" / "solution_reference.py").read_text()
+    old, new = MISTAKES_EG[label]
+    assert ref.count(old) == 1, label
+    (tmp_path / "solution.py").write_text(ref.replace(old, new))
+    with np.errstate(all="ignore"):
+        assert not ex.run(LIB.exercises["md02-eigen"], tmp_path).all_passed, f"tests accepted a wrong solution ({label})"
+
+
+def test_md02_reference_starter_and_example(tmp_path):
+    d, e = MMLEX / "md02-eigen", LIB.exercises["md02-eigen"]
+    for name, ok in [("solution_reference.py", True), ("starter.py", False)]:
+        w = tmp_path / name
+        w.mkdir()
+        (w / "solution.py").write_text((d / name).read_text())
+        r = ex.run(e, w)
+        assert r.all_passed == ok and (ok or r.passed == 0)
+    w = tmp_path / "ex"
+    w.mkdir()
+    (w / "solution.py").write_text((d / "solution_reference.py").read_text())
+    (w / "example.py").write_text(yaml.safe_load((d / "exercise.yaml").read_text())["playground"])
+    out = subprocess.run([sys.executable, "example.py"], cwd=w, capture_output=True, text=True, check=True).stdout
+    for s in ["eigenvalues of [[5, -2], [1, 2]]: (4.0, 3.0)", "rotation by 90 deg: (1j, -1j)", "eigen_check: 3.0 -1.0 None None",
+              "lambda = 2: algebraic 3  geometric 2", "defective? True False True", "dominant: 4.0 [0.5774 0.5774 0.5774]",
+              "PageRank of two pages: [0.8333 0.1667]", "PageRank of four pages: [0.3871 0.129  0.2903 0.1935]"]:
+        assert s in out, (s, out)
+    links = np.array([[0, 0, 1, 0.5], [1/3, 0, 0, 0], [1/3, 0.5, 0, 0.5], [1/3, 0.5, 0, 0]])
+    assert np.allclose(links.sum(axis=0), 1)
+    x = np.array([0.3871, 0.129, 0.2903, 0.1935])
+    assert np.allclose(links @ x, x, atol=2e-4)
+
+
+@pytest.mark.skipif(CHROME is None, reason="needs Chrome")
+def test_eig2_widget(tmp_path):
+    out = build(REPO, tmp_path / "dist", [MML])
+    with StaticServer(out) as srv:
+        b = Browser(srv.url + "/t")
+        try:
+            def mount(params):
+                return b.js(f"""(async () => {{ const w = await import('/static/widgets.js'); document.body.innerHTML = '';
+                    const d = document.createElement('div'); document.body.append(d);
+                    w.mountWidget(d, 'eig2', {json.dumps(params)}); const r = d.querySelector('.readout');
+                    return {{ ...r.dataset, text: r.textContent }}; }})()""")
+            r = mount({"preset": "sym", "x": [2, 0]})
+            assert r["eig"] == "no" and "turns it by 26.57°" in r["text"] and r["spectrum"] == "3,1"
+            assert mount({"preset": "sym", "x": [1, 1]})["lambda"] == "3"
+            assert mount({"preset": "sym", "x": [-1.5, 1.5]})["lambda"] == "1"
+            r = mount({"preset": "collapse", "x": [2, -1]})
+            assert r["lambda"] == "0" and "kernel" in r["text"]
+            r = mount({"preset": "flip", "x": [1, -1]})
+            assert r["lambda"] == "−1" and "flipped" in r["text"]
+            assert mount({"preset": "shear", "x": [-2, 0]})["lambda"] == "1" and mount({"preset": "shear", "x": [0, 2]})["eig"] == "no"
+            assert mount({"preset": "stretch", "x": [0, 3]})["lambda"] == "0.5"
+            r = mount({"preset": "rotate", "x": [1, 1], "show": True})
+            assert r["eig"] == "no" and r["spectrum"] == "" and "no real eigenvalues" in r["text"] and "turns it by 45°" in r["text"]
+            assert mount({"preset": "shear", "x": [1, 0], "show": True})["spectrum"] == "1"
+            assert "never an eigenvector" in mount({"preset": "sym", "x": [0, 0]})["text"]
+            r = b.js("""(() => { const s = document.querySelector('.widget select'); s.value = 'collapse'; s.dispatchEvent(new Event('change'));
+                const h = document.querySelector('.handle'); h.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
+                const r = document.querySelector('.readout'); return [r.dataset.preset, h.getAttribute('aria-valuetext'), r.dataset.eig]; })()""")
+            assert r == ["collapse", "x (0.50, 0.00)", "no"], r
+        finally:
+            b.close()

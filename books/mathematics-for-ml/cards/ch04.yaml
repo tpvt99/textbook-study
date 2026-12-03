@@ -71,3 +71,72 @@ cards:
     back: |
       $p_A(\lambda) = \det(A - \lambda I)$, of degree $n$ with leading term $(-1)^n\lambda^n$. $c_0 = \det A$ and $c_{n-1} = (-1)^{n-1}\operatorname{tr}(A)$.
       For $2 \times 2$: $\lambda^2 - \operatorname{tr}(A)\lambda + \det A$.
+
+  - id: eg.definition
+    topic: md.eigen
+    kind: recall
+    front: Define eigenvalue, eigenvector and eigenspace. Why is $x = 0$ excluded?
+    back: |
+      $\lambda$ is an eigenvalue of $A$ with eigenvector $x$ if $Ax = \lambda x$ and $x \ne 0$. The eigenspace is $E_\lambda = \ker(A - \lambda I)$: all eigenvectors for $\lambda$, plus $0$.
+      $A0 = \lambda 0$ holds for every $\lambda$, so allowing $x = 0$ would make every number an eigenvalue.
+
+  - id: eg.compute
+    topic: md.eigen
+    kind: recall
+    front: How do you compute the eigenvalues and eigenvectors of a matrix by hand?
+    back: |
+      Eigenvalues: the roots of $p_A(\lambda) = \det(A - \lambda I)$. Eigenvectors for each root $\lambda$: the nonzero solutions of $(A - \lambda I)x = 0$, i.e. a basis of $\ker(A - \lambda I)$.
+      Triangular matrices: the eigenvalues are the diagonal entries.
+
+  - id: eg.geometry
+    topic: md.eigen
+    kind: why
+    front: What does $A$ do to an eigenvector with eigenvalue $\lambda$, for $\lambda > 0$, $\lambda < 0$ and $\lambda = 0$? Why does a rotation by $45°$ have none?
+    back: |
+      It stays on its line and is scaled by $\lambda$: stretched or shrunk, also flipped if $\lambda < 0$, squashed to $0$ if $\lambda = 0$ (then it lies in the kernel).
+      A rotation by $45°$ turns every nonzero vector off its line, so it has no real eigenvalues: $\lambda^2 - \sqrt2\lambda + 1$ has no real roots.
+
+  - id: eg.multiplicity
+    topic: md.eigen
+    kind: recall
+    front: Algebraic vs. geometric multiplicity of an eigenvalue $\lambda$. How do they compare? What is a defective matrix?
+    back: |
+      Algebraic: how often $\lambda$ is a root of $p_A$. Geometric: $\dim E_\lambda = n - \operatorname{rk}(A - \lambda I)$. Always $1 \le$ geometric $\le$ algebraic.
+      Defective: fewer than $n$ independent eigenvectors, e.g. $\begin{bmatrix} 3 & 1 \\ 0 & 3 \end{bmatrix}$ ($\lambda = 3$: algebraic $2$, geometric $1$).
+
+  - id: eg.distinct
+    topic: md.eigen
+    kind: recall
+    front: What do $n$ distinct eigenvalues of $A \in \mathbf{R}^{n \times n}$ guarantee? Is the converse true?
+    back: |
+      Their eigenvectors are linearly independent, so they form a basis of $\mathbf{R}^n$ and $A$ is not defective. The converse fails: $I$ has one eigenvalue but every basis is an eigenbasis.
+
+  - id: eg.spectral
+    topic: md.eigen
+    kind: recall
+    front: State the spectral theorem. Why is $A^\top A$ always symmetric and positive semidefinite?
+    back: |
+      A symmetric $A \in \mathbf{R}^{n \times n}$ has only real eigenvalues and an orthonormal basis of eigenvectors.
+      $(A^\top A)^\top = A^\top A$, and $x^\top A^\top A x = \|Ax\|^2 \ge 0$.
+
+  - id: eg.det-trace
+    topic: md.eigen
+    kind: recall
+    front: How are $\det A$ and $\operatorname{tr} A$ related to the eigenvalues? Use it to find the eigenvalues of a $2 \times 2$ matrix with trace $1$ and determinant $-6$.
+    back: |
+      $\det A = \prod \lambda_i$ and $\operatorname{tr} A = \sum \lambda_i$ (with repetitions, complex allowed). Sum $1$, product $-6$: $\lambda = 3$ and $-2$.
+
+  - id: eg.pd-positive
+    topic: md.eigen
+    kind: proof
+    front: Prove that a symmetric positive definite matrix has only positive eigenvalues.
+    back: |
+      If $Ax = \lambda x$ with $x \ne 0$ real, then $0 < x^\top A x = \lambda x^\top x = \lambda\|x\|^2$, and $\|x\|^2 > 0$, so $\lambda > 0$.
+
+  - id: eg.power
+    topic: md.eigen
+    kind: why
+    front: What is power iteration, and how is PageRank an eigenvector?
+    back: |
+      Repeat $x \leftarrow Ax / \|Ax\|$; for most starts it approaches the eigenvector of the eigenvalue of largest absolute value (if that one is unique).
+      PageRank: with $A$ the matrix of click probabilities (columns add up to $1$), the long-run visit probabilities $x^*$ satisfy $Ax^* = x^*$, an eigenvector for $\lambda = 1$.

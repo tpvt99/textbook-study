@@ -1,0 +1,483 @@
+topic: md.eigen
+title: Eigenvalues and eigenvectors
+minutes: 80
+objectives:
+  - "State what an eigenvalue and an eigenvector are, $Ax = \\lambda x$ with $x \\ne 0$, and what they mean geometrically."
+  - Compute eigenvalues as the roots of the characteristic polynomial, and eigenspaces as the kernels $\ker(A - \lambda I)$.
+  - Tell algebraic and geometric multiplicity apart, and recognize defective matrices.
+  - "Use the main facts: distinct eigenvalues give independent eigenvectors, the spectral theorem, $\\det A = \\prod \\lambda_i$ and $\\operatorname{tr} A = \\sum \\lambda_i$."
+
+steps:
+  # ------------------------------------------------------------------ 1. guess first
+  - id: pre
+    type: prequestion
+    title: Before we start, a guess
+    question:
+      id: eg-pre-stretch
+      kind: mcq
+      prompt: |
+        $A = \begin{bmatrix} 2 & 1 \\ 1 & 2 \end{bmatrix}$ turns most vectors. Which of these vectors does it only **stretch**, so that $Ax$ points along the same line as $x$?
+      options:
+        - {id: e1, text: "$(1, 0)$"}
+        - {id: diag, text: "$(1, 1)$"}
+        - {id: v12, text: "$(1, 2)$"}
+        - {id: v21, text: "$(2, 1)$"}
+      answer: diag
+      hints:
+        - "Compute $Ax$ for each and compare its direction with $x$."
+      explanation: |
+        $A(1, 1) = (3, 3) = 3 \cdot (1, 1)$: stretched by $3$, not turned. The others turn: $A(1, 0) = (2, 1)$, $A(1, 2) = (4, 5)$, $A(2, 1) = (5, 4)$.
+        A vector that $A$ only stretches is an **eigenvector**, and the factor $3$ is its **eigenvalue**. $A$ has one more eigen-direction, $(1, -1)$, which you'll meet below.
+
+  # ------------------------------------------------------------------ 2. definition
+  - id: definition
+    type: read
+    title: Eigenvalues, eigenvectors, eigenspaces
+    pages: [105, 106]
+    notes:
+      - "$\\lambda$ is an eigenvalue of $A$ with eigenvector $x$ if $Ax = \\lambda x$ and $x \\ne 0$. Then every $cx$ with $c \\ne 0$ is an eigenvector too."
+      - "$\\lambda$ is an eigenvalue $\\iff$ $\\det(A - \\lambda I) = 0$ $\\iff$ $\\operatorname{rk}(A - \\lambda I) < n$. The eigenspace is $E_\\lambda = \\ker(A - \\lambda I)$."
+    body: |
+      Let $A \in \mathbf{R}^{n \times n}$ be square. A number $\lambda \in \mathbf{R}$ is an **eigenvalue** of $A$, and a vector $x \in \mathbf{R}^n$ with $x \ne 0$ is a corresponding
+      **eigenvector**, if
+
+      $$Ax = \lambda x .$$
+
+      **Geometrically**, $A$ maps an eigenvector onto its own line: it only stretches it, by the factor $\lambda$. If $\lambda < 0$, the direction is also flipped,
+      and if $\lambda = 0$ the vector is squashed to $0$. The zero vector is excluded on purpose: $A0 = \lambda 0$ holds for every $\lambda$, so it would say nothing.
+      ("Eigen" is German for "own" or "characteristic".)
+
+      **Eigenvectors are not unique.** If $x$ is an eigenvector, so is $cx$ for every $c \ne 0$, since $A(cx) = cAx = \lambda(cx)$. Vectors pointing in the same or the
+      opposite direction are called **collinear**, and all of them are eigenvectors for the same $\lambda$.
+
+      **Four ways to say the same thing.** For a number $\lambda$, these are equivalent:
+
+      1. $\lambda$ is an eigenvalue of $A$;
+      2. $(A - \lambda I)x = 0$ has a solution $x \ne 0$ (rewrite $Ax = \lambda x$ as $Ax - \lambda x = 0$);
+      3. $\operatorname{rk}(A - \lambda I) < n$;
+      4. $\det(A - \lambda I) = 0$.
+
+      The last one is the key: **the eigenvalues are the roots of the characteristic polynomial** $p_A(\lambda) = \det(A - \lambda I)$ from the last lesson. The number of times
+      a root $\lambda_i$ appears in $p_A$ is its **algebraic multiplicity**.
+
+      **Eigenspaces.** For an eigenvalue $\lambda$, the eigenvectors together with $0$ form the subspace
+
+      $$E_\lambda = \ker(A - \lambda I) = \{x : Ax = \lambda x\},$$
+
+      the **eigenspace** of $\lambda$. The set of all eigenvalues is the **spectrum** of $A$. Example: for the identity, $p_I(\lambda) = (1 - \lambda)^n$, so $\lambda = 1$ is
+      the only eigenvalue, with algebraic multiplicity $n$, and $Ix = 1x$ for every $x$: the eigenspace $E_1$ is all of $\mathbf{R}^n$.
+
+  - id: which-eig
+    type: question
+    title: Eigenvector or not?
+    question:
+      id: eg-which
+      kind: multi
+      prompt: Which of these are eigenvectors of $A = \begin{bmatrix} 1 & 2 \\ 2 & 1 \end{bmatrix}$? (Select all that apply.)
+      options:
+        - {id: v11, text: "$(1, 1)$"}
+        - {id: v1m1, text: "$(1, -1)$"}
+        - {id: v22, text: "$(-2, -2)$"}
+        - {id: zero, text: "$(0, 0)$"}
+        - {id: e1, text: "$(1, 0)$"}
+      answer: [v11, v1m1, v22]
+      hints:
+        - "Compute $Ax$ and check whether it is a multiple of $x$. And reread the definition for the zero vector."
+      explanation: |
+        - **Yes:** $A(1, 1) = (3, 3)$, eigenvalue $3$.
+        - **Yes:** $A(1, -1) = (-1, 1)$, eigenvalue $-1$. The direction is flipped.
+        - **Yes:** a nonzero multiple of $(1, 1)$, so again eigenvalue $3$: $A(-2, -2) = (-6, -6)$.
+        - **No:** eigenvectors must be nonzero.
+        - **No:** $A(1, 0) = (1, 2)$ is not a multiple of $(1, 0)$.
+
+  - id: compute-worked
+    type: worked_example
+    title: "Worked example: eigenvalues and eigenspaces of a 2 × 2 matrix"
+    problem: Find all eigenvalues and eigenspaces of $A = \begin{bmatrix} 5 & -2 \\ 1 & 2 \end{bmatrix}$.
+    lines:
+      - text: "Characteristic polynomial: $p_A(\\lambda) = (5 - \\lambda)(2 - \\lambda) - (-2)(1) = \\lambda^2 - 7\\lambda + 12$."
+      - text: "Roots: $\\lambda^2 - 7\\lambda + 12 = (\\lambda - 3)(\\lambda - 4)$, so $\\lambda_1 = 3$ and $\\lambda_2 = 4$."
+        why: Before solving anything, check the roots against the trace and the determinant of $A$. What should their sum and product be?
+      - text: "$\\lambda = 4$: $A - 4I = \\begin{bmatrix} 1 & -2 \\\\ 1 & -2 \\end{bmatrix}$. Both rows say $x_1 = 2x_2$, so $E_4 = \\operatorname{span}[(2, 1)]$."
+      - text: "$\\lambda = 3$: $A - 3I = \\begin{bmatrix} 2 & -2 \\\\ 1 & -1 \\end{bmatrix}$. Both rows say $x_1 = x_2$, so $E_3 = \\operatorname{span}[(1, 1)]$."
+        why: "$A - \\lambda I$ always has dependent rows here. Why must it, if $\\lambda$ really is an eigenvalue?"
+      - text: "Check: $A(2, 1) = (8, 4) = 4(2, 1)$ and $A(1, 1) = (3, 3) = 3(1, 1)$. ∎"
+
+  - id: compute-faded
+    type: faded_example
+    title: "Your turn, with scaffolding: a matrix from the last lesson"
+    problem: |
+      In the last lesson you found $p_A(\lambda) = \lambda^2 - 7\lambda + 10$ for $A = \begin{bmatrix} 4 & 1 \\ 2 & 3 \end{bmatrix}$. Find its eigenvalues and eigenvectors.
+    lines:
+      - text: "$\\lambda^2 - 7\\lambda + 10 = (\\lambda - 2)(\\lambda - 5)$, so the eigenvalues are $2$ and $5$."
+      - text: "$\\lambda = 5$: $A - 5I = \\begin{bmatrix} -1 & 1 \\\\ 2 & -2 \\end{bmatrix}$ gives $x_1 = x_2$, so $E_5 = \\operatorname{span}[(1, 1)]$."
+      - text: "$\\lambda = 2$: $A - 2I = \\begin{bmatrix} 2 & 1 \\\\ 2 & 1 \\end{bmatrix}$."
+        question:
+          id: eg-faded-vec
+          kind: mcq
+          prompt: Which vector spans $E_2$?
+          options:
+            - {id: right, text: "$(1, -2)$"}
+            - {id: other, text: "$(1, 1)$"}
+            - {id: rows, text: "$(2, 1)$"}
+            - {id: swap, text: "$(-2, 1)$"}
+          answer: right
+          hints:
+            - "Solve $2x_1 + x_2 = 0$."
+          explanation: |
+            $2x_1 + x_2 = 0$ gives $x_2 = -2x_1$, so $E_2 = \operatorname{span}[(1, -2)]$. Check: $A(1, -2) = (2, -4) = 2(1, -2)$.
+            - $(1, 1)$ belongs to the other eigenvalue, $5$.
+            - $(2, 1)$ is the row of $A - 2I$. It is orthogonal to the kernel, not in it.
+            - $(-2, 1)$ swaps the entries: $A(-2, 1) = (-7, -1)$, not a multiple.
+      - text: "Check: $2 + 5 = 7 = \\operatorname{tr}(A)$ and $2 \\cdot 5 = 10 = \\det(A)$. ∎"
+
+  - id: triangular
+    type: question
+    title: Eigenvalues of a triangular matrix
+    question:
+      id: eg-triangular
+      kind: multi
+      prompt: Which numbers are eigenvalues of $A = \begin{bmatrix} 3 & 5 & 1 \\ 0 & -1 & 2 \\ 0 & 0 & 4 \end{bmatrix}$? (Select all that apply.)
+      options:
+        - {id: d1, text: "$3$"}
+        - {id: d2, text: "$-1$"}
+        - {id: d3, text: "$4$"}
+        - {id: above, text: "$5$"}
+        - {id: tr, text: "$6$"}
+      answer: [d1, d2, d3]
+      hints:
+        - "$A - \\lambda I$ is triangular too, so its determinant is the product of its diagonal."
+      explanation: |
+        $p_A(\lambda) = \det(A - \lambda I) = (3 - \lambda)(-1 - \lambda)(4 - \lambda)$, because $A - \lambda I$ is upper triangular. Its roots are the diagonal entries $3, -1, 4$.
+        The entries above the diagonal don't affect the eigenvalues (they do affect the eigenvectors). $6$ is the trace: the **sum** of the eigenvalues.
+
+  # ------------------------------------------------------------------ 3. geometry
+  - id: geometry
+    type: read
+    title: What eigenvectors look like
+    pages: [108, 110]
+    notes:
+      - "Along an eigenvector the map is a pure stretch by $\\lambda$: flipped if $\\lambda < 0$, squashed to $0$ if $\\lambda = 0$."
+      - "A rotation of the plane (other than by $0°$ or $180°$) has no real eigenvalues; a shear has only one eigen-direction."
+    body: |
+      Different kinds of maps of the plane have very different eigenvectors:
+
+      - **A stretch along the axes**, such as $\begin{bmatrix} 3 & 0 \\ 0 & 0.5 \end{bmatrix}$: $e_1$ and $e_2$ are eigenvectors with eigenvalues $3$ and $0.5$. Every other
+        vector gets turned toward the $e_1$-axis.
+      - **A shear**, $\begin{bmatrix} 1 & 1 \\ 0 & 1 \end{bmatrix}$: $p(\lambda) = (1 - \lambda)^2$, so $\lambda = 1$ twice, but the only eigen-direction is the $e_1$-axis.
+        Points slide parallel to it. The area doesn't change: $\det = 1$.
+      - **A rotation** by $45°$: every nonzero vector is turned, so there is no eigenvector at all. Indeed $p(\lambda) = \lambda^2 - \sqrt2\lambda + 1$ has no real roots.
+        (Its roots are complex numbers. This course works with real eigenvalues; the complex ones show up only as "no real eigenvector".)
+      - **A collapse**, $\begin{bmatrix} 0.5 & 1 \\ 0.5 & 1 \end{bmatrix}$: $\det = 0$, so $\lambda = 0$ is an eigenvalue. Its eigenvectors, the multiples of $(2, -1)$, are
+        squashed to $0$: $E_0$ is the kernel. The other eigenvalue is $1.5$, with eigenvector $(1, 1)$.
+      - **A reflection**, $\begin{bmatrix} 0 & 1 \\ 1 & 0 \end{bmatrix}$, which swaps the coordinates: $(1, 1)$ stays put ($\lambda = 1$), and $(1, -1)$ is flipped ($\lambda = -1$).
+
+  - id: eig-widget
+    type: widget
+    title: Hunting for eigenvectors
+    widget: eig2
+    params: {preset: sym, x: [2, 0]}
+    task: |
+      Pick a map and drag $x$. The arrow $Ax$ shows where $A$ sends it. When $x$ and $Ax$ lie on one line, $x$ is an eigenvector and the readout shows its eigenvalue.
+      Find the eigenvectors of each map by dragging before you tick "show eigen-directions" to check. For the starting matrix, try $(1, 1)$ and $(1, -1)$.
+    question:
+      id: eg-widget-none
+      kind: mcq
+      prompt: For which of these maps is there **no** eigenvector at all?
+      options:
+        - {id: shear, text: "the shear"}
+        - {id: rotate, text: "the rotation by 45°"}
+        - {id: collapse, text: "the collapse"}
+        - {id: flip, text: "the reflection that swaps the coordinates"}
+      answer: rotate
+      hints:
+        - "An eigenvalue of $0$ or $-1$ still counts: it only needs $Ax$ to lie on the line through $x$."
+      explanation: |
+        The rotation turns every nonzero vector by $45°$, so $Ax$ is never on the line through $x$.
+        - The shear has the eigen-direction $(1, 0)$, with $\lambda = 1$.
+        - The collapse has $(2, -1)$ with $\lambda = 0$: $Ax = 0 = 0 \cdot x$ lies on every line. It also has $(1, 1)$ with $\lambda = 1.5$.
+        - The reflection has $(1, 1)$ with $\lambda = 1$, and $(1, -1)$ with $\lambda = -1$.
+
+  # ------------------------------------------------------------------ 4. multiplicities
+  - id: multiplicity
+    type: read
+    title: Geometric multiplicity and defective matrices
+    pages: [108, 111]
+    notes:
+      - "Geometric multiplicity of $\\lambda$ = $\\dim E_\\lambda$ = $n - \\operatorname{rk}(A - \\lambda I)$. It is at least $1$ and at most the algebraic multiplicity."
+      - "Eigenvectors for distinct eigenvalues are linearly independent. $A$ is defective if it has fewer than $n$ independent eigenvectors."
+    body: |
+      An eigenvalue that appears twice in $p_A$ may have a two-dimensional eigenspace, or only a one-dimensional one.
+
+      The **geometric multiplicity** of an eigenvalue $\lambda$ is the number of linearly independent eigenvectors for it, that is, $\dim E_\lambda$. By rank–nullity,
+      $\dim E_\lambda = \dim\ker(A - \lambda I) = n - \operatorname{rk}(A - \lambda I)$. It is always at least $1$ (an eigenvalue has an eigenvector), and it can't exceed the algebraic multiplicity,
+      but it may be smaller.
+
+      **Example.** $\begin{bmatrix} 3 & 1 \\ 0 & 3 \end{bmatrix}$ has $p(\lambda) = (3 - \lambda)^2$: $\lambda = 3$ with algebraic multiplicity $2$. But
+      $A - 3I = \begin{bmatrix} 0 & 1 \\ 0 & 0 \end{bmatrix}$ has rank $1$, so $E_3 = \operatorname{span}[e_1]$ has dimension $1$. Compare $3I$: the same $p(\lambda)$, but $E_3 = \mathbf{R}^2$.
+
+      > **Theorem.** Eigenvectors $x_1, \dots, x_n$ of $A \in \mathbf{R}^{n \times n}$ for $n$ **distinct** eigenvalues $\lambda_1, \dots, \lambda_n$ are linearly independent.
+      > So they form a basis of $\mathbf{R}^n$.
+
+      A matrix is **defective** if it has fewer than $n$ linearly independent eigenvectors: its eigenspaces don't add up to dimension $n$. That needs an eigenvalue whose
+      geometric multiplicity is smaller than its algebraic one, as for $\begin{bmatrix} 3 & 1 \\ 0 & 3 \end{bmatrix}$. By the theorem, a matrix with $n$ distinct eigenvalues is
+      never defective. The converse fails: $3I$ has only one eigenvalue but is not defective. Non-defective matrices are the ones the next lesson can diagonalize.
+
+  - id: geo-q
+    type: question
+    title: A geometric multiplicity
+    question:
+      id: eg-geo
+      kind: numeric
+      prompt: $A = \begin{bmatrix} 2 & 0 & 0 \\ 0 & 2 & 1 \\ 0 & 0 & 2 \end{bmatrix}$ has the single eigenvalue $2$, with algebraic multiplicity $3$. What is its geometric multiplicity?
+      answer: 2
+      tolerance: 0.000001
+      hints:
+        - "Write down $A - 2I$ and find its rank. Then use $\\dim E_2 = 3 - \\operatorname{rk}(A - 2I)$."
+      explanation: |
+        $A - 2I = \begin{bmatrix} 0 & 0 & 0 \\ 0 & 0 & 1 \\ 0 & 0 & 0 \end{bmatrix}$ has rank $1$, so $\dim E_2 = 3 - 1 = 2$, with $E_2 = \operatorname{span}[e_1, e_2]$.
+        Since $2 < 3$, the matrix is defective: only two independent eigenvectors in $\mathbf{R}^3$.
+
+  - id: defective-q
+    type: question
+    title: Defective or not?
+    question:
+      id: eg-defective
+      kind: multi
+      prompt: Which of these matrices are defective? (Select all that apply.)
+      options:
+        - {id: jordan, text: "$\\begin{bmatrix} 3 & 1 \\\\ 0 & 3 \\end{bmatrix}$"}
+        - {id: scalar, text: "$\\begin{bmatrix} 3 & 0 \\\\ 0 & 3 \\end{bmatrix}$"}
+        - {id: distinct, text: "$\\begin{bmatrix} 1 & 2 \\\\ 0 & 3 \\end{bmatrix}$"}
+        - {id: nil, text: "$\\begin{bmatrix} 0 & 1 \\\\ 0 & 0 \\end{bmatrix}$"}
+        - {id: zero, text: "$\\begin{bmatrix} 0 & 0 \\\\ 0 & 0 \\end{bmatrix}$"}
+      answer: [jordan, nil]
+      hints:
+        - "For each repeated eigenvalue, compare its algebraic multiplicity with $2 - \\operatorname{rk}(A - \\lambda I)$."
+      explanation: |
+        - **Defective:** $\lambda = 3$ twice, but $\operatorname{rk}(A - 3I) = 1$, so only one eigen-direction.
+        - **Not defective:** $A - 3I = 0$, so every nonzero vector is an eigenvector.
+        - **Not defective:** two distinct eigenvalues, $1$ and $3$, so two independent eigenvectors.
+        - **Defective:** $\lambda = 0$ twice, and $\operatorname{rk}(A) = 1$, so $E_0 = \operatorname{span}[e_1]$ only.
+        - **Not defective:** $\lambda = 0$ twice, and $E_0 = \ker(0) = \mathbf{R}^2$.
+
+  # ------------------------------------------------------------------ 5. facts
+  - id: facts
+    type: read
+    title: Symmetric matrices, determinant and trace
+    pages: [106, 113]
+    notes:
+      - "Spectral theorem: a symmetric matrix has real eigenvalues and an orthonormal basis of eigenvectors. $A^\\top A$ is always symmetric and positive semidefinite."
+      - "$\\det(A) = \\lambda_1\\lambda_2\\cdots\\lambda_n$ and $\\operatorname{tr}(A) = \\lambda_1 + \\cdots + \\lambda_n$, counting repeated eigenvalues."
+    body: |
+      **Facts that don't depend on the eigenvectors.**
+      - $A$ and $A^\top$ have the same eigenvalues (they have the same characteristic polynomial, since $\det(A - \lambda I) = \det((A - \lambda I)^\top) = \det(A^\top - \lambda I)$),
+        but not always the same eigenvectors.
+      - Similar matrices $S^{-1}AS$ and $A$ have the same eigenvalues. So eigenvalues belong to the linear map, not to the basis, just like the determinant and the trace.
+      - Symmetric, positive definite matrices have real, **positive** eigenvalues (you prove the "positive" part below).
+
+      **Symmetric matrices.** For any $A \in \mathbf{R}^{m \times n}$, the matrix $S = A^\top A \in \mathbf{R}^{n \times n}$ is symmetric, $S^\top = A^\top(A^\top)^\top = S$, and positive
+      semidefinite, $x^\top S x = (Ax)^\top(Ax) = \|Ax\|^2 \ge 0$. If $\operatorname{rk}(A) = n$, it is even positive definite, because then $Ax \ne 0$ for $x \ne 0$. Matrices like this are everywhere in
+      machine learning: the normal equation $B^\top B\lambda = B^\top x$ of the projections lesson has one.
+
+      > **Spectral theorem.** If $A \in \mathbf{R}^{n \times n}$ is symmetric, then all its eigenvalues are real, and $\mathbf{R}^n$ has an **orthonormal basis** of eigenvectors of $A$.
+
+      Eigenvectors for **different** eigenvalues of a symmetric matrix come out orthogonal by themselves. Inside an eigenspace of dimension $2$ or more you may have to choose:
+      any combination $\alpha x_1 + \beta x_2$ of eigenvectors for the same $\lambda$ is again one, since $A(\alpha x_1 + \beta x_2) = \lambda(\alpha x_1 + \beta x_2)$, so
+      Gram–Schmidt can make them orthogonal without leaving the eigenspace.
+
+      **Determinant and trace.** Counting each eigenvalue as often as its algebraic multiplicity (and allowing complex ones),
+
+      $$\det(A) = \prod_{i=1}^{n} \lambda_i, \qquad \operatorname{tr}(A) = \sum_{i=1}^{n} \lambda_i .$$
+
+      Geometrically, for a $2 \times 2$ matrix with an orthonormal basis of eigenvectors $x_1, x_2$: $A$ maps the unit square they span to a rectangle with sides $|\lambda_1|$ and $|\lambda_2|$.
+      The area changes by $|\lambda_1\lambda_2| = |\det A|$, and the perimeter changes from $2(1 + 1)$ to $2(|\lambda_1| + |\lambda_2|)$.
+
+  - id: spectral-worked
+    type: worked_example
+    title: "Worked example: an orthonormal eigenbasis"
+    problem: Find an orthogonal basis of $\mathbf{R}^3$ made of eigenvectors of the symmetric matrix $A = \begin{bmatrix} 2 & 1 & 1 \\ 1 & 2 & 1 \\ 1 & 1 & 2 \end{bmatrix}$.
+    lines:
+      - text: "$A(1, 1, 1) = (4, 4, 4)$, so $(1, 1, 1)$ is an eigenvector with $\\lambda = 4$."
+      - text: "$A - I = \\begin{bmatrix} 1 & 1 & 1 \\\\ 1 & 1 & 1 \\\\ 1 & 1 & 1 \\end{bmatrix}$ has rank $1$, so $\\lambda = 1$ is an eigenvalue with $\\dim E_1 = 2$: $E_1$ is the plane $x_1 + x_2 + x_3 = 0$."
+        why: "Check with the trace: the eigenvalues $4, 1, 1$ must add up to $\\operatorname{tr}(A)$. And their product must be $\\det A$."
+      - text: "A basis of $E_1$: $x_1 = (-1, 1, 0)$ and $x_2 = (-1, 0, 1)$. Both are orthogonal to $(1, 1, 1)$, but $x_1^\\top x_2 = 1 \\ne 0$."
+      - text: "Gram–Schmidt inside $E_1$: $x_2' = x_2 - \\frac{x_1^\\top x_2}{x_1^\\top x_1}x_1 = (-1, 0, 1) - \\tfrac12(-1, 1, 0) = \\left(-\\tfrac12, -\\tfrac12, 1\\right)$."
+        why: Why is $x_2'$ still an eigenvector for $\lambda = 1$?
+      - text: "$(-1, 1, 0)$, $\\left(-\\tfrac12, -\\tfrac12, 1\\right)$, $(1, 1, 1)$ are pairwise orthogonal eigenvectors. Dividing each by its length gives an orthonormal basis. ∎"
+
+  - id: trdet-q
+    type: question
+    title: Eigenvalues from the trace and determinant
+    question:
+      id: eg-trdet
+      kind: mcq
+      prompt: A $2 \times 2$ matrix has trace $1$ and determinant $-6$. What are its eigenvalues?
+      options:
+        - {id: right, text: "$3$ and $-2$"}
+        - {id: sign, text: "$-3$ and $2$"}
+        - {id: swap, text: "$1$ and $-6$"}
+        - {id: six, text: "$6$ and $-1$"}
+      answer: right
+      hints:
+        - "You need two numbers with sum $1$ and product $-6$. Equivalently, solve $\\lambda^2 - \\lambda - 6 = 0$."
+      explanation: |
+        $3 + (-2) = 1$ and $3 \cdot (-2) = -6$. The other pairs have the right product but the wrong sum: $-3 + 2 = -1$, $6 - 1 = 5$, and $1 - 6 = -5$.
+
+  - id: facts-q
+    type: question
+    title: Which facts hold?
+    question:
+      id: eg-facts
+      kind: multi
+      prompt: Let $A \in \mathbf{R}^{n \times n}$. Which statements are always true? (Select all that apply.)
+      options:
+        - {id: transp-val, text: "$A$ and $A^\\top$ have the same eigenvalues."}
+        - {id: transp-vec, text: "$A$ and $A^\\top$ have the same eigenvectors."}
+        - {id: ata, text: "$A^\\top A$ is symmetric and positive semidefinite."}
+        - {id: indep, text: "Eigenvectors for different eigenvalues are linearly independent."}
+        - {id: real, text: "$A$ has at least one real eigenvalue."}
+      answer: [transp-val, ata, indep]
+      hints:
+        - "For the eigenvectors, try $A = \\begin{bmatrix} 1 & 1 \\\\ 0 & 2 \\end{bmatrix}$. For real eigenvalues, think of a rotation."
+      explanation: |
+        - **True:** $A$ and $A^\top$ have the same characteristic polynomial.
+        - **False:** $\begin{bmatrix} 1 & 1 \\ 0 & 2 \end{bmatrix}$ has the eigenvector $(1, 1)$ for $\lambda = 2$, but its transpose has $(0, 1)$ for $\lambda = 2$.
+        - **True:** $(A^\top A)^\top = A^\top A$ and $x^\top A^\top A x = \|Ax\|^2 \ge 0$.
+        - **True:** that's the theorem on distinct eigenvalues.
+        - **False:** the rotation by $90°$, $\begin{bmatrix} 0 & -1 \\ 1 & 0 \end{bmatrix}$, has $p(\lambda) = \lambda^2 + 1$, with no real root.
+
+  - id: pd-proof
+    type: question
+    title: "Prove it yourself: positive definite means positive eigenvalues"
+    question:
+      id: eg-pd-proof
+      kind: proof
+      prompt: |
+        Let $A \in \mathbf{R}^{n \times n}$ be symmetric and positive definite, so $x^\top A x > 0$ for every $x \ne 0$. Let $\lambda$ be an eigenvalue of $A$ (it is real by the spectral theorem)
+        with a real eigenvector $x$. Prove that $\lambda > 0$. Conclude that $\det A > 0$, so $A$ is invertible.
+      rubric:
+        - "Multiplies $Ax = \\lambda x$ from the left by $x^\\top$ to get $x^\\top A x = \\lambda x^\\top x = \\lambda\\|x\\|^2$."
+        - "Uses $x \\ne 0$: $x^\\top A x > 0$ and $\\|x\\|^2 > 0$, so $\\lambda = x^\\top A x / \\|x\\|^2 > 0$."
+        - "Concludes $\\det A = \\lambda_1 \\cdots \\lambda_n > 0$ (a product of positive numbers), hence $\\det A \\ne 0$ and $A$ is invertible."
+      model_answer: |
+        Since $x$ is an eigenvector, $x \ne 0$ and $Ax = \lambda x$. Multiply from the left by $x^\top$:
+
+        $$x^\top A x = x^\top(\lambda x) = \lambda\, x^\top x = \lambda\|x\|^2 .$$
+
+        The left side is positive because $A$ is positive definite and $x \ne 0$, and $\|x\|^2 > 0$ because $x \ne 0$. So $\lambda = x^\top A x / \|x\|^2 > 0$.
+
+        This holds for every eigenvalue, and $\det A = \lambda_1\lambda_2\cdots\lambda_n$ (with repetitions) is a product of positive numbers, so $\det A > 0$. In particular
+        $\det A \ne 0$, and $A$ is invertible. ∎
+      hints:
+        - "Multiply both sides of $Ax = \\lambda x$ by $x^\\top$ from the left."
+      explanation: |
+        The quantity $x^\top A x / x^\top x$ is called the Rayleigh quotient; for an eigenvector it equals the eigenvalue. The coding exercise uses it to read off an eigenvalue
+        from an approximate eigenvector.
+
+  # ------------------------------------------------------------------ 6. PageRank
+  - id: pagerank
+    type: read
+    title: "An application: PageRank"
+    pages: [113, 114]
+    notes:
+      - "PageRank is an eigenvector with eigenvalue $1$ of a matrix of click probabilities."
+      - "Power iteration: $x, Ax, A^2x, \\dots$ (rescaled at each step) approaches the eigenvector of the largest eigenvalue."
+    body: |
+      Google's original search ranking, PageRank, is an eigenvector. Picture someone clicking through the web at random. A matrix $A$ holds the probabilities:
+      $a_{ij}$ is the chance that a visitor on page $j$ clicks next to page $i$, so every column of $A$ adds up to $1$. If $x$ lists the probabilities of being on each
+      page now, then $Ax$ lists them one click later.
+
+      The idea: a page is important if important pages link to it. For the matrices that come up here, the sequence $x, Ax, A^2x, \dots$ converges to a vector $x^*$ whatever the
+      start, and then $Ax^* = x^*$: **the PageRank is an eigenvector of $A$ with eigenvalue $1$.** It is scaled so that its entries add up to $1$, so that they are probabilities.
+
+      Multiplying by $A$ over and over is called **power iteration**. It works more generally: for most starting vectors, $A^kx$ (rescaled at each step so it doesn't blow up or
+      vanish) turns toward the eigenvector of the eigenvalue with the **largest absolute value**, provided there is a single such eigenvalue. You'll code it below.
+
+  - id: pagerank-q
+    type: question
+    title: Two web pages
+    question:
+      id: eg-pagerank
+      kind: numeric
+      prompt: |
+        Two pages, with click matrix $A = \begin{bmatrix} 0.9 & 0.5 \\ 0.1 & 0.5 \end{bmatrix}$: from page 1, $90\%$ of the clicks stay on page 1, and from page 2, half go to page 1.
+        In the long run, what fraction of the time is the visitor on page 1? (The entry $x_1^*$ of the eigenvector for $\lambda = 1$, scaled so that $x_1^* + x_2^* = 1$; three decimals.)
+      answer: 0.8333
+      tolerance: 0.001
+      hints:
+        - "Solve $(A - I)x = 0$: the first row is $-0.1x_1 + 0.5x_2 = 0$."
+      explanation: |
+        $-0.1x_1 + 0.5x_2 = 0$ gives $x_1 = 5x_2$, so $x^* \propto (5, 1)$, and scaled to add up to $1$: $x^* = \left(\tfrac56, \tfrac16\right) \approx (0.833, 0.167)$.
+        Check: $A(5, 1) = (4.5 + 0.5, 0.5 + 0.5) = (5, 1)$. The other eigenvalue is $\operatorname{tr}(A) - 1 = 0.4$, and its share shrinks by a factor $0.4$ with every click.
+
+  # ------------------------------------------------------------------ 7. code
+  - id: code
+    type: code
+    title: "Code it: eigenvalues and eigenvectors"
+    exercise: md02-eigen
+    intro: |
+      Compute the eigenvalues of a $2 \times 2$ matrix from its trace and determinant, test eigenvectors, count multiplicities, detect defective matrices,
+      and find the dominant eigenvector and a PageRank by power iteration.
+
+  # ------------------------------------------------------------------ 8. exit quiz
+  - id: exit
+    type: exit_quiz
+    title: Exit quiz
+    questions:
+      - id: eg-exit-lambda
+        kind: numeric
+        prompt: $x = (1, -2)$ is an eigenvector of $A = \begin{bmatrix} 3 & 1 \\ 2 & 2 \end{bmatrix}$. What is its eigenvalue?
+        answer: 1
+        tolerance: 0.000001
+        hints:
+          - "Compute $Ax$ and compare it with $x$."
+        explanation: $A(1, -2) = (3 - 2, 2 - 4) = (1, -2) = 1 \cdot x$, so $\lambda = 1$. (The other eigenvalue is $\operatorname{tr}A - 1 = 4$, with eigenvector $(1, 1)$.)
+      - id: eg-exit-eigs
+        kind: mcq
+        prompt: What are the eigenvalues of $\begin{bmatrix} 1 & 4 \\ 2 & 3 \end{bmatrix}$?
+        options:
+          - {id: right, text: "$5$ and $-1$"}
+          - {id: diag, text: "$1$ and $3$"}
+          - {id: sign, text: "$-5$ and $1$"}
+          - {id: plus, text: "$2$ and $2$"}
+        answer: right
+        hints:
+          - "$p(\\lambda) = \\lambda^2 - \\operatorname{tr}(A)\\lambda + \\det(A)$."
+        explanation: |
+          $\operatorname{tr} = 4$, $\det = 3 - 8 = -5$, so $p(\lambda) = \lambda^2 - 4\lambda - 5 = (\lambda - 5)(\lambda + 1)$. The diagonal entries $1, 3$ are the eigenvalues only for triangular matrices.
+      - id: eg-exit-geo
+        kind: numeric
+        prompt: What is the geometric multiplicity of the eigenvalue $4$ of $\begin{bmatrix} 4 & 1 & 0 \\ 0 & 4 & 1 \\ 0 & 0 & 4 \end{bmatrix}$?
+        answer: 1
+        tolerance: 0.000001
+        hints:
+          - "$\\dim E_4 = 3 - \\operatorname{rk}(A - 4I)$."
+        explanation: |
+          $A - 4I = \begin{bmatrix} 0 & 1 & 0 \\ 0 & 0 & 1 \\ 0 & 0 & 0 \end{bmatrix}$ has rank $2$, so $\dim E_4 = 1$, spanned by $e_1$. The algebraic multiplicity is $3$, so the matrix is defective.
+      - id: eg-exit-det
+        kind: numeric
+        prompt: A $3 \times 3$ matrix has the eigenvalues $2$, $-1$ and $3$. What is $\det A$?
+        answer: -6
+        tolerance: 0.000001
+        hints:
+          - "The determinant is the product of the eigenvalues."
+        explanation: $2 \cdot (-1) \cdot 3 = -6$. (The trace is the sum, $4$.)
+      - id: eg-exit-facts
+        kind: multi
+        prompt: Which statements are true? (Select all that apply.)
+        options:
+          - {id: scale, text: "If $x$ is an eigenvector of $A$, then so is $-3x$, with the same eigenvalue."}
+          - {id: zero, text: "$\\lambda = 0$ is an eigenvalue of $A$ exactly when $A$ is not invertible."}
+          - {id: sym, text: "A symmetric matrix has an orthonormal basis of eigenvectors."}
+          - {id: distinct, text: "A matrix that is not defective must have $n$ distinct eigenvalues."}
+          - {id: sum, text: "If $x$ and $y$ are eigenvectors for different eigenvalues, then $x + y$ is an eigenvector too."}
+        answer: [scale, zero, sym]
+        hints:
+          - "$\\lambda = 0$ means $\\det(A - 0I) = 0$. For the last option, try $A = \\operatorname{diag}(1, 2)$ with $e_1$ and $e_2$."
+        explanation: |
+          - **True:** $A(-3x) = -3\lambda x = \lambda(-3x)$, and $-3x \ne 0$.
+          - **True:** $\det(A - 0I) = \det A = 0$ exactly when $A$ is not invertible. Then $E_0 = \ker A$.
+          - **True:** that's the spectral theorem.
+          - **False:** the identity has one eigenvalue but every vector is an eigenvector.
+          - **False:** for $\operatorname{diag}(1, 2)$, $A(e_1 + e_2) = (1, 2)$, which is not a multiple of $(1, 1)$. Only eigenvectors for the **same** eigenvalue can be added.
