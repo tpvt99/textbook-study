@@ -1,0 +1,22 @@
+topic: ag.ch3-lab
+title: Regression, compression and similarity
+playground: |
+  import numpy as np
+  from solution import (design_matrix, fit_polynomial, compress, reconstruction_error, best_direction,
+                        cosine_similarity, most_similar)
+
+  t, y = np.array([0.0, 1.0, 2.0, 3.0]), np.array([1.0, 1.0, 2.0, 4.0])
+  w = fit_polynomial(t, y, 1)
+  r = y - design_matrix(t, 1) @ w
+  print("line:", np.round(w, 6), " residual sum:", round(r.sum(), 9) + 0.0)                     # [0.5 1.] 0.0
+  for d in (1, 2, 3):
+      print("degree", d, "training error:", round(float(np.sum((y - design_matrix(t, d) @ fit_polynomial(t, y, d)) ** 2)), 6))
+  X = np.array([[-3.0, -1.0], [-1.0, -1.0], [1.0, 0.0], [3.0, 2.0]])
+  print("error at 45 deg:", round(reconstruction_error(X, [1.0, 1.0]), 6))                    # 3.0
+  b = best_direction(X)
+  print("best direction (deg):", round(float(np.degrees(np.arctan2(b[1], b[0]))) % 180, 2),
+        " error:", round(reconstruction_error(X, b), 4))                                      # 27.5, 0.7934
+  codes, rec = compress(X, b)
+  print("one number per point:", np.round(codes, 3))
+  print("cos((1,2,2), (2,2,1)) =", round(cosine_similarity([1.0, 2.0, 2.0], [2.0, 2.0, 1.0]), 6))   # 0.888889
+  print("most similar to (1, 1):", most_similar([1.0, 1.0], np.array([[1.0, 0.0], [3.0, 3.0], [0.0, 2.0]])))   # 1

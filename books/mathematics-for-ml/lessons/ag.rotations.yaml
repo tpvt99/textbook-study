@@ -1,0 +1,352 @@
+topic: ag.rotations
+title: Rotations
+minutes: 50
+objectives:
+  - Build the rotation matrix $R(\theta)$ of the plane from the images of $e_1$ and $e_2$, and rotate vectors with it.
+  - Write down the rotations about the three coordinate axes of $\mathbf{R}^3$, with the right signs.
+  - Describe a Givens rotation of $\mathbf{R}^n$ as a rotation in one coordinate plane.
+  - "Use the properties of rotations. They preserve lengths, distances and angles, $R^{-1} = R^\\top$, and in 3D the order matters."
+
+steps:
+  # ------------------------------------------------------------------ 1. guess first
+  - id: pre
+    type: prequestion
+    title: Before we start, a guess
+    question:
+      id: ro-pre-order
+      kind: mcq
+      prompt: |
+        In $\mathbf{R}^3$, rotate a vector by $90°$ about the $e_1$-axis and then by $90°$ about the $e_3$-axis. Now do the same two rotations in the other order.
+        Do you always end up at the same vector?
+      options:
+        - {id: same, text: "Yes: the same two rotations, so the same result."}
+        - {id: differ, text: "No: for some vectors the two orders give different results."}
+        - {id: only90, text: "Yes, but only because both angles are $90°$."}
+      answer: differ
+      hints:
+        - "Try it with a physical object, like a book: turn it a quarter about one edge, then a quarter about another edge, and compare with the reverse order."
+      explanation: |
+        The order matters. For $x = (1, 0, 2)$, rotating about $e_3$ first and then about $e_1$ gives $(0, -2, 1)$, but rotating about $e_1$ first gives $(2, 1, 0)$.
+        In the plane, by contrast, the order never matters. This lesson shows both.
+
+  # ------------------------------------------------------------------ 2. the plane
+  - id: plane
+    type: read
+    title: Rotations in the plane
+    pages: [91, 92]
+    notes:
+      - "$R(\\theta) = \\begin{bmatrix} \\cos\\theta & -\\sin\\theta \\\\ \\sin\\theta & \\cos\\theta \\end{bmatrix}$: its columns are where $e_1$ and $e_2$ go."
+      - "Positive $\\theta$ turns counterclockwise. $R(\\theta)^{-1} = R(-\\theta) = R(\\theta)^\\top$."
+    body: |
+      A **rotation** is a linear map that turns the plane by an angle $\theta$ about the origin; the origin stays fixed. By convention a positive angle
+      turns **counterclockwise**. Rotations are a special kind of orthogonal map (orthogonal matrices came up in the lesson on lengths and angles), so
+      they preserve lengths and angles. Computer graphics and robotics use them constantly, for example to compute how each joint of a
+      robot arm must turn.
+
+      **The matrix.** A linear map is fixed by what it does to a basis, and the columns of its matrix are the images of $e_1$ and $e_2$. Turning $e_1 = (1, 0)$ by
+      $\theta$ gives the point at angle $\theta$ on the unit circle, $(\cos\theta, \sin\theta)$. Turning $e_2 = (0, 1)$, which sits at angle $90°$, gives the point at angle
+      $90° + \theta$, which is $(-\sin\theta, \cos\theta)$. So
+
+      $$R(\theta) = \begin{bmatrix} \cos\theta & -\sin\theta \\ \sin\theta & \cos\theta \end{bmatrix}, \qquad R(\theta)\begin{bmatrix} x_1 \\ x_2 \end{bmatrix} = \begin{bmatrix} x_1\cos\theta - x_2\sin\theta \\ x_1\sin\theta + x_2\cos\theta \end{bmatrix}.$$
+
+      The rotated vectors $R(\theta)e_1, R(\theta)e_2$ are still a basis, in fact an orthonormal one, so a rotation is also a change of basis.
+
+      **Undoing a rotation.** The columns are orthonormal, so $R(\theta)^\top R(\theta) = I$: $R(\theta)$ is an orthogonal matrix, and $R(\theta)^{-1} = R(\theta)^\top$. Since
+      $\cos(-\theta) = \cos\theta$ and $\sin(-\theta) = -\sin\theta$, the transpose is $R(-\theta)$: turning back by the same angle.
+
+      **Not every orthogonal matrix is a rotation.** $\begin{bmatrix} 1 & 0 \\ 0 & -1 \end{bmatrix}$ is orthogonal, but it **reflects** the plane in the $x_1$-axis:
+      no angle $\theta$ gives $\cos\theta = 1$ and $\cos\theta = -1$ at the same time. A rotation matrix of the plane always has the pattern
+      $\begin{bmatrix} c & -s \\ s & c \end{bmatrix}$ with $c^2 + s^2 = 1$.
+
+  - id: plane-worked
+    type: worked_example
+    title: "Worked example: a 60° rotation"
+    problem: Rotate $x = (2, 2)$ counterclockwise by $60°$.
+    lines:
+      - text: "$\\cos 60° = \\tfrac12$ and $\\sin 60° = \\tfrac{\\sqrt3}{2}$, so $R(60°) = \\begin{bmatrix} \\tfrac12 & -\\tfrac{\\sqrt3}{2} \\\\ \\tfrac{\\sqrt3}{2} & \\tfrac12 \\end{bmatrix}$."
+      - text: "$R(60°)x = \\left(2 \\cdot \\tfrac12 - 2 \\cdot \\tfrac{\\sqrt3}{2},\\ 2 \\cdot \\tfrac{\\sqrt3}{2} + 2 \\cdot \\tfrac12\\right) = (1 - \\sqrt3,\\ 1 + \\sqrt3) \\approx (-0.73,\\ 2.73)$."
+      - text: "Check the length: $(1 - \\sqrt3)^2 + (1 + \\sqrt3)^2 = 2(1 + 3) = 8 = \\|x\\|^2$. A rotation can't change it."
+        why: $x$ points at $45°$. At what angle should $R(60°)x$ point, and does $(-0.73, 2.73)$ agree?
+      - text: "Undo it: $R(60°)^\\top (1 - \\sqrt3, 1 + \\sqrt3) = \\left(\\tfrac{1 - \\sqrt3}{2} + \\tfrac{\\sqrt3 + 3}{2},\\ -\\tfrac{\\sqrt3 - 3}{2} + \\tfrac{1 + \\sqrt3}{2}\\right) = (2, 2)$. ∎"
+
+  - id: rotate-30
+    type: question
+    title: Rotate by 30°
+    question:
+      id: ro-rotate-30
+      kind: numeric
+      prompt: Rotate $x = (4, 2)$ counterclockwise by $30°$. What is the first entry of $R(30°)x$? (Two decimals.)
+      answer: 2.4641
+      tolerance: 0.01
+      hints:
+        - "First entry: $x_1\\cos\\theta - x_2\\sin\\theta$, with $\\cos 30° = \\tfrac{\\sqrt3}{2}$ and $\\sin 30° = \\tfrac12$."
+      explanation: |
+        $4 \cdot \tfrac{\sqrt3}{2} - 2 \cdot \tfrac12 = 2\sqrt3 - 1 \approx 2.46$. The second entry is $4 \cdot \tfrac12 + 2 \cdot \tfrac{\sqrt3}{2} = 2 + \sqrt3 \approx 3.73$, and the length is still
+        $\sqrt{20}$. A plus sign in the first entry ($2\sqrt3 + 1 \approx 4.46$) would be a clockwise turn.
+
+  - id: inverse
+    type: question
+    title: Turning back
+    question:
+      id: ro-inverse
+      kind: multi
+      prompt: Which of these equal $R(\theta)^{-1}$ for every angle $\theta$? (Select all that apply.)
+      options:
+        - {id: neg, text: "$R(-\\theta)$"}
+        - {id: transp, text: "$R(\\theta)^\\top$"}
+        - {id: minus, text: "$-R(\\theta)$"}
+        - {id: full, text: "$R(360° - \\theta)$"}
+        - {id: recip, text: "the matrix of reciprocals $1/r_{ij}$ of the entries of $R(\\theta)$"}
+      answer: [neg, transp, full]
+      hints:
+        - "What turns a rotation by $\\theta$ back? Then compare with the transpose entry by entry."
+      explanation: |
+        - **True:** turning back by $\theta$ undoes the turn.
+        - **True:** $R(\theta)$ is orthogonal, and its transpose is $R(-\theta)$.
+        - **False:** $-R(\theta) = R(\theta + 180°)$, a different rotation. $(-R(\theta))R(\theta) = -R(2\theta)$, which is not $I$ in general.
+        - **True:** turning a further $360° - \theta$ completes a full turn.
+        - **False:** inverses are not taken entry by entry, and for $\theta = 0°$ the reciprocals of the zero entries don't even exist.
+
+  - id: rot-widget
+    type: widget
+    title: Turn the plane
+    widget: rot2
+    params: {x: [3, 4], y: [-1, 2], theta: 30}
+    task: |
+      The slider sets $\theta$. The faint arrows are $x$ and $y$, and the bold ones are $R(\theta)x$ and $R(\theta)y$. Drag $x$ and $y$ and turn the slider: the readout shows that
+      lengths, the distance between the two points and the angle between them never change. Then set $x = (3, 4)$ and find the angle that sends it to $(4, -3)$.
+    question:
+      id: ro-widget-angle
+      kind: numeric
+      prompt: For which angle $\theta$ between $-180°$ and $180°$ does $R(\theta)$ map $(3, 4)$ to $(4, -3)$? (In degrees.)
+      answer: -90
+      tolerance: 0.5
+      hints:
+        - "$(4, -3)$ has the same length as $(3, 4)$, and the two are orthogonal. Which way do you have to turn?"
+      explanation: |
+        $(3, 4)^\top(4, -3) = 0$, so the turn is a quarter. $R(-90°) = \begin{bmatrix} 0 & 1 \\ -1 & 0 \end{bmatrix}$ gives $(4, -3)$: a clockwise quarter turn, so a **negative** angle.
+        $+90°$ would give $(-4, 3)$. ($270°$ is the same rotation as $-90°$, but it's outside the range asked for.)
+
+  - id: which-rotations
+    type: question
+    title: Rotation or not?
+    question:
+      id: ro-which
+      kind: multi
+      prompt: Which of these are rotation matrices $R(\theta)$ of the plane? (Select all that apply.)
+      options:
+        - {id: quarter, text: "$\\begin{bmatrix} 0 & -1 \\\\ 1 & 0 \\end{bmatrix}$"}
+        - {id: refl, text: "$\\begin{bmatrix} 1 & 0 \\\\ 0 & -1 \\end{bmatrix}$"}
+        - {id: pyth, text: "$\\begin{bmatrix} 0.6 & -0.8 \\\\ 0.8 & 0.6 \\end{bmatrix}$"}
+        - {id: refl2, text: "$\\begin{bmatrix} 0.6 & 0.8 \\\\ 0.8 & -0.6 \\end{bmatrix}$"}
+        - {id: scaled, text: "$\\begin{bmatrix} 1 & -1 \\\\ 1 & 1 \\end{bmatrix}$"}
+      answer: [quarter, pyth]
+      hints:
+        - "Look for the pattern $\\begin{bmatrix} c & -s \\\\ s & c \\end{bmatrix}$ with $c^2 + s^2 = 1$."
+      explanation: |
+        - **Rotation:** $c = 0$, $s = 1$, so $\theta = 90°$.
+        - **Not a rotation:** orthogonal, but a reflection in the $x_1$-axis. The diagonal entries differ.
+        - **Rotation:** $c = 0.6$, $s = 0.8$, and $0.36 + 0.64 = 1$. The angle is about $53.13°$.
+        - **Not a rotation:** orthogonal (the columns are orthonormal), but the diagonal entries $0.6$ and $-0.6$ differ. It is a reflection.
+        - **Not a rotation:** it has the pattern, but $c^2 + s^2 = 2$. It rotates by $45°$ and also stretches by $\sqrt2$, so it isn't orthogonal.
+
+  # ------------------------------------------------------------------ 3. three dimensions
+  - id: space
+    type: read
+    title: Rotations in R³
+    pages: [92, 93]
+    notes:
+      - "About an axis $e_k$: that coordinate stays fixed, and the other two turn as in $R(\\theta)$."
+      - "Counterclockwise means: as seen looking down the axis from its tip toward the origin. That flips the signs in $R_2$."
+    body: |
+      In $\mathbf{R}^3$ a rotation turns a plane about an axis. The simplest ones use the coordinate axes. As in 2D, write down where $e_1, e_2, e_3$ go,
+      making sure the images are orthonormal, and use them as columns.
+
+      "Counterclockwise" needs a viewpoint now. The convention: look at the axis **head on, from its tip toward the origin**, and turn counterclockwise as
+      you see it. The three rotations are
+
+      $$R_1(\theta) = \begin{bmatrix} 1 & 0 & 0 \\ 0 & \cos\theta & -\sin\theta \\ 0 & \sin\theta & \cos\theta \end{bmatrix}, \quad
+      R_2(\theta) = \begin{bmatrix} \cos\theta & 0 & \sin\theta \\ 0 & 1 & 0 \\ -\sin\theta & 0 & \cos\theta \end{bmatrix}, \quad
+      R_3(\theta) = \begin{bmatrix} \cos\theta & -\sin\theta & 0 \\ \sin\theta & \cos\theta & 0 \\ 0 & 0 & 1 \end{bmatrix}.$$
+
+      $R_1$ fixes the $e_1$-coordinate and turns the $e_2e_3$-plane, carrying $e_2$ toward $e_3$. $R_3$ fixes the $e_3$-coordinate and turns $e_1$ toward $e_2$.
+
+      **Why $R_2$ looks different.** Seen from the tip of $e_2$, the counterclockwise turn carries $e_3$ toward $e_1$, not $e_1$ toward $e_3$. The pattern is cyclic:
+      $e_1 \to e_2$ about $e_3$, $e_2 \to e_3$ about $e_1$, $e_3 \to e_1$ about $e_2$. So $R_2(\theta)e_3 = (\sin\theta, 0, \cos\theta)$, and the minus sign moves to the bottom-left entry.
+
+  - id: r2-sign
+    type: question
+    title: The sign in R₂
+    question:
+      id: ro-r2-sign
+      kind: mcq
+      prompt: Where does $R_2(90°)$ send $e_3 = (0, 0, 1)$?
+      options:
+        - {id: e1, text: "$e_1 = (1, 0, 0)$"}
+        - {id: me1, text: "$-e_1 = (-1, 0, 0)$"}
+        - {id: e2, text: "$e_2 = (0, 1, 0)$"}
+        - {id: e3, text: "$e_3$ itself"}
+      answer: e1
+      hints:
+        - "$R_2(\\theta)e_3$ is the third column of $R_2(\\theta)$."
+      explanation: |
+        The third column of $R_2(90°)$ is $(\sin 90°, 0, \cos 90°) = (1, 0, 0)$. If you copied the 2D pattern and put $-\sin\theta$ in the top right, you'd get $-e_1$.
+        $e_2$ is the axis, so $R_2$ fixes $e_2$, not $e_3$.
+
+  - id: order-worked
+    type: worked_example
+    title: "Worked example: the order matters"
+    problem: Rotate $x = (1, 0, 2)$ by $90°$ about $e_3$ and then by $90°$ about $e_1$. Then do it in the other order.
+    lines:
+      - text: "$R_3(90°) = \\begin{bmatrix} 0 & -1 & 0 \\\\ 1 & 0 & 0 \\\\ 0 & 0 & 1 \\end{bmatrix}$ and $R_1(90°) = \\begin{bmatrix} 1 & 0 & 0 \\\\ 0 & 0 & -1 \\\\ 0 & 1 & 0 \\end{bmatrix}$."
+      - text: "About $e_3$ first: $R_3(90°)x = (0, 1, 2)$, then $R_1(90°)(0, 1, 2) = (0, -2, 1)$."
+      - text: "About $e_1$ first: $R_1(90°)x = (1, -2, 0)$, then $R_3(90°)(1, -2, 0) = (2, 1, 0)$."
+        why: 'Which matrix product means "about $e_3$ first, then about $e_1$", $R_1R_3$ or $R_3R_1$?'
+      - text: "$(0, -2, 1) \\ne (2, 1, 0)$, so $R_1(90°)R_3(90°) \\ne R_3(90°)R_1(90°)$. Both results still have length $\\sqrt5$. ∎"
+
+  # ------------------------------------------------------------------ 4. n dimensions and properties
+  - id: givens
+    type: read
+    title: Givens rotations and the properties of rotations
+    pages: [93, 94]
+    notes:
+      - "A Givens rotation $R_{ij}(\\theta)$ is the identity except in rows and columns $i, j$: $r_{ii} = r_{jj} = \\cos\\theta$, $r_{ij} = -\\sin\\theta$, $r_{ji} = \\sin\\theta$."
+      - "Rotations preserve lengths, distances and angles. In 2D they commute; in 3D and higher, generally not."
+    body: |
+      In $\mathbf{R}^n$, a rotation can be described the same way: fix $n - 2$ coordinate directions and turn the plane spanned by the other two.
+      For $1 \le i < j \le n$, the **Givens rotation** $R_{ij}(\theta)$ is the $n \times n$ identity matrix with four entries changed:
+
+      $$r_{ii} = \cos\theta, \qquad r_{ij} = -\sin\theta, \qquad r_{ji} = \sin\theta, \qquad r_{jj} = \cos\theta .$$
+
+      It turns the $e_ie_j$-plane and leaves every other coordinate alone. For $n = 2$ it is $R(\theta)$, and $R_1$, $R_3$ of $\mathbf{R}^3$ are $R_{23}$ and $R_{12}$.
+      ($R_2(\theta)$ is $R_{13}(-\theta)$, because of the viewing convention.)
+
+      **Properties.** A rotation matrix $R$ is orthogonal, $R^\top R = I$, and everything follows from that:
+
+      - **Distances are preserved:** $\|Rx - Ry\| = \|x - y\|$, since $\|R(x - y)\|^2 = (x - y)^\top R^\top R(x - y) = \|x - y\|^2$.
+      - **Angles are preserved:** $(Rx)^\top(Ry) = x^\top R^\top R y = x^\top y$, and the lengths don't change either, so the cosine of the angle doesn't change.
+      - **Order:** in 2D, $R(\varphi)R(\theta) = R(\varphi + \theta) = R(\theta)R(\varphi)$, so rotations commute (you prove this below). In three or more dimensions
+        they generally don't, as the worked example showed.
+
+  - id: givens-q
+    type: question
+    title: A Givens rotation in R⁴
+    question:
+      id: ro-givens
+      kind: mcq
+      prompt: What is $R_{13}(90°)\,x$ for $x = (1, 2, 3, 4)$ in $\mathbf{R}^4$?
+      options:
+        - {id: right, text: "$(-3, 2, 1, 4)$"}
+        - {id: sign, text: "$(3, 2, -1, 4)$"}
+        - {id: plane12, text: "$(-2, 1, 3, 4)$"}
+        - {id: swap, text: "$(3, 2, 1, 4)$"}
+      answer: right
+      hints:
+        - "Only entries 1 and 3 change: new $x_1 = x_1\\cos\\theta - x_3\\sin\\theta$ and new $x_3 = x_1\\sin\\theta + x_3\\cos\\theta$."
+      explanation: |
+        With $\cos 90° = 0$ and $\sin 90° = 1$: new $x_1 = -x_3 = -3$ and new $x_3 = x_1 = 1$. Entries 2 and 4 stay.
+        - $(3, 2, -1, 4)$ is $R_{13}(-90°)x$, a turn the other way.
+        - $(-2, 1, 3, 4)$ turns the wrong plane, the $e_1e_2$-plane.
+        - $(3, 2, 1, 4)$ swaps the entries. That's a reflection, not a rotation.
+
+  - id: compose-proof
+    type: question
+    title: "Prove it yourself: rotations of the plane add up"
+    question:
+      id: ro-compose-proof
+      kind: proof
+      prompt: |
+        Prove that $R(\varphi)R(\theta) = R(\varphi + \theta)$ for all angles $\varphi, \theta$. Conclude that rotations of the plane commute.
+        You may use $\cos(\varphi + \theta) = \cos\varphi\cos\theta - \sin\varphi\sin\theta$ and $\sin(\varphi + \theta) = \sin\varphi\cos\theta + \cos\varphi\sin\theta$.
+      rubric:
+        - "Multiplies out $R(\\varphi)R(\\theta)$ correctly, entry by entry."
+        - "Recognizes the entries as $\\cos(\\varphi + \\theta)$ and $\\pm\\sin(\\varphi + \\theta)$ using the addition formulas, giving $R(\\varphi + \\theta)$."
+        - "Concludes commutativity from $\\varphi + \\theta = \\theta + \\varphi$: $R(\\varphi)R(\\theta) = R(\\varphi + \\theta) = R(\\theta + \\varphi) = R(\\theta)R(\\varphi)$."
+      model_answer: |
+        Write $c_\varphi = \cos\varphi$, $s_\varphi = \sin\varphi$, and similarly for $\theta$. Then
+
+        $$R(\varphi)R(\theta) = \begin{bmatrix} c_\varphi & -s_\varphi \\ s_\varphi & c_\varphi \end{bmatrix}\begin{bmatrix} c_\theta & -s_\theta \\ s_\theta & c_\theta \end{bmatrix}
+        = \begin{bmatrix} c_\varphi c_\theta - s_\varphi s_\theta & -(c_\varphi s_\theta + s_\varphi c_\theta) \\ s_\varphi c_\theta + c_\varphi s_\theta & c_\varphi c_\theta - s_\varphi s_\theta \end{bmatrix}
+        = \begin{bmatrix} \cos(\varphi + \theta) & -\sin(\varphi + \theta) \\ \sin(\varphi + \theta) & \cos(\varphi + \theta) \end{bmatrix} = R(\varphi + \theta).$$
+
+        Since $\varphi + \theta = \theta + \varphi$, the same computation gives $R(\theta)R(\varphi) = R(\theta + \varphi) = R(\varphi + \theta) = R(\varphi)R(\theta)$. ∎
+      hints:
+        - "Multiply the two matrices, then compare each entry with an addition formula."
+      explanation: |
+        Turning by $\theta$ and then by $\varphi$ is turning by $\varphi + \theta$. In 3D there is no single angle to add up: two rotations about different axes combine into a
+        rotation about some other axis, and the order matters.
+
+  # ------------------------------------------------------------------ 5. code
+  - id: code
+    type: code
+    title: "Code it: rotation matrices"
+    exercise: ag04-rotations
+    intro: |
+      Build $R(\theta)$, the three axis rotations of $\mathbf{R}^3$ and Givens rotations of $\mathbf{R}^n$; recognize a rotation matrix of the plane and read off its angle;
+      and choose a Givens rotation that zeroes one entry of a vector.
+
+  # ------------------------------------------------------------------ 6. exit quiz
+  - id: exit
+    type: exit_quiz
+    title: Exit quiz
+    questions:
+      - id: ro-exit-rotate
+        kind: mcq
+        prompt: What is $R(90°)\,(2, -1)$?
+        options:
+          - {id: right, text: "$(1, 2)$"}
+          - {id: cw, text: "$(-1, -2)$"}
+          - {id: swap, text: "$(-1, 2)$"}
+          - {id: half, text: "$(-2, 1)$"}
+        answer: right
+        hints:
+          - "$R(90°) = \\begin{bmatrix} 0 & -1 \\\\ 1 & 0 \\end{bmatrix}$ sends $(x_1, x_2)$ to $(-x_2, x_1)$."
+        explanation: |
+          $(-x_2, x_1) = (1, 2)$. $(-1, -2)$ is the clockwise quarter turn, $(-1, 2)$ just swaps the entries (a reflection), and $(-2, 1) = -x$ is a half turn.
+      - id: ro-exit-length
+        kind: numeric
+        prompt: $x = (3, 4)$ is rotated by $73°$. What is $\|R(73°)x\|$?
+        answer: 5
+        tolerance: 0.000001
+        hints:
+          - "No computation with $73°$ is needed."
+        explanation: Rotations preserve lengths, so $\|R(73°)x\| = \|x\| = 5$.
+      - id: ro-exit-r1
+        kind: mcq
+        prompt: Where does $R_1(90°)$, the rotation about the $e_1$-axis, send $e_2 = (0, 1, 0)$?
+        options:
+          - {id: e3, text: "$e_3 = (0, 0, 1)$"}
+          - {id: me3, text: "$-e_3 = (0, 0, -1)$"}
+          - {id: e1, text: "$e_1 = (1, 0, 0)$"}
+          - {id: e2, text: "$e_2$ itself"}
+        answer: e3
+        hints:
+          - "The second column of $R_1(\\theta)$ is $(0, \\cos\\theta, \\sin\\theta)$."
+        explanation: |
+          $(0, \cos 90°, \sin 90°) = (0, 0, 1) = e_3$. About $e_1$, the turn carries $e_2$ toward $e_3$. The axis $e_1$ is the vector that stays fixed.
+      - id: ro-exit-compose
+        kind: numeric
+        prompt: $R(50°)\,R(-20°)\,R(100°) = R(\theta)$. What is $\theta$ in degrees, between $0°$ and $360°$?
+        answer: 130
+        tolerance: 0.000001
+        hints:
+          - "In the plane, rotation angles add up."
+        explanation: $R(\varphi)R(\theta) = R(\varphi + \theta)$, so $\theta = 50 - 20 + 100 = 130$.
+      - id: ro-exit-facts
+        kind: multi
+        prompt: Which statements are true? (Select all that apply.)
+        options:
+          - {id: noncomm, text: "Two rotations of $\\mathbf{R}^3$ about different axes need not commute."}
+          - {id: dist, text: "$\\|Rx - Ry\\| = \\|x - y\\|$ for every rotation $R$."}
+          - {id: orth, text: "Every orthogonal matrix is a rotation."}
+          - {id: transp, text: "$R(\\theta)^{-1} = R(\\theta)^\\top$."}
+          - {id: axis, text: "A rotation of $\\mathbf{R}^3$ about the $e_3$-axis changes the third coordinate of a vector."}
+        answer: [noncomm, dist, transp]
+        hints:
+          - "Think of $\\begin{bmatrix} 1 & 0 \\\\ 0 & -1 \\end{bmatrix}$, and of what stays fixed in $R_3(\\theta)$."
+        explanation: |
+          - **True:** the worked example has $R_1(90°)R_3(90°) \ne R_3(90°)R_1(90°)$.
+          - **True:** rotations preserve distances.
+          - **False:** reflections such as $\begin{bmatrix} 1 & 0 \\ 0 & -1 \end{bmatrix}$ are orthogonal but are not rotations.
+          - **True:** rotation matrices are orthogonal.
+          - **False:** the last row of $R_3(\theta)$ is $(0, 0, 1)$, so the third coordinate stays the same.

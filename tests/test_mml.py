@@ -1163,3 +1163,160 @@ def test_proj2_widget(tmp_path):
             assert "t = 0.8" in r
         finally:
             b.close()
+
+
+# ---------------------------------------------------------------- ag.rotations
+
+def _R(deg):
+    t = np.radians(deg)
+    return np.array([[np.cos(t), -np.sin(t)], [np.sin(t), np.cos(t)]])
+
+
+def _R3(axis, deg):
+    c, s = np.cos(np.radians(deg)), np.sin(np.radians(deg))
+    return {1: np.array([[1, 0, 0], [0, c, -s], [0, s, c]]), 2: np.array([[c, 0, s], [0, 1, 0], [-s, 0, c]]),
+            3: np.array([[c, -s, 0], [s, c, 0], [0, 0, 1]])}[axis]
+
+
+def test_ro_answer_keys():
+    rng = np.random.default_rng(9)
+    x = np.array([1, 0, 2.])
+    a, b = _R3(1, 90) @ _R3(3, 90) @ x, _R3(3, 90) @ _R3(1, 90) @ x
+    assert np.allclose(a, [0, -2, 1]) and np.allclose(b, [2, 1, 0]) and q("ro-pre-order").answer == "differ"
+    assert np.allclose(_R3(3, 90) @ x, [0, 1, 2]) and np.allclose(_R3(1, 90) @ x, [1, -2, 0])
+    assert np.isclose(np.linalg.norm(a), np.sqrt(5)) and np.isclose(np.linalg.norm(b), np.sqrt(5))
+    # the derivation: images of e1, e2
+    for t in rng.uniform(-360, 360, 10):
+        assert np.allclose(_R(t)[:, 1], [np.cos(np.radians(90 + t)), np.sin(np.radians(90 + t))])
+    # worked example
+    y = _R(60) @ [2, 2]
+    assert np.allclose(y, [1 - np.sqrt(3), 1 + np.sqrt(3)]) and np.isclose(y @ y, 8) and np.allclose(_R(60).T @ y, [2, 2])
+    assert np.isclose(np.degrees(np.arctan2(y[1], y[0])), 105)
+    assert np.isclose((_R(30) @ [4, 2])[0], q("ro-rotate-30").answer, atol=1e-4) and abs(2 * np.sqrt(3) + 1 - q("ro-rotate-30").answer) > 1
+    # inverse options, for many angles
+    ok = set()
+    for k, f in {"neg": lambda t: _R(-t), "transp": lambda t: _R(t).T, "minus": lambda t: -_R(t), "full": lambda t: _R(360 - t),
+                 "recip": lambda t: 1 / _R(t)}.items():
+        with np.errstate(divide="ignore"):
+            if all(np.allclose(f(t) @ _R(t), np.eye(2)) for t in [17, 50, 133, -71]):
+                ok.add(k)
+    assert ok == set(q("ro-inverse").answer)
+    assert np.isclose(-_R(40), _R(220)).all()
+    # widget question
+    sols = [t for t in np.arange(-180, 180.5, 0.5) if np.allclose(_R(t) @ [3, 4], [4, -3])]
+    assert sols == [q("ro-widget-angle").answer] and np.allclose(_R(90) @ [3, 4], [-4, 3])
+    # rotation or not
+    mats = {"quarter": [[0, -1], [1, 0]], "refl": [[1, 0], [0, -1]], "pyth": [[.6, -.8], [.8, .6]], "refl2": [[.6, .8], [.8, -.6]],
+            "scaled": [[1, -1], [1, 1]]}
+    is_rot = lambda M: any(np.allclose(M, _R(t)) for t in np.arange(-180, 180, 0.01)) if np.allclose(np.array(M).T @ M, np.eye(2)) else False
+    assert {k for k, M in mats.items() if is_rot(np.array(M, float))} == set(q("ro-which").answer)
+    assert np.allclose(np.array(mats["refl2"]).T @ mats["refl2"], np.eye(2)) and np.isclose(np.degrees(np.arctan2(.8, .6)), 53.1301, atol=1e-4)
+    assert np.allclose(mats["scaled"], np.sqrt(2) * _R(45))
+    # R3 signs and the cyclic convention
+    e = np.eye(3)
+    sent = {"e1": e[0], "me1": -e[0], "e2": e[1], "e3": e[2]}
+    assert {k for k, v in sent.items() if np.allclose(_R3(2, 90) @ e[2], v)} == {q("ro-r2-sign").answer}
+    assert np.allclose(_R3(1, 90) @ e[1], e[2]) and np.allclose(_R3(3, 90) @ e[0], e[1]) and np.allclose(_R3(2, 90) @ e[0], -e[2])
+    # Givens
+    def G(n, i, j, deg):
+        M = np.eye(n); c, s = np.cos(np.radians(deg)), np.sin(np.radians(deg))
+        M[i, i] = M[j, j] = c; M[i, j] = -s; M[j, i] = s
+        return M
+    v = np.array([1, 2, 3, 4.])
+    giv = {"right": [-3, 2, 1, 4], "sign": [3, 2, -1, 4], "plane12": [-2, 1, 3, 4], "swap": [3, 2, 1, 4]}
+    assert {k for k, w in giv.items() if np.allclose(G(4, 0, 2, 90) @ v, w)} == {q("ro-givens").answer}
+    assert np.allclose(G(4, 0, 2, -90) @ v, giv["sign"]) and np.allclose(G(4, 0, 1, 90) @ v, giv["plane12"])
+    for t in rng.uniform(-200, 200, 5):
+        assert np.allclose(_R3(1, t), G(3, 1, 2, t)) and np.allclose(_R3(3, t), G(3, 0, 1, t)) and np.allclose(_R3(2, t), G(3, 0, 2, -t))
+        p, r = rng.normal(size=3), rng.normal(size=3)
+        assert np.isclose(np.linalg.norm(_R3(2, t) @ (p - r)), np.linalg.norm(p - r)) and np.isclose((_R3(1, t) @ p) @ (_R3(1, t) @ r), p @ r)
+        s = rng.uniform(-200, 200)
+        assert np.allclose(_R(s) @ _R(t), _R(s + t)) and np.allclose(_R(s) @ _R(t), _R(t) @ _R(s))
+    # exit quiz
+    ex_r = {"right": [1, 2], "cw": [-1, -2], "swap": [-1, 2], "half": [-2, 1]}
+    assert {k for k, w in ex_r.items() if np.allclose(_R(90) @ [2, -1], w)} == {q("ro-exit-rotate").answer}
+    assert np.allclose(_R(-90) @ [2, -1], ex_r["cw"]) and np.allclose(_R(180) @ [2, -1], ex_r["half"])
+    assert np.isclose(np.linalg.norm(_R(73) @ [3, 4]), q("ro-exit-length").answer)
+    assert {k for k, w in sent.items() if np.allclose(_R3(1, 90) @ e[1], w)} == {q("ro-exit-r1").answer}
+    assert np.allclose(_R(50) @ _R(-20) @ _R(100), _R(q("ro-exit-compose").answer)) and 0 <= q("ro-exit-compose").answer < 360
+    assert np.allclose(_R3(3, 37)[2], [0, 0, 1])
+    assert set(q("ro-exit-facts").answer) == {"noncomm", "dist", "transp"}
+
+
+MISTAKES_RO = {
+    "rot2 clockwise": ("    return np.array([[c, -s], [s, c]])", "    return np.array([[c, s], [-s, c]])"),
+    "rot2 in degrees": ("def rot2(theta):\n    c, s = np.cos(theta), np.sin(theta)",
+                        "def rot2(theta):\n    c, s = np.cos(np.radians(theta)), np.sin(np.radians(theta))"),
+    "R2 with the 2D sign pattern": ("        return np.array([[c, 0.0, s], [0.0, 1.0, 0.0], [-s, 0.0, c]])",
+                                    "        return np.array([[c, 0.0, -s], [0.0, 1.0, 0.0], [s, 0.0, c]])"),
+    "R1 turns the wrong plane": ("        return np.array([[1.0, 0.0, 0.0], [0.0, c, -s], [0.0, s, c]])",
+                                 "        return np.array([[c, -s, 0.0], [s, c, 0.0], [0.0, 0.0, 1.0]])"),
+    "Givens signs swapped": ("    G[i, j] = -s\n    G[j, i] = s", "    G[i, j] = s\n    G[j, i] = -s"),
+    "Givens uses the next index": ("    G[j, j] = c\n    G[i, j] = -s\n    G[j, i] = s",
+                                   "    G[i + 1, i + 1] = c\n    G[i, i + 1] = -s\n    G[i + 1, i] = s"),
+    "reflections accepted": ("    return bool(abs(R[0, 0] - R[1, 1]) <= tol and abs(R[0, 1] + R[1, 0]) <= tol)", "    return True"),
+    "stretched rotations accepted": ("    if not np.allclose(R.T @ R, np.eye(2), atol=tol, rtol=0):\n        return False\n", ""),
+    "angle by arccos loses the sign": ("    return float(np.arctan2(R[1, 0] + 0.0, R[0, 0]))", "    return float(np.arccos(R[0, 0]))"),
+    "angle by arctan loses the quadrant": ("    return float(np.arctan2(R[1, 0] + 0.0, R[0, 0]))", "    return float(np.arctan(R[1, 0] / R[0, 0]))"),
+    "givens_zero wrong sign": ("    return float(np.arctan2(-x[j], x[i]))", "    return float(np.arctan2(x[j], x[i]))"),
+    "givens_zero with arctan": ("    return float(np.arctan2(-x[j], x[i]))", "    return float(np.arctan(-x[j] / x[i]))"),
+}
+
+
+@pytest.mark.parametrize("label", MISTAKES_RO)
+def test_ag04_rejects_mistake(tmp_path, label):
+    ref = (MMLEX / "ag04-rotations" / "solution_reference.py").read_text()
+    old, new = MISTAKES_RO[label]
+    assert ref.count(old) == 1, label
+    (tmp_path / "solution.py").write_text(ref.replace(old, new))
+    with np.errstate(all="ignore"):
+        assert not ex.run(LIB.exercises["ag04-rotations"], tmp_path).all_passed, f"tests accepted a wrong solution ({label})"
+
+
+def test_ag04_reference_starter_and_example(tmp_path):
+    d, e = MMLEX / "ag04-rotations", LIB.exercises["ag04-rotations"]
+    for name, ok in [("solution_reference.py", True), ("starter.py", False)]:
+        w = tmp_path / name
+        w.mkdir()
+        (w / "solution.py").write_text((d / name).read_text())
+        r = ex.run(e, w)
+        assert r.all_passed == ok and (ok or r.passed == 0)
+    w = tmp_path / "ex"
+    w.mkdir()
+    (w / "solution.py").write_text((d / "solution_reference.py").read_text())
+    (w / "example.py").write_text(yaml.safe_load((d / "exercise.yaml").read_text())["playground"])
+    out = subprocess.run([sys.executable, "example.py"], cwd=w, capture_output=True, text=True, check=True).stdout
+    for s in ["R(60 deg) (2, 2) = [-0.732051  2.732051]", "R(-90 deg) (3, 4) = [ 4. -3.]", "R2(90 deg) e3 = [1. 0. 0.]",
+              "e3 then e1: [ 0. -2.  1.]  e1 then e3: [2. 1. 0.]", "R_13(90 deg) (1, 2, 3, 4) = [-3.  2.  1.  4.]",
+              "rotations? True False", "angle of [[0.6, -0.8], [0.8, 0.6]]: 53.1301", "zero entry 3 of (3, 1, 4): [5. 1. 0.]"]:
+        assert s in out, (s, out)
+
+
+@pytest.mark.skipif(CHROME is None, reason="needs Chrome")
+def test_rot2_widget(tmp_path):
+    out = build(REPO, tmp_path / "dist", [MML])
+    with StaticServer(out) as srv:
+        b = Browser(srv.url + "/t")
+        try:
+            def mount(params):
+                return b.js(f"""(async () => {{ const w = await import('/static/widgets.js'); document.body.innerHTML = '';
+                    const d = document.createElement('div'); document.body.append(d);
+                    w.mountWidget(d, 'rot2', {json.dumps(params)}); const r = d.querySelector('.readout');
+                    return {{ ...r.dataset, text: r.textContent }}; }})()""")
+            assert mount({"x": [3, 4], "y": [-1, 2], "theta": -90})["rx"] == "4,−3"
+            assert mount({"x": [3, 4], "y": [-1, 2], "theta": 90})["rx"] == "−4,3"
+            r = mount({"x": [2, 2], "y": [-1, 2], "theta": 60})
+            assert r["rx"] == "−0.73,2.73" and "R(60°) = [0.5 −0.87; 0.87 0.5]" in r["text"]
+            for t in (-175, -30, 0, 45, 135, 180):
+                r = mount({"x": [3, 4], "y": [-1, 2], "theta": t})
+                L = r["lengths"].split(",")
+                assert L == ["5", "2.24", "4.47"], (t, L)
+                a1, a2 = r["angles"].split(",")
+                assert a1 == a2 == "63.43", (t, r["angles"])
+            assert "not defined" in mount({"x": [0, 0], "y": [1, 2], "theta": 10})["text"]
+            r = b.js("""(() => { const s = document.querySelector('.widget input[type=range]'); s.value = '-90'; s.dispatchEvent(new Event('input'));
+                const h = document.querySelector('.handle'); h.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
+                const r = document.querySelector('.readout'); return [r.dataset.theta, r.dataset.rx, h.getAttribute('aria-valuetext')]; })()""")
+            assert r == ["-90", "0,−0.5", "x (0.50, 0.00)"], r
+        finally:
+            b.close()

@@ -146,3 +146,80 @@ cards:
     back: |
       $y$ is not in the column space of $A$. Project it there: solve $A^\top A\,\hat c = A^\top y$. Then $A\hat c$ is the closest point of the column space to $y$,
       so $\|A\hat c - y\|$ is as small as possible. Fitting one constant to $1, 2, 6$ gives the average, $3$.
+
+  - id: ro.r2
+    topic: ag.rotations
+    kind: why
+    front: Derive the rotation matrix $R(\theta)$ of the plane. Which way does a positive $\theta$ turn?
+    back: |
+      The columns are the images of $e_1$ and $e_2$: $e_1 \mapsto (\cos\theta, \sin\theta)$ and $e_2 \mapsto (-\sin\theta, \cos\theta)$ (the point at angle $90° + \theta$). So
+      $R(\theta) = \begin{bmatrix} \cos\theta & -\sin\theta \\ \sin\theta & \cos\theta \end{bmatrix}$, counterclockwise for $\theta > 0$.
+
+  - id: ro.inverse
+    topic: ag.rotations
+    kind: recall
+    front: What is the inverse of $R(\theta)$? Give two descriptions.
+    back: |
+      $R(\theta)^{-1} = R(-\theta) = R(\theta)^\top$: turn back by the same angle, and, because $R(\theta)$ is orthogonal, the inverse is the transpose.
+
+  - id: ro.not-every-orthogonal
+    topic: ag.rotations
+    kind: why
+    front: Is every orthogonal $2 \times 2$ matrix a rotation? How do you recognize a rotation matrix of the plane?
+    back: |
+      No. $\begin{bmatrix} 1 & 0 \\ 0 & -1 \end{bmatrix}$ is orthogonal but reflects in the $x_1$-axis. A rotation has the pattern $\begin{bmatrix} c & -s \\ s & c \end{bmatrix}$ with $c^2 + s^2 = 1$.
+
+  - id: ro.axes
+    topic: ag.rotations
+    kind: recall
+    front: Write down $R_1(\theta)$, $R_2(\theta)$, $R_3(\theta)$, the rotations of $\mathbf{R}^3$ about the coordinate axes. Why does $R_2$ have its signs flipped?
+    back: |
+      $R_1 = \begin{bmatrix} 1 & 0 & 0 \\ 0 & c & -s \\ 0 & s & c \end{bmatrix}$, $R_2 = \begin{bmatrix} c & 0 & s \\ 0 & 1 & 0 \\ -s & 0 & c \end{bmatrix}$, $R_3 = \begin{bmatrix} c & -s & 0 \\ s & c & 0 \\ 0 & 0 & 1 \end{bmatrix}$.
+      Counterclockwise is seen from the axis tip; the cyclic order $e_1 \to e_2 \to e_3 \to e_1$ means that about $e_2$, $e_3$ turns toward $e_1$, so $R_2e_3 = (s, 0, c)$.
+
+  - id: ro.givens
+    topic: ag.rotations
+    kind: recall
+    front: What is the Givens rotation $R_{ij}(\theta)$ of $\mathbf{R}^n$?
+    back: |
+      The identity matrix with $r_{ii} = r_{jj} = \cos\theta$, $r_{ij} = -\sin\theta$, $r_{ji} = \sin\theta$ ($i < j$). It turns the $e_ie_j$-plane and fixes every other coordinate.
+      Example: $R_{13}(90°)(1, 2, 3, 4) = (-3, 2, 1, 4)$.
+
+  - id: ro.properties
+    topic: ag.rotations
+    kind: why
+    front: Why do rotations preserve distances and angles? Do rotations commute?
+    back: |
+      $R^\top R = I$, so $\|Rx - Ry\|^2 = (x - y)^\top R^\top R (x - y) = \|x - y\|^2$ and $(Rx)^\top(Ry) = x^\top y$. In 2D they commute, $R(\varphi)R(\theta) = R(\varphi + \theta)$;
+      in 3D generally not: $R_1(90°)R_3(90°)(1, 0, 2) = (0, -2, 1)$ but $R_3(90°)R_1(90°)(1, 0, 2) = (2, 1, 0)$.
+
+  - id: ro.compose
+    topic: ag.rotations
+    kind: proof
+    front: Prove $R(\varphi)R(\theta) = R(\varphi + \theta)$.
+    back: |
+      Multiply out: the entries are $\cos\varphi\cos\theta - \sin\varphi\sin\theta = \cos(\varphi + \theta)$ on the diagonal, and $\pm(\sin\varphi\cos\theta + \cos\varphi\sin\theta) = \pm\sin(\varphi + \theta)$
+      off it, by the addition formulas. Since $\varphi + \theta = \theta + \varphi$, rotations of the plane commute.
+
+  - id: lab3.regression
+    topic: ag.ch3-lab
+    kind: why
+    front: Why is a least-squares fit a projection? Why do the residuals of a fit with an intercept sum to $0$?
+    back: |
+      Minimizing $\|Xw - y\|$ asks for the point of the column space of $X$ closest to $y$, its orthogonal projection: solve $X^\top X\hat w = X^\top y$. The residual is
+      orthogonal to every column, including the column of ones, so $\sum_i r_i = 0$. Adding a column can only shrink the training error.
+
+  - id: lab3.compression
+    topic: ag.ch3-lab
+    kind: why
+    front: You compress centered data onto a unit vector $b$. Why does the direction with the smallest reconstruction error maximize $\sum_i (b^\top x_i)^2$?
+    back: |
+      Pythagoras for each point: $\|x_i\|^2 = \lambda_i^2 + \|x_i - \lambda_i b\|^2$ with $\lambda_i = b^\top x_i$. Summed: total $=$ kept $+$ lost, and the total doesn't depend on $b$.
+      (This measures perpendicular gaps, unlike regression's vertical ones.)
+
+  - id: lab3.cosine
+    topic: ag.ch3-lab
+    kind: recall
+    front: Define cosine similarity. For unit vectors, how is it related to Euclidean distance?
+    back: |
+      $\cos\omega = \dfrac{x^\top y}{\|x\|\,\|y\|}$; it ignores length. For unit vectors $\|x - y\|^2 = 2 - 2\cos\omega$, so after normalizing, nearest by distance $=$ most similar by cosine.

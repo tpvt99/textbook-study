@@ -1121,7 +1121,99 @@ function proj2(container, params) {
   draw();
 }
 
-const WIDGETS = { segment, "convexity-tester": convexityTester, hull, cone, hyperplane, relint, "norm-ball": normBall, ellipsoid, polyhedron, psd2, columns, rowops, span2, linmap2, inner2, fninner, proj2 };
+// ---------------------------------------------------------------- rotation of the plane by θ: lengths, distances and angles stay
+function rot2(container, params) {
+  let x = params.x || [3, 4], y = params.y || [-1, 2], th = params.theta ?? 30;
+  const snap = (v) => v.map((s) => Math.round(s * 2) / 2);
+  const svg = board(container, "Rotating the plane by an angle theta: x and y (faint) and their images Rx and Ry (bold)");
+  const defs = el("defs", {}, svg);
+  const mk = (id, color) => { const m = el("marker", { id, viewBox: "0 0 10 10", refX: 9, refY: 5, markerWidth: 7, markerHeight: 7, orient: "auto" }, defs);
+    el("path", { d: "M0,0 L10,5 L0,10 Z", fill: color }, m); };
+  mk("ro-x", "var(--e2)"); mk("ro-y", "var(--e3)");
+  const arc = el("path", { fill: "none", stroke: "var(--graphite)", "stroke-width": 1.5, "stroke-dasharray": "3 4" }, svg);
+  const gap0 = el("line", { stroke: "var(--graphite)", "stroke-width": 1.2, "stroke-dasharray": "2 4" }, svg);
+  const gap1 = el("line", { stroke: "var(--inside)", "stroke-width": 2, "stroke-dasharray": "5 4" }, svg);
+  const x0 = el("line", { stroke: "var(--e2)", "stroke-width": 2, opacity: 0.35, "marker-end": "url(#ro-x)" }, svg);
+  const y0 = el("line", { stroke: "var(--e3)", "stroke-width": 2, opacity: 0.35, "marker-end": "url(#ro-y)" }, svg);
+  const x1 = el("line", { stroke: "var(--e2)", "stroke-width": 3.5, "marker-end": "url(#ro-x)" }, svg);
+  const y1 = el("line", { stroke: "var(--e3)", "stroke-width": 3.5, "marker-end": "url(#ro-y)" }, svg);
+  const labels = el("g", {}, svg), layer = el("g", {}, svg);
+  const ctl = controls(container);
+  ctl.innerHTML = `<label>θ = <output>${th}</output>°<input type="range" min="-180" max="180" step="5" value="${th}"></label>`;
+  const ro = readout(container);
+  const places = [];
+  const seg = (n, P, Q) => { const S = toPx(P), T = toPx(Q); n.setAttribute("x1", S[0]); n.setAttribute("y1", S[1]); n.setAttribute("x2", T[0]); n.setAttribute("y2", T[1]); };
+  const f = (v) => { const r = Math.round(v * 100) / 100; return String(Math.abs(r) < 0.005 ? 0 : r).replace("-", "−"); };
+  const ang = (u, v) => { const n = Math.hypot(...u) * Math.hypot(...v); if (n < 1e-12) return null;
+    return Math.acos(Math.max(-1, Math.min(1, (u[0] * v[0] + u[1] * v[1]) / n))) * 180 / Math.PI; };
+  const draw = () => {
+    const t = th * Math.PI / 180, c = Math.cos(t), s = Math.sin(t);
+    const R = (v) => [c * v[0] - s * v[1], s * v[0] + c * v[1]];
+    const rx = R(x), ry = R(y);
+    seg(x0, [0, 0], x); seg(y0, [0, 0], y); seg(x1, [0, 0], rx); seg(y1, [0, 0], ry);
+    seg(gap0, x, y); seg(gap1, rx, ry);
+    const r = Math.min(Math.hypot(...x), 4.6), a0 = Math.atan2(x[1], x[0]);   // arc from x to Rx
+    let d = "";
+    for (let k = 0; k <= 40; k++) { const a = a0 + (t * k) / 40, P = toPx([r * Math.cos(a), r * Math.sin(a)]); d += (k ? " L" : "M") + P[0].toFixed(1) + "," + P[1].toFixed(1); }
+    arc.setAttribute("d", r > 0.1 ? d : "");
+    labels.innerHTML = "";
+    const lab = (q, txt, col, op) => { const [u, v] = toPx(q);                       // keep labels on the board
+      const n = el("text", { x: Math.min(u + 10, SIZE - 28), y: Math.max(v - 10, 16), class: "lbl", fill: col, opacity: op }, labels); n.textContent = txt; };
+    lab(x, "x", "var(--e2)", 0.6); lab(y, "y", "var(--e3)", 0.6); lab(rx, "Rx", "var(--e2)", 1); lab(ry, "Ry", "var(--e3)", 1);
+    places.forEach((fn) => fn());
+    ctl.querySelector("output").textContent = f(th);
+    const nx = Math.hypot(...x), ny = Math.hypot(...y), dxy = Math.hypot(x[0] - y[0], x[1] - y[1]);
+    const a1 = ang(x, y), a2 = ang(rx, ry);
+    ro.textContent = `R(${f(th)}°) = [${f(c)} ${f(-s)}; ${f(s)} ${f(c)}]. Rx = (${f(rx[0])}, ${f(rx[1])}), Ry = (${f(ry[0])}, ${f(ry[1])}). `
+      + `Lengths: ‖x‖ = ‖Rx‖ = ${f(nx)}, ‖y‖ = ‖Ry‖ = ${f(ny)}. Distance: ‖x − y‖ = ‖Rx − Ry‖ = ${f(dxy)}. `
+      + (a1 === null ? "One vector is 0, so the angle between them is not defined." : `Angle between them: ${f(a1)}° before and ${f(a2)}° after.`);
+    ro.dataset.rx = `${f(rx[0])},${f(rx[1])}`; ro.dataset.theta = String(th);
+    ro.dataset.lengths = `${f(Math.hypot(...rx))},${f(Math.hypot(...ry))},${f(Math.hypot(rx[0] - ry[0], rx[1] - ry[1]))}`;
+    ro.dataset.angles = a1 === null ? "" : `${f(a1)},${f(a2)}`;
+  };
+  places.push(handle(svg, layer, () => x, (v) => { x = snap(v); draw(); }, "x", { step: 0.5 }));
+  places.push(handle(svg, layer, () => y, (v) => { y = snap(v); draw(); }, "y", { step: 0.5 }));
+  ctl.querySelector("input").addEventListener("input", (e) => { th = +e.target.value; draw(); });
+  draw();
+}
+
+// ---------------------------------------------------------------- compressing 2D points onto a line through 0: kept + lost = total
+function compress2(container, params) {
+  const pts = params.points || [[-3, -1], [-1, -1], [1, 0], [3, 2]];
+  let ang = params.angle ?? 0;
+  const svg = board(container, "Data points projected onto a line through the origin; the dashed segments are the reconstruction error");
+  const line = el("line", { stroke: "var(--inside)", "stroke-width": 3, opacity: 0.45 }, svg);
+  const lost = el("g", { stroke: "var(--outside)", "stroke-width": 2, "stroke-dasharray": "5 4" }, svg);
+  const recon = el("g", { fill: "var(--inside)" }, svg);
+  const dots = el("g", { fill: "var(--sheet)", stroke: "var(--ink)", "stroke-width": 2 }, svg);
+  const ctl = controls(container);
+  ctl.innerHTML = `<label>direction of b: <output>${ang}</output>°<input type="range" min="0" max="179" step="1" value="${ang}"></label>`;
+  const ro = readout(container);
+  const seg = (n, P, Q) => { const S = toPx(P), T = toPx(Q); n.setAttribute("x1", S[0]); n.setAttribute("y1", S[1]); n.setAttribute("x2", T[0]); n.setAttribute("y2", T[1]); };
+  const f = (v) => { const r = Math.round(v * 100) / 100; return String(Math.abs(r) < 0.005 ? 0 : r).replace("-", "−"); };
+  const total = pts.reduce((s, p) => s + p[0] * p[0] + p[1] * p[1], 0);
+  pts.forEach((p) => { const [u, v] = toPx(p); el("circle", { cx: u, cy: v, r: 6 }, dots); });
+  const draw = () => {
+    const t = ang * Math.PI / 180, b = [Math.cos(t), Math.sin(t)];
+    seg(line, [-20 * b[0], -20 * b[1]], [20 * b[0], 20 * b[1]]);
+    lost.innerHTML = ""; recon.innerHTML = "";
+    let kept = 0;
+    pts.forEach((p) => {
+      const lam = p[0] * b[0] + p[1] * b[1], q = [lam * b[0], lam * b[1]];
+      kept += lam * lam;
+      seg(el("line", {}, lost), p, q);
+      const [u, v] = toPx(q); el("circle", { cx: u, cy: v, r: 4.5 }, recon);
+    });
+    ctl.querySelector("output").textContent = String(ang);
+    ro.textContent = `b = (${f(b[0])}, ${f(b[1])}). Total Σ‖xᵢ‖² = ${f(total)}: kept Σλᵢ² = ${f(kept)}, lost Σ‖xᵢ − λᵢb‖² = ${f(total - kept)}. `
+      + `Each point is stored as one number, λᵢ = bᵀxᵢ; the filled dots are the reconstructions λᵢb.`;
+    ro.dataset.kept = f(kept); ro.dataset.lost = f(total - kept); ro.dataset.angle = String(ang);
+  };
+  ctl.querySelector("input").addEventListener("input", (e) => { ang = +e.target.value; draw(); });
+  draw();
+}
+
+const WIDGETS = { compress2, rot2, segment, "convexity-tester": convexityTester, hull, cone, hyperplane, relint, "norm-ball": normBall, ellipsoid, polyhedron, psd2, columns, rowops, span2, linmap2, inner2, fninner, proj2 };
 
 export function mountWidget(container, name, params = {}) {
   const fn = WIDGETS[name];

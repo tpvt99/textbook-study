@@ -1,0 +1,200 @@
+topic: ag.ch3-checkpoint
+title: Chapter 3 checkpoint
+minutes: 25
+objectives:
+  - Recall Chapter 3's methods after a gap, without notes.
+  - Recognize which tool a problem needs when nobody tells you.
+
+steps:
+  - id: how
+    type: read
+    title: How to take this checkpoint
+    notes:
+      - "Struggling to recall is not a sign it isn't working. That effort is what strengthens the memory."
+    body: |
+      Six problems from the whole of Chapter 3, in mixed order and without labels: part of the task is recognizing which method
+      each one needs. Is it an inner product to check, a projection, a complement, a basis to orthogonalize, a rotation?
+
+      - Use **paper and pencil**. No notes, no lessons, no code: the point is to find out what you can do from memory.
+      - Give each answer a confidence rating honestly. A confident mistake is the most useful thing this checkpoint can find.
+      - A pass needs 80%, as with an exit quiz. One pass completes the checkpoint.
+      - **If you miss a problem**, the review cards of the topics behind it come due straight away. If you don't pass, a fresh
+        set of problems with new numbers opens two days later. Spend the gap on those cards rather than redoing these problems.
+
+  - id: exit
+    type: exit_quiz
+    title: Checkpoint problems
+    questions:
+      # ---- set A
+      - id: ck3-a-angle
+        covers: [ag.norms-inner]
+        kind: numeric
+        prompt: |
+          Use the inner product $\langle x, y\rangle = x^\top \begin{bmatrix} 2 & 1 \\ 1 & 2 \end{bmatrix} y$ on $\mathbf{R}^2$. What is the angle between $e_1 = (1, 0)$ and $e_2 = (0, 1)$, in degrees?
+        answer: 60
+        tolerance: 0.5
+        hints:
+          - "$\\cos\\omega = \\dfrac{\\langle x, y\\rangle}{\\|x\\|\\,\\|y\\|}$, with every length measured by this inner product."
+        explanation: |
+          $\langle e_1, e_2\rangle = 1$ and $\|e_1\|^2 = \|e_2\|^2 = 2$, so $\cos\omega = \tfrac12$ and $\omega = 60°$. With the dot product they would be orthogonal ($90°$);
+          orthogonality depends on the inner product.
+      - id: ck3-a-distance
+        covers: [ag.projections, ag.orthogonality]
+        kind: numeric
+        prompt: |
+          What is the distance from $x = (3, 1, 4)$ to the plane $U = \{x \in \mathbf{R}^3 : x_1 - 2x_2 + 2x_3 = 0\}$?
+        answer: 3
+        tolerance: 0.000001
+        hints:
+          - "$U^\\perp$ is spanned by the normal vector. The distance is the length of the part of $x$ in $U^\\perp$."
+        explanation: |
+          $U^\perp = \operatorname{span}[n]$ with $n = (1, -2, 2)$, $\|n\| = 3$. The residual $x - \pi_U(x)$ is the projection of $x$ onto $n$, of length
+          $|n^\top x| / \|n\| = |3 - 2 + 8| / 3 = 3$. (Projecting onto $U$ with a basis and the normal equation gives the same, with more work.)
+      - id: ck3-a-rotate
+        covers: [ag.rotations]
+        kind: mcq
+        prompt: What is $R_2(90°)\,(1, 2, 3)$, the rotation by $90°$ about the $e_2$-axis?
+        options:
+          - {id: right, text: "$(3, 2, -1)$"}
+          - {id: pattern2d, text: "$(-3, 2, 1)$"}
+          - {id: axis1, text: "$(1, -3, 2)$"}
+          - {id: axis3, text: "$(-2, 1, 3)$"}
+        answer: right
+        hints:
+          - "About $e_2$, the turn carries $e_3$ toward $e_1$. Write down $R_2(90°)$ from its columns."
+        explanation: |
+          $R_2(90°) = \begin{bmatrix} 0 & 0 & 1 \\ 0 & 1 & 0 \\ -1 & 0 & 0 \end{bmatrix}$ sends $(x_1, x_2, x_3)$ to $(x_3, x_2, -x_1) = (3, 2, -1)$. $(-3, 2, 1)$ copies the 2D sign
+          pattern, which turns the wrong way about $e_2$. The other two rotate about $e_1$ and $e_3$.
+      - id: ck3-a-coords
+        covers: [ag.orthogonality]
+        kind: numeric
+        prompt: |
+          $b_1 = (1, 1, 1)$, $b_2 = (1, -1, 0)$, $b_3 = (1, 1, -2)$ are pairwise orthogonal. Write $x = (2, 0, 4) = \alpha_1 b_1 + \alpha_2 b_2 + \alpha_3 b_3$. What is $\alpha_3$?
+        answer: -1
+        tolerance: 0.000001
+        hints:
+          - "Orthogonal, but not unit length: $\\alpha_i = \\langle x, b_i\\rangle / \\langle b_i, b_i\\rangle$."
+        explanation: |
+          $\alpha_3 = \dfrac{2 + 0 - 8}{1 + 1 + 4} = -1$. Similarly $\alpha_1 = 6/3 = 2$ and $\alpha_2 = 2/2 = 1$, and indeed $2b_1 + b_2 - b_3 = (2, 0, 4)$. Forgetting the
+          denominator gives $-6$.
+      - id: ck3-a-inner
+        covers: [ag.norms-inner]
+        kind: multi
+        prompt: For which matrices $A$ is $\langle x, y\rangle = x^\top A y$ an inner product on $\mathbf{R}^2$? (Select all that apply.)
+        options:
+          - {id: m1, text: "$\\begin{bmatrix} 2 & 1 \\\\ 1 & 1 \\end{bmatrix}$"}
+          - {id: m2, text: "$\\begin{bmatrix} 1 & 2 \\\\ 2 & 1 \\end{bmatrix}$"}
+          - {id: m3, text: "$\\begin{bmatrix} 1 & 1 \\\\ 0 & 1 \\end{bmatrix}$"}
+          - {id: m4, text: "$\\begin{bmatrix} 3 & -1 \\\\ -1 & 1 \\end{bmatrix}$"}
+          - {id: m5, text: "$\\begin{bmatrix} 0 & 0 \\\\ 0 & 1 \\end{bmatrix}$"}
+        answer: [m1, m4]
+        hints:
+          - "Symmetric, and $x^\\top A x > 0$ for every $x \\ne 0$. Complete the square, or look for a vector that breaks it."
+        explanation: |
+          - **Yes:** symmetric, and $x^\top Ax = x_1^2 + (x_1 + x_2)^2 > 0$ for $x \ne 0$.
+          - **No:** $x = (1, -1)$ gives $1 - 4 + 1 = -2$.
+          - **No:** not symmetric, so $\langle x, y\rangle \ne \langle y, x\rangle$ in general.
+          - **Yes:** symmetric, and $x^\top Ax = 2x_1^2 + (x_1 - x_2)^2 > 0$ for $x \ne 0$.
+          - **No:** $x = (1, 0)$ gives $0$.
+      - id: ck3-a-gs
+        covers: [ag.projections, ag.orthogonality]
+        kind: mcq
+        prompt: |
+          Gram–Schmidt (in this order, then normalized) turns $b_1 = (2, 1, 2)$, $b_2 = (1, 1, 0)$ into an orthonormal basis $c_1, c_2$ of their span. What is $c_2$?
+        options:
+          - {id: right, text: "$\\tfrac13(1, 2, -2)$"}
+          - {id: b2, text: "$\\tfrac{1}{\\sqrt2}(1, 1, 0)$"}
+          - {id: sign, text: "$\\tfrac13(-1, -2, 2)$"}
+          - {id: nodiv, text: "$\\tfrac{1}{\\sqrt5}(-1, 0, -2)$"}
+        answer: right
+        hints:
+          - "$u_2 = b_2 - \\dfrac{\\langle b_2, b_1\\rangle}{\\langle b_1, b_1\\rangle}\\, b_1$, then divide by its length."
+        explanation: |
+          $u_2 = (1, 1, 0) - \tfrac39(2, 1, 2) = \tfrac13(1, 2, -2)$, which already has length $1$. $b_2$ itself isn't orthogonal to $b_1$. $\tfrac13(-1, -2, 2)$ is orthonormal
+          to $c_1$ too, but Gram–Schmidt's $u_2$ has a positive inner product with $b_2$. The last option divides by $\|b_1\| = 3$ instead of $\|b_1\|^2 = 9$; it isn't orthogonal to $b_1$.
+    retake_questions:
+      # ---- set B: same skills, fresh numbers
+      - id: ck3-b-angle
+        covers: [ag.norms-inner]
+        kind: numeric
+        prompt: |
+          Use the inner product $\langle x, y\rangle = x^\top \begin{bmatrix} 1 & -1 \\ -1 & 4 \end{bmatrix} y$ on $\mathbf{R}^2$. What is the angle between $x = (1, 0)$ and $y = (1, 1)$, in degrees?
+        answer: 90
+        tolerance: 0.5
+        hints:
+          - "$\\cos\\omega = \\dfrac{\\langle x, y\\rangle}{\\|x\\|\\,\\|y\\|}$, with every length measured by this inner product."
+        explanation: |
+          $\langle x, y\rangle = 1 - 1 = 0$, so they are orthogonal for this inner product: $90°$. With the dot product the angle would be $45°$.
+      - id: ck3-b-distance
+        covers: [ag.projections, ag.orthogonality]
+        kind: numeric
+        prompt: |
+          What is the distance from $x = (1, 2, -1)$ to the plane $U = \{x \in \mathbf{R}^3 : 2x_1 + x_2 - 2x_3 = 0\}$?
+        answer: 2
+        tolerance: 0.000001
+        hints:
+          - "$U^\\perp$ is spanned by the normal vector. The distance is the length of the part of $x$ in $U^\\perp$."
+        explanation: |
+          $U^\perp = \operatorname{span}[n]$ with $n = (2, 1, -2)$, $\|n\| = 3$. The distance is $|n^\top x| / \|n\| = |2 + 2 + 2| / 3 = 2$.
+      - id: ck3-b-rotate
+        covers: [ag.rotations]
+        kind: mcq
+        prompt: What is $R_1(90°)\,(1, 2, 3)$, the rotation by $90°$ about the $e_1$-axis?
+        options:
+          - {id: right, text: "$(1, -3, 2)$"}
+          - {id: clockwise, text: "$(1, 3, -2)$"}
+          - {id: axis2, text: "$(3, 2, -1)$"}
+          - {id: axis3, text: "$(-2, 1, 3)$"}
+        answer: right
+        hints:
+          - "About $e_1$, the turn carries $e_2$ toward $e_3$. Write down $R_1(90°)$ from its columns."
+        explanation: |
+          $R_1(90°) = \begin{bmatrix} 1 & 0 & 0 \\ 0 & 0 & -1 \\ 0 & 1 & 0 \end{bmatrix}$ sends $(x_1, x_2, x_3)$ to $(x_1, -x_3, x_2) = (1, -3, 2)$. $(1, 3, -2)$ turns the other way. The other
+          two rotate about $e_2$ and $e_3$.
+      - id: ck3-b-coords
+        covers: [ag.orthogonality]
+        kind: numeric
+        prompt: |
+          $b_1 = (1, 0, 1)$, $b_2 = (1, 1, -1)$, $b_3 = (-1, 2, 1)$ are pairwise orthogonal. Write $x = (2, 3, -1) = \alpha_1 b_1 + \alpha_2 b_2 + \alpha_3 b_3$. What is $\alpha_2$?
+        answer: 2
+        tolerance: 0.000001
+        hints:
+          - "Orthogonal, but not unit length: $\\alpha_i = \\langle x, b_i\\rangle / \\langle b_i, b_i\\rangle$."
+        explanation: |
+          $\alpha_2 = \dfrac{2 + 3 + 1}{3} = 2$. Similarly $\alpha_1 = 1/2$ and $\alpha_3 = 3/6 = 1/2$, and indeed $\tfrac12 b_1 + 2b_2 + \tfrac12 b_3 = (2, 3, -1)$. Forgetting the
+          denominator gives $6$.
+      - id: ck3-b-inner
+        covers: [ag.norms-inner]
+        kind: multi
+        prompt: For which matrices $A$ is $\langle x, y\rangle = x^\top A y$ an inner product on $\mathbf{R}^2$? (Select all that apply.)
+        options:
+          - {id: m1, text: "$\\begin{bmatrix} 1 & 1 \\\\ 1 & 2 \\end{bmatrix}$"}
+          - {id: m2, text: "$\\begin{bmatrix} 2 & 3 \\\\ 3 & 2 \\end{bmatrix}$"}
+          - {id: m3, text: "$\\begin{bmatrix} 2 & 1 \\\\ -1 & 2 \\end{bmatrix}$"}
+          - {id: m4, text: "$\\begin{bmatrix} 4 & 2 \\\\ 2 & 2 \\end{bmatrix}$"}
+          - {id: m5, text: "$\\begin{bmatrix} 1 & 0 \\\\ 0 & -1 \\end{bmatrix}$"}
+        answer: [m1, m4]
+        hints:
+          - "Symmetric, and $x^\\top A x > 0$ for every $x \\ne 0$. Complete the square, or look for a vector that breaks it."
+        explanation: |
+          - **Yes:** symmetric, and $x^\top Ax = (x_1 + x_2)^2 + x_2^2 > 0$ for $x \ne 0$.
+          - **No:** $x = (1, -1)$ gives $2 - 6 + 2 = -2$.
+          - **No:** not symmetric. ($x^\top Ax = 2x_1^2 + 2x_2^2$ is positive, but that isn't enough.)
+          - **Yes:** symmetric, and $x^\top Ax = 2x_1^2 + 2(x_1 + x_2)^2 > 0$ for $x \ne 0$.
+          - **No:** $x = (0, 1)$ gives $-1$.
+      - id: ck3-b-gs
+        covers: [ag.projections, ag.orthogonality]
+        kind: mcq
+        prompt: |
+          Gram–Schmidt (in this order, then normalized) turns $b_1 = (1, 2, 2)$, $b_2 = (0, 1, 1)$ into an orthonormal basis $c_1, c_2$ of their span. What is $c_2$?
+        options:
+          - {id: right, text: "$\\tfrac{1}{3\\sqrt2}(-4, 1, 1)$"}
+          - {id: b2, text: "$\\tfrac{1}{\\sqrt2}(0, 1, 1)$"}
+          - {id: sign, text: "$\\tfrac{1}{3\\sqrt2}(4, -1, -1)$"}
+          - {id: nodiv, text: "$\\tfrac{1}{\\sqrt{66}}(-4, -5, -5)$"}
+        answer: right
+        hints:
+          - "$u_2 = b_2 - \\dfrac{\\langle b_2, b_1\\rangle}{\\langle b_1, b_1\\rangle}\\, b_1$, then divide by its length."
+        explanation: |
+          $u_2 = (0, 1, 1) - \tfrac49(1, 2, 2) = \tfrac19(-4, 1, 1)$, and $\|(-4, 1, 1)\| = \sqrt{18} = 3\sqrt2$. $b_2$ itself isn't orthogonal to $b_1$. $\tfrac{1}{3\sqrt2}(4, -1, -1)$ is orthonormal
+          to $c_1$ too, but Gram–Schmidt's $u_2$ has a positive inner product with $b_2$. The last option divides by $\|b_1\| = 3$ instead of $\|b_1\|^2 = 9$; it isn't orthogonal to $b_1$.

@@ -435,3 +435,200 @@ def test_today_and_lessons_in_the_browser(tmp_path):
             assert b.js("document.querySelector('.map-node[data-id=\"la.ch2-lab\"] .map-badge').textContent") == "Lab"
         finally:
             b.close()
+
+
+# ---------------------------------------------------------------- Chapter 3 lab and checkpoint
+
+CH3 = ["ag.norms-inner", "ag.orthogonality", "ag.projections", "ag.rotations"]
+
+
+def test_chapter_3_shape():
+    lab, cp = B.topics["ag.ch3-lab"], B.topics["ag.ch3-checkpoint"]
+    assert lab.kind == "lab" and cp.kind == "checkpoint" and cp.delay_days == 3 and cp.retake_days == 2
+    ch3_lessons = sorted(t.id for t in B.topics.values() if t.chapter == 3 and t.kind == "lesson")
+    assert sorted(cp.requires) == ch3_lessons == sorted(CH3), "the checkpoint waits for every Chapter 3 lesson"
+    assert not any(r in ("ag.ch3-lab", "ag.ch3-checkpoint") for t in B.topics.values() for r in t.requires)
+    quiz = lesson("ag.ch3-checkpoint").exit_quiz()
+    for qs in (quiz.questions, quiz.retake_questions):
+        assert len(qs) == 6 and set().union(*(q.covers for q in qs)) == set(CH3), "each set touches every lesson"
+    for a, b in zip(quiz.questions, quiz.retake_questions):
+        assert a.covers == b.covers and a.kind == b.kind, "the two sets are parallel, problem by problem"
+        assert a.id.startswith("ck3-a-") and b.id.startswith("ck3-b-") and a.id[6:] == b.id[6:]
+    order = [q.covers[0] for q in quiz.questions]
+    assert order != sorted(order, key=CH3.index), "mixed, not in lesson order"
+
+
+def _angle(x, y, A):
+    x, y, A = (np.asarray(v, float) for v in (x, y, A))
+    return np.degrees(np.arccos(x @ A @ y / np.sqrt((x @ A @ x) * (y @ A @ y))))
+
+
+def _opts(qq, parse):
+    return {o.id: parse(o.text) for o in qq.options}
+
+
+def _vec(text):
+    import re
+    m = re.search(r"\(([-0-9., ]+)\)", text)
+    v = np.array([float(t) for t in m.group(1).split(",")])
+    if "\\tfrac13" in text:
+        v = v / 3
+    elif "3\\sqrt2" in text:
+        v = v / (3 * np.sqrt(2))
+    elif "\\sqrt{66}" in text:
+        v = v / np.sqrt(66)
+    elif "\\sqrt5" in text:
+        v = v / np.sqrt(5)
+    elif "\\sqrt2" in text:
+        v = v / np.sqrt(2)
+    return v
+
+
+def test_ch3_checkpoint_answer_keys():
+    Q = qmap("ag.ch3-checkpoint")
+    assert np.isclose(_angle([1, 0], [0, 1], [[2, 1], [1, 2]]), Q["ck3-a-angle"].answer)
+    assert np.isclose(_angle([1, 0], [1, 1], [[1, -1], [-1, 4]]), Q["ck3-b-angle"].answer) and np.isclose(_angle([1, 0], [1, 1], np.eye(2)), 45)
+    assert np.linalg.eigvalsh([[1, -1], [-1, 4]]).min() > 0 and np.linalg.eigvalsh([[2, 1], [1, 2]]).min() > 0
+    for qid, n, x in [("ck3-a-distance", [1, -2, 2], [3, 1, 4]), ("ck3-b-distance", [2, 1, -2], [1, 2, -1])]:
+        n, x = np.array(n, float), np.array(x, float)
+        Ub = np.linalg.svd(n[None])[2][1:].T                     # a basis of the plane, independent of the lesson's method
+        p = Ub @ np.linalg.lstsq(Ub, x, rcond=None)[0]
+        assert np.isclose(np.linalg.norm(x - p), Q[qid].answer)
+    R1 = np.array([[1, 0, 0], [0, 0, -1], [0, 1, 0]]); R2 = np.array([[0, 0, 1], [0, 1, 0], [-1, 0, 0]]); R3 = np.array([[0, -1, 0], [1, 0, 0], [0, 0, 1]])
+    v = np.array([1, 2, 3])
+    for qid, R in [("ck3-a-rotate", R2), ("ck3-b-rotate", R1)]:
+        hits = {k for k, w in _opts(Q[qid], _vec).items() if np.allclose(w, R @ v)}
+        assert hits == {Q[qid].answer}
+    assert np.allclose(_vec("$(-3, 2, 1)$"), R2.T @ v) and np.allclose(_vec("$(1, 3, -2)$"), R1.T @ v)
+    assert np.allclose(R1 @ v, [1, -3, 2]) and np.allclose(R3 @ v, [-2, 1, 3])
+    for qid, Bm, x, k in [("ck3-a-coords", [[1, 1, 1], [1, -1, 0], [1, 1, -2]], [2, 0, 4], 2),
+                          ("ck3-b-coords", [[1, 0, 1], [1, 1, -1], [-1, 2, 1]], [2, 3, -1], 1)]:
+        Bm = np.array(Bm, float).T
+        G = Bm.T @ Bm
+        assert np.allclose(G, np.diag(np.diag(G))), "pairwise orthogonal"
+        assert np.isclose(np.linalg.solve(Bm, x)[k], Q[qid].answer)
+    pd = lambda M: np.allclose(M, M.T) and np.linalg.eigvalsh(M).min() > 0
+    for qid in ("ck3-a-inner", "ck3-b-inner"):
+        mats = {o.id: np.array([[float(t) for t in row.split("&")] for row in
+                                o.text.split("bmatrix}")[1].rsplit("\\end", 1)[0].split("\\\\")]) for o in Q[qid].options}
+        assert {k for k, M in mats.items() if pd(M)} == set(Q[qid].answer)
+    for qid, b1, b2 in [("ck3-a-gs", [2, 1, 2], [1, 1, 0]), ("ck3-b-gs", [1, 2, 2], [0, 1, 1])]:
+        b1, b2 = np.array(b1, float), np.array(b2, float)
+        u = b2 - (b2 @ b1) / (b1 @ b1) * b1
+        c2 = u / np.linalg.norm(u)
+        opts = _opts(Q[qid], _vec)
+        assert {k for k, w in opts.items() if np.allclose(w, c2)} == {Q[qid].answer}
+        assert all(np.isclose(np.linalg.norm(w), 1) for w in opts.values()), "every option is a unit vector"
+        w = b2 - (b2 @ b1) / np.linalg.norm(b1) * b1
+        assert np.allclose(opts["nodiv"], w / np.linalg.norm(w)) and np.allclose(opts["sign"], -c2)
+
+
+def test_ch3_lab_answer_keys():
+    from studyengine.content import iter_questions
+    Q = {qq.id: qq for qq in iter_questions(lesson("ag.ch3-lab"))}
+    fit = lambda t, y: np.linalg.lstsq(np.c_[np.ones(len(t)), t], np.asarray(y, float), rcond=None)[0]
+    assert np.allclose(fit([0, 1, 2], [1, 2, 4]), [5 / 6, 1.5])
+    assert np.isclose(fit([0, 1, 2, 3], [1, 1, 2, 4])[1], Q["lab3-slope"].answer)
+    assert np.isclose(fit([0, 1, 2], [2, 1, 3])[1], Q["lab3-exit-slope"].answer)
+    rng = np.random.default_rng(4)
+    for _ in range(20):                                       # the residual facts, on random data
+        t, y = rng.normal(size=8), rng.normal(size=8)
+        X = np.c_[np.ones(8), t]
+        w = fit(t, y); r = y - X @ w
+        assert abs(r.sum()) < 1e-9 and np.allclose(X.T @ r, 0) and np.any(np.abs(r) > 1e-6)
+        X2 = np.c_[X, t ** 2]
+        r2 = y - X2 @ np.linalg.lstsq(X2, y, rcond=None)[0]
+        assert r2 @ r2 <= r @ r + 1e-12
+    assert set(Q["lab3-residual"].answer) == {"sum", "orth", "more"} and Q["lab3-pre"].answer == "zero"
+    P = np.array([[-3, -1], [-1, -1], [1, 0], [3, 2.]])
+    assert np.allclose(P.sum(0), 0) and np.sum(P * P) == 26
+    lost = lambda deg: np.sum(P * P) - np.sum((P @ [np.cos(np.radians(deg)), np.sin(np.radians(deg))]) ** 2)
+    choices = {"a0": 0, "a30": 30, "a45": 45, "a90": 90}
+    assert min(choices, key=lambda k: lost(choices[k])) == Q["lab3-best-angle"].answer
+    assert np.allclose([lost(0), lost(30), lost(45), lost(90)], [6, 0.8397, 3, 20], atol=1e-3)
+    best = min(np.arange(0, 180, 0.01), key=lost)
+    assert abs(best - 27.5) < 0.05 and abs(lost(best) - 0.79) < 0.01
+    lam = P @ np.array([1, 1]) / np.sqrt(2)
+    assert np.allclose(lam, np.array([-4, -2, 1, 5]) / np.sqrt(2)) and np.isclose(26 - lam @ lam, Q["lab3-lost"].answer)
+    # regression line and compression line differ for these points
+    w = fit(P[:, 0], P[:, 1])
+    assert abs(np.degrees(np.arctan(w[1])) - best) > 0.5          # 26.57° vs 27.50°
+    assert 20 - (4 + 9 + 1) == Q["lab3-exit-lost"].answer
+    cos = lambda x, y: np.dot(x, y) / np.linalg.norm(x) / np.linalg.norm(y)
+    q = np.array([1, 1.]); items = {"a": [3, 3.], "b": [1, 0.], "c": [0, 2.]}
+    cs = {k: cos(q, v) for k, v in items.items()}; ds = {k: np.linalg.norm(q - v) for k, v in items.items()}
+    assert max(cs, key=cs.get) == "a" and min(ds, key=ds.get) == "b" and q @ items["c"] != 0
+    un = {k: np.array(v) / np.linalg.norm(v) for k, v in items.items()}
+    assert min(un, key=lambda k: np.linalg.norm(q / np.linalg.norm(q) - un[k])) == "a"
+    assert set(Q["lab3-similar"].answer) == {"cos-a", "dist-b", "unit"}
+    assert np.isclose(cos([1, 2, 2], [2, 2, 1]), Q["lab3-exit-cos"].answer, atol=1e-4)
+    assert np.isclose(2 - 2 * 0.8, Q["lab3-exit-unit"].answer) and np.isclose(cos([2, 1, 0], [4, 2, 0]), 1)
+    assert set(Q["lab3-exit-facts"].answer) == {"more", "spread"}
+
+
+MISTAKES3 = {
+    "design matrix without the ones column": ("    return np.column_stack([t ** k for k in range(degree + 1)])",
+                                              "    return np.column_stack([t ** k for k in range(1, degree + 2)])"),
+    "fit drops the extra equations": ("    return np.linalg.solve(X.T @ X, X.T @ np.asarray(y, dtype=float))",
+                                      "    k = X.shape[1]\n    return np.linalg.solve(X[:k], np.asarray(y, dtype=float)[:k])"),
+    "compress without normalizing b": ("    b = b / np.linalg.norm(b)\n", ""),
+    "error returns the kept part": ("    return float(np.sum((np.asarray(X, dtype=float) - rec) ** 2))", "    return float(np.sum(rec ** 2))"),
+    "best direction is the worst one": ("    phi = 0.5 * np.arctan2(2 * S[0, 1], S[0, 0] - S[1, 1])", "    phi = 0.5 * np.arctan2(2 * S[0, 1], S[1, 1] - S[0, 0])"),
+    "best direction without halving": ("    phi = 0.5 * np.arctan2(2 * S[0, 1], S[0, 0] - S[1, 1])", "    phi = np.arctan2(2 * S[0, 1], S[0, 0] - S[1, 1])"),
+    "best direction by the mean": ("    S = X.T @ X\n", "    m = X.mean(axis=0)\n    return m / np.linalg.norm(m)\n    S = X.T @ X\n"),
+    "cosine without norms": ("    return float(x @ y / (np.linalg.norm(x) * np.linalg.norm(y)))", "    return float(x @ y)"),
+    "most similar by distance": ("    return int(np.argmax([cosine_similarity(q, d) for d in D]))",
+                                 "    return int(np.argmin([np.linalg.norm(np.asarray(q) - d) for d in D]))"),
+    "most similar by |cosine|": ("    return int(np.argmax([cosine_similarity(q, d) for d in D]))",
+                                 "    return int(np.argmax([abs(cosine_similarity(q, d)) for d in D]))"),
+}
+
+
+@pytest.mark.parametrize("label", MISTAKES3)
+def test_ag05_rejects_mistake(tmp_path, label):
+    ref = (EXDIR / "ag05-ml-geometry" / "solution_reference.py").read_text()
+    old, new = MISTAKES3[label]
+    assert ref.count(old) == 1, label
+    (tmp_path / "solution.py").write_text(ref.replace(old, new))
+    assert not ex.run(B.exercises["ag05-ml-geometry"], tmp_path).all_passed, f"tests accepted a wrong solution ({label})"
+
+
+def test_ag05_reference_starter_and_example(tmp_path):
+    d, e = EXDIR / "ag05-ml-geometry", B.exercises["ag05-ml-geometry"]
+    for name, ok in [("solution_reference.py", True), ("starter.py", False)]:
+        w = tmp_path / name
+        w.mkdir()
+        (w / "solution.py").write_text((d / name).read_text())
+        r = ex.run(e, w)
+        assert r.all_passed == ok and (ok or r.passed == 0)
+    w = tmp_path / "ex"
+    w.mkdir()
+    (w / "solution.py").write_text((d / "solution_reference.py").read_text())
+    (w / "example.py").write_text(yaml.safe_load((d / "exercise.yaml").read_text())["playground"])
+    out = subprocess.run([sys.executable, "example.py"], cwd=w, capture_output=True, text=True, check=True).stdout
+    for s in ["line: [0.5 1. ]  residual sum: 0.0", "degree 1 training error: 1.0", "error at 45 deg: 3.0",
+              "best direction (deg): 27.5  error: 0.7934", "cos((1,2,2), (2,2,1)) = 0.888889", "most similar to (1, 1): 1"]:
+        assert s in out, (s, out)
+
+
+@pytest.mark.skipif(CHROME is None, reason="needs Chrome")
+def test_compress2_widget(tmp_path):
+    out = build(REPO, tmp_path / "dist", [MML])
+    with StaticServer(out) as srv:
+        b = Browser(srv.url + "/t")
+        try:
+            def mount(params):
+                return b.js(f"""(async () => {{ const w = await import('/static/widgets.js'); document.body.innerHTML = '';
+                    const d = document.createElement('div'); document.body.append(d);
+                    w.mountWidget(d, 'compress2', {json.dumps(params)}); const r = d.querySelector('.readout');
+                    return {{ ...r.dataset, text: r.textContent }}; }})()""")
+            pts = [[-3, -1], [-1, -1], [1, 0], [3, 2]]
+            for ang, lost in [(0, "6"), (30, "0.84"), (45, "3"), (90, "20"), (27, "0.8")]:
+                r = mount({"points": pts, "angle": ang})
+                assert r["lost"] == lost and float(r["kept"]) + float(r["lost"]) == pytest.approx(26, abs=0.011), (ang, r)
+            assert "Total Σ‖xᵢ‖² = 26" in r["text"]
+            r = b.js("""(() => { const s = document.querySelector('.widget input[type=range]'); s.value = '28'; s.dispatchEvent(new Event('input'));
+                const r = document.querySelector('.readout'); return [r.dataset.angle, r.dataset.lost]; })()""")
+            assert r == ["28", "0.8"], r
+        finally:
+            b.close()

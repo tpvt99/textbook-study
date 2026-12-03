@@ -1,0 +1,284 @@
+topic: ag.ch3-lab
+title: "Lab: regression, compression and similarity"
+minutes: 60
+objectives:
+  - Fit a line or polynomial by least squares, and read the fit as a projection of the data onto the column space.
+  - Use the orthogonal residual to explain why residuals sum to zero and why adding a feature never makes the training fit worse.
+  - Compress data by projecting it onto a line, and use Pythagoras to trade the kept part against the reconstruction error.
+  - Compare feature vectors by cosine similarity, and know when it agrees with Euclidean distance.
+
+steps:
+  # ------------------------------------------------------------------ 1. guess first
+  - id: pre
+    type: prequestion
+    title: Before we start, a guess
+    question:
+      id: lab3-pre
+      kind: mcq
+      prompt: |
+        You fit a line $y \approx w_0 + w_1 t$ to some data points by least squares. The residuals are the vertical gaps $y_i - (w_0 + w_1 t_i)$.
+        What is their sum?
+      options:
+        - {id: zero, text: "Always exactly $0$."}
+        - {id: small, text: "As small as possible, but usually not $0$."}
+        - {id: depends, text: "It depends on the data: positive, negative or zero."}
+      answer: zero
+      hints:
+        - "The residual vector is orthogonal to every column of the matrix you fit with. One of those columns is $(1, 1, \\dots, 1)$."
+      explanation: |
+        Always $0$. The least-squares residual is orthogonal to every column of $X$, and the intercept's column is $(1, \dots, 1)$. Orthogonal to it
+        means $\sum_i r_i = 0$. The first part of this lab shows where that comes from.
+
+  # ------------------------------------------------------------------ 2. regression
+  - id: regression
+    type: read
+    title: "Part 1: least squares is a projection"
+    pages: [88, 88]
+    notes:
+      - "Data in, column space out: the fitted values $X\\hat w$ are the projection of $y$ onto the span of the feature columns."
+      - "Residual $\\perp$ every column. With an intercept column of ones, the residuals sum to $0$."
+    body: |
+      You have $N$ data points $(t_i, y_i)$ and want $y \approx w_0 + w_1 t$. Stack one equation per point:
+
+      $$X w \approx y, \qquad X = \begin{bmatrix} 1 & t_1 \\ \vdots & \vdots \\ 1 & t_N \end{bmatrix}, \qquad w = \begin{bmatrix} w_0 \\ w_1 \end{bmatrix} .$$
+
+      With more points than weights, $y$ is usually not in the column space of $X$, so there is no exact solution. **Least squares** chooses the
+      $w$ that makes $\|Xw - y\|^2 = \sum_i (y_i - w_0 - w_1 t_i)^2$ as small as possible. That asks for the point $Xw$ of the column space closest to $y$,
+      which is the orthogonal projection of $y$. So the projection lesson already has the answer: solve the normal equation
+
+      $$X^\top X\, \hat w = X^\top y .$$
+
+      Two consequences of the orthogonal residual $r = y - X\hat w$:
+
+      - $r$ is orthogonal to each column of $X$. The first column is all ones, so $\sum_i r_i = 0$: the fitted line passes through the average
+        point $(\bar t, \bar y)$. The second column gives $\sum_i t_i r_i = 0$.
+      - **More features never hurt the training fit.** Adding a column (say $t^2$, for a parabola) makes the column space bigger. The closest point in a
+        bigger subspace is at least as close, so the training error can only go down or stay the same. Whether the model then
+        predicts *new* data better is another question, which Chapter 9 takes up.
+
+      Any model that is linear in its weights fits this picture: the columns can be $1, t, t^2, \sin t$ or any other features of the input.
+
+  - id: regression-worked
+    type: worked_example
+    title: "Worked example: a line through three points"
+    problem: Fit $y \approx w_0 + w_1 t$ to the points $(0, 1)$, $(1, 2)$, $(2, 4)$ by least squares.
+    lines:
+      - text: "$X = \\begin{bmatrix} 1 & 0 \\\\ 1 & 1 \\\\ 1 & 2 \\end{bmatrix}$, $y = (1, 2, 4)$, so $X^\\top X = \\begin{bmatrix} 3 & 3 \\\\ 3 & 5 \\end{bmatrix}$ and $X^\\top y = (7, 10)$."
+      - text: "Subtract the first equation from the second: $2w_1 = 3$, so $w_1 = 1.5$, and then $3w_0 = 7 - 4.5$ gives $w_0 = \\tfrac56$."
+      - text: "Fitted values $X\\hat w = \\left(\\tfrac56, \\tfrac73, \\tfrac{23}{6}\\right)$, residual $r = \\left(\\tfrac16, -\\tfrac13, \\tfrac16\\right)$."
+      - text: "Check: $\\sum_i r_i = \\tfrac16 - \\tfrac13 + \\tfrac16 = 0$ and $\\sum_i t_i r_i = 0 - \\tfrac13 + \\tfrac13 = 0$. The residual is orthogonal to both columns. ∎"
+        why: The three points aren't on one line. Which entry of $r$ shows the middle point lies below the fitted line?
+
+  - id: regression-slope
+    type: question
+    title: Your turn
+    question:
+      id: lab3-slope
+      kind: numeric
+      prompt: Fit $y \approx w_0 + w_1 t$ to the points $(0, 1)$, $(1, 1)$, $(2, 2)$, $(3, 4)$ by least squares. What is the slope $w_1$?
+      answer: 1
+      tolerance: 0.000001
+      hints:
+        - "$X^\\top X = \\begin{bmatrix} 4 & 6 \\\\ 6 & 14 \\end{bmatrix}$. Compute $X^\\top y$ and solve the $2 \\times 2$ system."
+      explanation: |
+        $X^\top y = (8, 17)$. Solving $4w_0 + 6w_1 = 8$ and $6w_0 + 14w_1 = 17$ gives $w = (0.5, 1)$, so the line is $y = 0.5 + t$. The residual
+        $(0.5, -0.5, -0.5, 0.5)$ sums to $0$, and $\sum_i t_i r_i = 0 - 0.5 - 1 + 1.5 = 0$.
+
+  - id: residual-facts
+    type: question
+    title: What the residual knows
+    question:
+      id: lab3-residual
+      kind: multi
+      prompt: A model is fit by least squares with a design matrix $X$ whose first column is all ones. Which statements are true? (Select all that apply.)
+      options:
+        - {id: sum, text: "The residuals sum to $0$."}
+        - {id: orth, text: "The residual vector is orthogonal to every column of $X$."}
+        - {id: each, text: "Every residual is $0$."}
+        - {id: more, text: "Adding another feature column can't increase $\\|y - X\\hat w\\|$ on the training data."}
+        - {id: weights, text: "The residual vector is orthogonal to the weight vector $\\hat w$."}
+      answer: [sum, orth, more]
+      hints:
+        - "Which space is the residual orthogonal to: the column space of $X$ (in $\\mathbf{R}^N$), or something in weight space?"
+      explanation: |
+        - **True:** it is orthogonal to the column of ones.
+        - **True:** this is the normal equation, $X^\top(y - X\hat w) = 0$.
+        - **False:** only if $y$ is in the column space, which is the case of an exact fit.
+        - **True:** a bigger column space contains the old closest point, so the new closest point is at least as close.
+        - **False:** the residual lives in $\mathbf{R}^N$ (one entry per data point) and $\hat w$ in weight space; they usually don't even have the same length.
+
+  # ------------------------------------------------------------------ 3. compression
+  - id: compression
+    type: read
+    title: "Part 2: compressing data onto a line"
+    pages: [81, 82]
+    notes:
+      - "One number per point: the code $\\lambda_i = b^\\top x_i$. Reconstruction: $\\lambda_i b$."
+      - "Pythagoras: total $=$ kept $+$ lost. Minimizing the error is the same as maximizing $\\sum_i \\lambda_i^2$."
+    body: |
+      Now the data are points $x_1, \dots, x_N \in \mathbf{R}^2$, centered so that their average is $0$. To **compress** them, keep one number per point
+      instead of two: choose a unit vector $b$, and store the **code** $\lambda_i = b^\top x_i$ of each point. The **reconstruction** is $\lambda_i b$, the projection of
+      $x_i$ onto the line spanned by $b$. The **reconstruction error** is $\sum_i \|x_i - \lambda_i b\|^2$ (the book's projection error, summed over the data).
+
+      Which direction loses least? The residual $x_i - \lambda_i b$ is orthogonal to $\lambda_i b$, so Pythagoras gives, for every point and for the sum,
+
+      $$\underbrace{\sum_i \|x_i\|^2}_{\text{total, fixed}} = \underbrace{\sum_i \lambda_i^2}_{\text{kept}} + \underbrace{\sum_i \|x_i - \lambda_i b\|^2}_{\text{lost}} .$$
+
+      The total doesn't depend on $b$. So the direction with the **smallest error** is the direction with the **largest kept part**, where the data
+      spread out the most. This is principal component analysis in its simplest form. Chapter 10 finds that direction exactly, with tools from
+      Chapter 4.
+
+      Note that this is not the least-squares line of Part 1. Regression measures **vertical** gaps, because $y$ is the thing to predict. Compression
+      measures **perpendicular** gaps, because all coordinates count the same.
+
+  - id: compress-widget
+    type: widget
+    title: Find the best direction
+    widget: compress2
+    params: {points: [[-3, -1], [-1, -1], [1, 0], [3, 2]], angle: 0}
+    task: |
+      The four points are centered. The slider turns the direction $b$; each point is projected onto the line (the dashed segments are what's lost).
+      The readout splits the fixed total $\sum_i \|x_i\|^2 = 26$ into the kept and lost parts. Turn the slider and find where the lost part is smallest.
+    question:
+      id: lab3-best-angle
+      kind: mcq
+      prompt: Of these directions, measured counterclockwise from the $x_1$-axis, which has the smallest reconstruction error for these four points?
+      options:
+        - {id: a0, text: "$0°$"}
+        - {id: a30, text: "$30°$"}
+        - {id: a45, text: "$45°$"}
+        - {id: a90, text: "$90°$"}
+      answer: a30
+      hints:
+        - "Use the widget, or compute $\\sum_i (b^\\top x_i)^2$ for each direction: the largest kept part has the smallest error."
+      explanation: |
+        The lost parts are about $6$, $0.84$, $3$ and $20$. The best direction of all is near $27.5°$, with an error of about $0.79$. $90°$ is the worst
+        here: it keeps only the second coordinates, which vary little.
+
+  - id: pythagoras
+    type: question
+    title: Kept plus lost
+    question:
+      id: lab3-lost
+      kind: numeric
+      prompt: |
+        For the same four points, $\sum_i \|x_i\|^2 = 26$. With $b = \tfrac{1}{\sqrt2}(1, 1)$ the codes are $\lambda = \tfrac{1}{\sqrt2}(-4, -2, 1, 5)$. What is the reconstruction error $\sum_i \|x_i - \lambda_i b\|^2$?
+      answer: 3
+      tolerance: 0.000001
+      hints:
+        - "You don't need the reconstructions. Kept part: $\\sum_i \\lambda_i^2$. Then subtract."
+      explanation: |
+        $\sum_i \lambda_i^2 = \tfrac12(16 + 4 + 1 + 25) = 23$, so the error is $26 - 23 = 3$.
+
+  # ------------------------------------------------------------------ 4. similarity
+  - id: similarity
+    type: read
+    title: "Part 3: cosine similarity"
+    pages: [76, 77]
+    notes:
+      - "Cosine similarity $= \\cos\\omega = \\dfrac{x^\\top y}{\\|x\\|\\,\\|y\\|}$: direction only, length ignored."
+      - "For unit vectors: $\\|x - y\\|^2 = 2 - 2\\cos\\omega$. Nearest by distance = most similar by cosine."
+    body: |
+      Search engines, recommender systems and language models describe items by feature vectors (embeddings) and compare them by the
+      **angle** between them, using the cosine from the lesson on angles:
+
+      $$\operatorname{sim}(x, y) = \cos\omega = \frac{x^\top y}{\|x\|\,\|y\|} \in [-1, 1].$$
+
+      It ignores length. A document described by word counts $(2, 1, 0)$ and the same document pasted twice, $(4, 2, 0)$, have similarity $1$: same
+      direction, same topic. Their Euclidean distance, $\sqrt5$, is not $0$.
+
+      **When the two agree.** If both vectors have length $1$, expanding the norm gives
+
+      $$\|x - y\|^2 = \|x\|^2 - 2x^\top y + \|y\|^2 = 2 - 2\cos\omega .$$
+
+      So after normalizing every vector, the nearest neighbor by distance is exactly the most similar by cosine. That's why embeddings are often
+      normalized before they are stored.
+
+  - id: similarity-q
+    type: question
+    title: Similar or near?
+    question:
+      id: lab3-similar
+      kind: multi
+      prompt: |
+        A query $q = (1, 1)$ and three items $a = (3, 3)$, $b = (1, 0)$, $c = (0, 2)$. Which statements are true? (Select all that apply.)
+      options:
+        - {id: cos-a, text: "$a$ is the most similar to $q$ by cosine."}
+        - {id: dist-b, text: "$b$ is the nearest to $q$ by Euclidean distance."}
+        - {id: same, text: "Cosine and distance always rank items the same way."}
+        - {id: unit, text: "After scaling $q, a, b, c$ to length $1$, the nearest item by distance is the most similar by cosine."}
+        - {id: orth-c, text: "$c$ is orthogonal to $q$."}
+      answer: [cos-a, dist-b, unit]
+      hints:
+        - "Compute the three cosines and the three distances."
+      explanation: |
+        The cosines are $1$, $\tfrac{1}{\sqrt2}$ and $\tfrac{1}{\sqrt2}$. The distances are $2\sqrt2 \approx 2.83$, $1$ and $\sqrt2$.
+        - **True:** $a$ points the same way as $q$.
+        - **True:** distance $1$.
+        - **False:** this example has them disagree: $a$ wins by cosine, $b$ by distance.
+        - **True:** $\|x - y\|^2 = 2 - 2\cos\omega$ for unit vectors.
+        - **False:** $q^\top c = 2 \ne 0$. The angle is $45°$.
+
+  # ------------------------------------------------------------------ 5. code
+  - id: code
+    type: code
+    title: "Code it: regression, compression and similarity"
+    exercise: ag05-ml-geometry
+    intro: |
+      Fit polynomials by least squares, compress 2D data onto its best line and measure what is lost, and rank items by cosine similarity.
+
+  # ------------------------------------------------------------------ 6. exit quiz
+  - id: exit
+    type: exit_quiz
+    title: Exit quiz
+    questions:
+      - id: lab3-exit-slope
+        kind: numeric
+        prompt: Fit $y \approx w_0 + w_1 t$ to the points $(0, 2)$, $(1, 1)$, $(2, 3)$ by least squares. What is the slope $w_1$?
+        answer: 0.5
+        tolerance: 0.000001
+        hints:
+          - "$X^\\top X = \\begin{bmatrix} 3 & 3 \\\\ 3 & 5 \\end{bmatrix}$ and $X^\\top y = (6, 7)$."
+        explanation: |
+          $3w_0 + 3w_1 = 6$ and $3w_0 + 5w_1 = 7$ give $w_1 = 0.5$ and $w_0 = 1.5$. The residual $(0.5, -1, 0.5)$ sums to $0$.
+      - id: lab3-exit-lost
+        kind: numeric
+        prompt: |
+          Three centered points have $\sum_i \|x_i\|^2 = 20$. Projected onto a unit vector $b$, their codes are $2$, $-3$ and $1$. What is the reconstruction error?
+        answer: 6
+        tolerance: 0.000001
+        hints:
+          - "Total $=$ kept $+$ lost."
+        explanation: Kept $= 4 + 9 + 1 = 14$, so the error is $20 - 14 = 6$.
+      - id: lab3-exit-cos
+        kind: numeric
+        prompt: What is the cosine similarity of $(1, 2, 2)$ and $(2, 2, 1)$? (Three decimals.)
+        answer: 0.8889
+        tolerance: 0.001
+        hints:
+          - "Both vectors have length $3$."
+        explanation: $\dfrac{2 + 4 + 2}{3 \cdot 3} = \tfrac89 \approx 0.889$.
+      - id: lab3-exit-unit
+        kind: numeric
+        prompt: Two unit vectors have cosine similarity $0.8$. What is $\|x - y\|^2$?
+        answer: 0.4
+        tolerance: 0.000001
+        hints:
+          - "Expand $\\|x - y\\|^2$ with $\\|x\\| = \\|y\\| = 1$."
+        explanation: $\|x - y\|^2 = 2 - 2 \cdot 0.8 = 0.4$.
+      - id: lab3-exit-facts
+        kind: multi
+        prompt: Which statements are true? (Select all that apply.)
+        options:
+          - {id: more, text: "Adding a feature column never makes the least-squares training error larger."}
+          - {id: scale, text: "Multiplying a vector by $3$ changes its cosine similarity to other vectors."}
+          - {id: spread, text: "The best line for compressing centered data is the direction where $\\sum_i (b^\\top x_i)^2$ is largest."}
+          - {id: same, text: "For 2D data, the least-squares regression line and the best compression line are always the same."}
+        answer: [more, spread]
+        hints:
+          - "Which gaps does each one measure?"
+        explanation: |
+          - **True:** the column space only grows.
+          - **False:** cosine ignores length; $\cos\omega$ is the same for $3x$ and $x$.
+          - **True:** kept $+$ lost is fixed, so the largest kept part has the smallest error.
+          - **False:** regression minimizes vertical gaps, compression perpendicular ones. They agree only in special cases.

@@ -32,6 +32,13 @@ topics:
      summary: "Projecting onto lines and subspaces; Gram-Schmidt; projections onto affine spaces."}
   - {id: ag.rotations, title: "Rotations", chapter: 3, sections: ["3.9"], pages: [91, 94], requires: [ag.orthogonality],
      summary: "Rotations in two and more dimensions and their properties."}
+  - {id: ag.ch3-lab, title: "Lab: regression, compression and similarity", chapter: 3, sections: ["3.4", "3.8"], pages: [76, 90],
+     kind: lab, requires: [ag.projections],
+     summary: "Least-squares regression as a projection, compressing data by projecting it onto a line, and cosine similarity between feature vectors."}
+  - {id: ag.ch3-checkpoint, title: "Chapter 3 checkpoint", chapter: 3, sections: ["3.1–3.9"], pages: [71, 94],
+     kind: checkpoint, delay_days: 3, retake_days: 2,
+     requires: [ag.norms-inner, ag.orthogonality, ag.projections, ag.rotations],
+     summary: "Six mixed problems from the whole chapter, by hand and without labels. It opens 3 days after you finish Chapter 3: the gap is what makes it work."}
   # ---------------------------------------------------------------- Chapter 4: Matrix Decompositions
   - {id: md.det-trace, title: "Determinant and trace", chapter: 4, sections: ["4.1"], pages: [99, 105], requires: [la.solving],
      summary: "Determinants, their geometric meaning and rules; the trace."}

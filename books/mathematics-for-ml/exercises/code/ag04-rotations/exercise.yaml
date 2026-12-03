@@ -1,0 +1,17 @@
+topic: ag.rotations
+title: Rotation matrices
+playground: |
+  import numpy as np
+  from solution import rot2, rot3, givens, is_rotation2, angle_of, givens_zero
+
+  print("R(60 deg) (2, 2) =", np.round(rot2(np.radians(60)) @ [2.0, 2.0], 6))               # (1 - sqrt3, 1 + sqrt3)
+  print("R(-90 deg) (3, 4) =", np.round(rot2(-np.pi / 2) @ [3.0, 4.0], 6) + 0.0)            # (4, -3)
+  print("R2(90 deg) e3 =", np.round(rot3(2, np.pi / 2) @ [0.0, 0.0, 1.0], 6) + 0.0)          # e1
+  x = np.array([1.0, 0.0, 2.0])
+  print("e3 then e1:", np.round(rot3(1, np.pi / 2) @ rot3(3, np.pi / 2) @ x, 6) + 0.0,
+        " e1 then e3:", np.round(rot3(3, np.pi / 2) @ rot3(1, np.pi / 2) @ x, 6) + 0.0)     # (0, -2, 1) vs (2, 1, 0)
+  print("R_13(90 deg) (1, 2, 3, 4) =", np.round(givens(4, 0, 2, np.pi / 2) @ [1.0, 2.0, 3.0, 4.0], 6) + 0.0)   # (-3, 2, 1, 4)
+  print("rotations?", is_rotation2([[0.6, -0.8], [0.8, 0.6]]), is_rotation2([[1.0, 0.0], [0.0, -1.0]]))     # True False
+  print("angle of [[0.6, -0.8], [0.8, 0.6]]:", round(np.degrees(angle_of([[0.6, -0.8], [0.8, 0.6]])), 4))  # 53.1301
+  t = givens_zero([3.0, 1.0, 4.0], 0, 2)
+  print("zero entry 3 of (3, 1, 4):", np.round(givens(3, 0, 2, t) @ [3.0, 1.0, 4.0], 6) + 0.0)   # (5, 1, 0)
