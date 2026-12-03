@@ -1,0 +1,19 @@
+topic: md.svd
+title: The singular value decomposition
+playground: |
+  import numpy as np
+  from solution import complete_basis, svd, rank, kernel_basis, lstsq
+
+  A = np.array([[1.0, 1.0], [0.0, 1.0], [1.0, 0.0]])
+  U, s, Vt = svd(A)
+  print("singular values:", np.round(s, 4))                                   # [1.7321 1.]
+  S = np.zeros(A.shape); S[:len(s), :len(s)] = np.diag(s)
+  print("U S V^T == A?", np.allclose(U @ S @ Vt, A), " U orthogonal?", np.allclose(U.T @ U, np.eye(3)))
+  print("faded example:", np.round(svd([[3, 0], [4, 5]])[1] ** 2, 6))         # [45. 5.]
+  print("ratings:", np.round(svd([[5, 4, 0], [4, 5, 1], [0, 1, 4], [0, 0, 5]])[1], 4))   # [9.1408 6.3446 1.092]
+  B = np.array([[1.0, 0.0, 1.0], [-2.0, 1.0, 0.0]])
+  print("rank:", rank(B), " kernel:", np.round(np.abs(kernel_basis(B).ravel()), 4))        # 2 [0.4082 0.8165 0.4082]
+  print("rank of a rank-1 matrix:", rank(np.outer([1, 2, 3], [4, 5])))                    # 1
+  t = np.array([0.0, 1.0, 2.0]); y = np.array([1.0, 2.0, 4.0])
+  print("line fit:", np.round(lstsq(np.column_stack([np.ones(3), t]), y), 4))             # [0.8333 1.5]
+  print("completed basis:\n", np.round(complete_basis(np.array([[0.6], [0.8], [0.0]])), 4))

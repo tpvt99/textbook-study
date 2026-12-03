@@ -1883,3 +1883,184 @@ def test_eigdecomp2_widget(tmp_path):
             assert r == ["sym", "2", "4,2", False], r
         finally:
             b.close()
+
+
+# ---------------------------------------------------------------- md.svd
+
+def test_sv_answer_keys():
+    sv = lambda M: np.linalg.svd(np.asarray(M, float), compute_uv=False)
+    rng = np.random.default_rng(14)
+    assert np.allclose(sv([[3, 0], [0, -2]]), [3, 2]) and q("sv-pre-axes").answer == "abs"
+    # shapes question
+    A = rng.normal(size=(5, 2)) @ rng.normal(size=(2, 3))
+    U, s, Vt = np.linalg.svd(A)
+    assert U.shape == (5, 5) and Vt.shape == (3, 3) and np.sum(s > 1e-10) == 2 and (s >= 0).all()
+    assert set(q("sv-shape").answer) == {"u", "v", "two"}
+    # widget question
+    W = np.array([[2, -1], [1, 2]], float)
+    assert np.allclose(W.T @ W, 5 * np.eye(2)) and np.allclose(sv(W), [np.sqrt(5)] * 2)
+    wo = {"right": [5 ** .5] * 2, "entries": [2, 1], "ata": [5, 5], "rank": [5 ** .5, 0]}
+    assert {k for k, v in wo.items() if np.allclose(sv(W), v)} == {q("sv-widget-circle").answer}
+    # worked example
+    A = np.array([[1, 1], [0, 1], [1, 0]], float)
+    v1, v2 = np.array([1, 1]) / np.sqrt(2), np.array([1, -1]) / np.sqrt(2)
+    assert np.allclose(A.T @ A, [[2, 1], [1, 2]]) and np.allclose(A.T @ A @ v1, 3 * v1) and np.allclose(A.T @ A @ v2, v2)
+    u1, u2, u3 = A @ v1 / np.sqrt(3), A @ v2, np.array([1, -1, -1]) / np.sqrt(3)
+    assert np.allclose(u1, np.array([2, 1, 1]) / np.sqrt(6)) and np.allclose(u2, np.array([0, -1, 1]) / np.sqrt(2))
+    Uw = np.column_stack([u1, u2, u3]); Sw = np.array([[np.sqrt(3), 0], [0, 1], [0, 0]])
+    assert np.allclose(Uw.T @ Uw, np.eye(3)) and np.allclose(Uw @ Sw @ np.column_stack([v1, v2]).T, A)
+    # faded example
+    F = np.array([[3, 0], [4, 5]], float)
+    assert np.allclose(F.T @ F, [[25, 20], [20, 25]]) and np.allclose(sv(F) ** 2, [45, 5])
+    fu1, fu2 = F @ v1 / np.sqrt(45), F @ v2 / np.sqrt(5)
+    assert np.allclose(fu1, np.array([1, 3]) / np.sqrt(10)) and np.allclose(F @ v1, np.array([3, 9]) / np.sqrt(2))
+    fo = {"right": np.array([3, -1]) / np.sqrt(10), "v2": v2, "unnorm": np.array([3, -1.]), "u1": fu1}
+    assert {k for k, v in fo.items() if np.allclose(v, fu2)} == {q("sv-faded-u2").answer}
+    assert np.isclose(np.prod(sv(F)), abs(np.linalg.det(F)))
+    # from A^T A
+    for _ in range(3):
+        Q2, _ = np.linalg.qr(rng.normal(size=(2, 2))); Q3, _ = np.linalg.qr(rng.normal(size=(3, 3)))
+        B = Q2 @ np.array([[4, 0, 0], [0, 3, 0.]]) @ Q3.T
+        assert np.allclose(np.sort(np.linalg.eigvalsh(B.T @ B)), [0, 9, 16]) and np.allclose(sv(B), [4, 3])
+    assert q("sv-from-ata").answer == "right"
+    # symmetric with a negative eigenvalue (the note on the book's p. 127)
+    Sy = np.array([[1, 2], [2, -2]], float)
+    assert np.allclose(np.linalg.eigvalsh(Sy), [-3, 2]) and np.allclose(sv(Sy), [3, 2])
+    for _ in range(5):
+        M = rng.normal(size=(3, 3)); M = M @ M.T
+        Us, ss, Vts = np.linalg.svd(M); w, P = np.linalg.eigh(M)
+        assert np.allclose(ss, w[::-1]) and np.allclose(np.abs(Us.T @ P[:, ::-1]), np.eye(3), atol=1e-6)
+    # proof claim, construction, AA^T
+    for _ in range(5):
+        A = rng.normal(size=(4, 3))
+        lam, V = np.linalg.eigh(A.T @ A)
+        G = (A @ V).T @ (A @ V)
+        assert np.allclose(G, np.diag(lam), atol=1e-9)
+        nz = lambda x: np.sort(x[np.abs(x) > 1e-9])
+        assert np.allclose(nz(np.linalg.eigvalsh(A @ A.T)), nz(lam))
+    assert set(q("sv-compare").answer) == {"every", "ata", "kernel"}
+    # ratings example
+    R = np.array([[5, 4, 0], [4, 5, 1], [0, 1, 4], [0, 0, 5]], float)
+    U, s, Vt = np.linalg.svd(R)
+    assert np.allclose(s, [9.14, 6.34, 1.09], atol=0.005)
+    sgn1, sgn2 = np.sign(U[0, 0]), np.sign(U[3, 1])
+    assert np.allclose(sgn1 * U[:, 0], [0.68, 0.70, 0.17, 0.12], atol=0.005) and np.allclose(sgn1 * Vt[0], [0.68, 0.70, 0.22], atol=0.005)
+    assert np.allclose(sgn2 * U[:, 1], [-0.23, -0.06, 0.60, 0.77], atol=0.005) and np.allclose(sgn2 * Vt[1], [-0.21, -0.09, 0.97], atol=0.005)
+    x = np.array([1, 0, 4, 5.])
+    c1, c2 = abs(U[:, 0] @ x) / np.linalg.norm(x), abs(U[:, 1] @ x) / np.linalg.norm(x)
+    assert np.isclose(c1, 0.30, atol=0.01) and np.isclose(c2, 0.92, atol=0.01) and q("sv-ratings").answer == "u2"
+    # exit quiz
+    assert np.isclose(sv([[0, 4], [-3, 0]])[0], q("sv-exit-sigma").answer)
+    assert np.linalg.svd(rng.normal(size=(2, 4)))[0].shape == (2, 2) and q("sv-exit-shape").answer == "right"
+    assert np.isclose(np.linalg.norm([6, 8]), q("sv-exit-image").answer)
+    so = {"right": [3, 2], "eig": [2, -3], "sq": [9, 4], "diag": [1, 2]}
+    assert {k for k, v in so.items() if np.allclose(sorted(v, reverse=True), sv(Sy))} == {q("sv-exit-sym").answer}
+    for _ in range(5):
+        A = rng.normal(size=(3, 4)); x = rng.normal(size=4); x /= np.linalg.norm(x)
+        assert np.linalg.norm(A @ x) <= sv(A)[0] + 1e-12
+        U, s, Vt = np.linalg.svd(A)
+        assert np.allclose(A @ A.T @ U, U @ np.diag(s ** 2))
+    assert set(q("sv-exit-facts").answer) == {"rank", "aat", "max"}
+
+
+MISTAKES_SV = {
+    "eigenvectors not re-sorted": ("    order = np.argsort(lam)[::-1]", "    order = np.arange(len(lam))"),
+    "singular values without square roots": ("    s = np.sqrt(np.clip(lam, 0.0, None))[: min(m, n)]", "    s = np.clip(lam, 0.0, None)[: min(m, n)]"),
+    "u_i not divided by sigma_i": ("            us.append(A @ V[:, i] / s[i])", "            us.append(A @ V[:, i])"),
+    "u_i from the wrong side": ("            us.append(A @ V[:, i] / s[i])", "            us.append(V[:, i][: m] if n >= m else np.pad(V[:, i], (0, m - n)))"),
+    "returns V instead of V^T": ("    return U, s, V.T", "    return U, s, V"),
+    "tiny singular values kept": ("    s = np.where(s > tol * max(1.0, s[0] if len(s) else 0.0), s, 0.0)\n", ""),
+    "basis not completed": ("        if len(cols) == m:\n            break\n", "        break\n"),
+    "completion keeps dependent vectors": ("        if np.linalg.norm(w) > 1e-8:\n            cols.append(w / np.linalg.norm(w))",
+                                           "        cols.append(w / max(np.linalg.norm(w), 1e-300))"),
+    "rank counts all singular values": ("    return int(np.sum(s > tol * max(1.0, s[0]))) if len(s) else 0", "    return len(s)"),
+    "kernel misses v_{m+1..n}": ("    r = int(np.sum(s > 0))\n    return Vt[r:].T", "    r = int(np.sum(s > 0))\n    return Vt[r:len(s)].T"),
+    "kernel takes the first rows": ("    r = int(np.sum(s > 0))\n    return Vt[r:].T", "    r = int(np.sum(s > 0))\n    return Vt[: Vt.shape[0] - r].T"),
+    "lstsq multiplies by sigma": ("            x += (U[:, i] @ b) / s[i] * Vt[i]", "            x += (U[:, i] @ b) * s[i] * Vt[i]"),
+    "lstsq divides by zero sigmas too": ("        if s[i] > 0:\n            x +=", "        if True:\n            x +="),
+}
+
+
+@pytest.mark.parametrize("label", MISTAKES_SV)
+def test_md04_rejects_mistake(tmp_path, label):
+    ref = (MMLEX / "md04-svd" / "solution_reference.py").read_text()
+    old, new = MISTAKES_SV[label]
+    assert ref.count(old) == 1, label
+    (tmp_path / "solution.py").write_text(ref.replace(old, new))
+    with np.errstate(all="ignore"):
+        assert not ex.run(LIB.exercises["md04-svd"], tmp_path).all_passed, f"tests accepted a wrong solution ({label})"
+
+
+def test_md04_reference_starter_and_example(tmp_path):
+    d, e = MMLEX / "md04-svd", LIB.exercises["md04-svd"]
+    for name, ok in [("solution_reference.py", True), ("starter.py", False)]:
+        w = tmp_path / name
+        w.mkdir()
+        (w / "solution.py").write_text((d / name).read_text())
+        r = ex.run(e, w)
+        assert r.all_passed == ok and (ok or r.passed == 0)
+    w = tmp_path / "ex"
+    w.mkdir()
+    (w / "solution.py").write_text((d / "solution_reference.py").read_text())
+    (w / "example.py").write_text(yaml.safe_load((d / "exercise.yaml").read_text())["playground"])
+    out = subprocess.run([sys.executable, "example.py"], cwd=w, capture_output=True, text=True, check=True).stdout
+    for s in ["singular values: [1.7321 1.    ]", "U S V^T == A? True  U orthogonal? True", "faded example: [45.  5.]",
+              "ratings: [9.1408 6.3446 1.092 ]", "rank: 2  kernel: [0.4082 0.8165 0.4082]", "rank of a rank-1 matrix: 1",
+              "line fit: [0.8333 1.5   ]", "[ 0.6  0.8  0. ]"]:
+        assert s in out, (s, out)
+
+
+def test_md04_reference_is_robust():
+    """The A^T A route squares rounding errors; the tolerance must still find the right rank on many random matrices."""
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("md04ref", MMLEX / "md04-svd" / "solution_reference.py")
+    ref = importlib.util.module_from_spec(spec); spec.loader.exec_module(ref)
+    for seed in range(150):
+        rng = np.random.default_rng(1000 + seed)
+        m, n = rng.integers(1, 9, size=2)
+        r = int(rng.integers(0, min(m, n) + 1))
+        A = rng.normal(size=(m, r)) @ rng.normal(size=(r, n))
+        U, s, Vt = ref.svd(A)
+        S = np.zeros((m, n)); S[: len(s), : len(s)] = np.diag(s)
+        assert np.allclose(U.T @ U, np.eye(m), atol=1e-8) and np.allclose(U @ S @ Vt, A, atol=1e-7) and ref.rank(A) == r, seed
+
+
+@pytest.mark.skipif(CHROME is None, reason="needs Chrome")
+def test_svd2_widget(tmp_path):
+    out = build(REPO, tmp_path / "dist", [MML])
+    with StaticServer(out) as srv:
+        b = Browser(srv.url + "/t")
+        try:
+            def mount(params):
+                return b.js(f"""(async () => {{ const w = await import('/static/widgets.js'); document.body.innerHTML = '';
+                    const d = document.createElement('div'); document.body.append(d);
+                    w.mountWidget(d, 'svd2', {json.dumps(params)}); const r = d.querySelector('.readout');
+                    return {{ ...r.dataset, text: r.textContent }}; }})()""")
+            for a1, a2 in ([[3, 1], [-1, 2]], [[3, 4], [0, 5]], [[1, -2], [0.5, 3]], [[-2, 1], [1.5, -0.5]]):
+                A = np.column_stack([a1, a2]).astype(float)
+                s = np.linalg.svd(A, compute_uv=False)
+                r = mount({"a1": a1, "a2": a2, "stage": 3})
+                want = ",".join(f"{v:.2f}".rstrip("0").rstrip(".") for v in s).replace("-", "−")
+                assert r["sigma"] == want, (a1, a2, r["sigma"], want)
+                u1 = np.array([float(t.replace("−", "-")) for t in r["u1"].split(",")])
+                v1 = np.array([float(t.replace("−", "-")) for t in r["v1"].split(",")])
+                assert np.allclose(A @ v1, s[0] * u1, atol=0.05)
+                w1 = np.array([float(t.replace("−", "-")) for t in r["w1"].split(",")])
+                assert np.allclose(w1, s[0] * u1, atol=0.06), "step 3: v1 -> sigma1 u1 (u1 is rounded to 2 decimals)"
+                r = mount({"a1": a1, "a2": a2, "stage": 2})
+                w1 = np.array([float(t.replace("−", "-")) for t in r["w1"].split(",")])
+                assert np.allclose(w1, [s[0], 0], atol=0.02), "step 2: sigma1 e1"
+                assert mount({"a1": a1, "a2": a2, "stage": 1})["w1"] == "1,0"
+            r = mount({"a1": [3, 4], "a2": [0, 5], "stage": 3})
+            assert r["sigma"] == "6.71,2.24" and r["u1"] == "0.32,0.95" and r["v1"] == "0.71,0.71"
+            r = mount({"a1": [2, 1], "a2": [-1, 2], "stage": 3})
+            assert r["sigma"] == "2.24,2.24" and "image is a circle" in r["text"]
+            r = mount({"a1": [2, 1], "a2": [4, 2], "stage": 3})
+            assert r["sigma"].endswith(",0") and "kernel" in r["text"]
+            assert mount({"a1": [0, 0], "a2": [0, 0], "stage": 3})["sigma"] == "0,0"
+            r = b.js("""(() => { const g = document.querySelector('.widget input[type=range]'); g.value = '0'; g.dispatchEvent(new Event('input'));
+                const h = document.querySelectorAll('.handle')[0]; h.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
+                const r = document.querySelector('.readout'); return [r.dataset.stage, r.dataset.sigma, h.getAttribute('aria-valuetext')]; })()""")
+            assert r == ["0", "0.5,0", "Ae₁ (0.50, 0.00)"], r
+        finally:
+            b.close()

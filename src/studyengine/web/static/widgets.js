@@ -1428,7 +1428,78 @@ function eigdecomp2(container, params) {
   draw();
 }
 
-const WIDGETS = { eigdecomp2, eig2, det2, compress2, rot2, segment, "convexity-tester": convexityTester, hull, cone, hyperplane, relint, "norm-ball": normBall, ellipsoid, polyhedron, psd2, columns, rowops, span2, linmap2, inner2, fninner, proj2 };
+// ---------------------------------------------------------------- svd2: A = U Sigma V^T for a 2 x 2 matrix, one factor at a time
+function svd2(container, params) {
+  let c1 = params.a1 || [3, 1], c2 = params.a2 || [1, 2], stage = params.stage ?? 3;
+  const snap = (v) => v.map((t) => Math.round(t * 2) / 2);
+  const svg = board(container, "The SVD of a 2 by 2 matrix: the unit circle and the right-singular vectors, transformed by V transpose, then Sigma, then U");
+  const defs = el("defs", {}, svg);
+  const mk = (id, color) => { const m = el("marker", { id, viewBox: "0 0 10 10", refX: 9, refY: 5, markerWidth: 7, markerHeight: 7, orient: "auto" }, defs);
+    el("path", { d: "M0,0 L10,5 L0,10 Z", fill: color }, m); };
+  mk("sv-1", "var(--e2)"); mk("sv-2", "var(--e3)");
+  const target = el("path", { fill: "none", stroke: "var(--graphite)", "stroke-width": 1.2, "stroke-dasharray": "4 5" }, svg);
+  const shape = el("path", { fill: "var(--inside)", "fill-opacity": 0.15, stroke: "var(--inside)", "stroke-width": 2 }, svg);
+  const w1 = el("line", { stroke: "var(--e2)", "stroke-width": 3, "marker-end": "url(#sv-1)" }, svg);
+  const w2 = el("line", { stroke: "var(--e3)", "stroke-width": 3, "marker-end": "url(#sv-2)" }, svg);
+  const labels = el("g", {}, svg), layer = el("g", {}, svg);
+  const ctl = controls(container);
+  ctl.innerHTML = `<label>step: <output></output><input type="range" min="0" max="3" step="1"></label>`;
+  const rng = ctl.querySelector("input"); rng.value = stage;
+  const ro = readout(container);
+  const places = [];
+  const seg = (n, P, Q) => { const S = toPx(P), T = toPx(Q); n.setAttribute("x1", S[0]); n.setAttribute("y1", S[1]); n.setAttribute("x2", T[0]); n.setAttribute("y2", T[1]); };
+  const f = (v) => { const r = Math.round(v * 100) / 100; return String(Math.abs(r) < 0.005 ? 0 : r).replace("-", "−"); };
+  const app = (M, v) => [M[0][0] * v[0] + M[0][1] * v[1], M[1][0] * v[0] + M[1][1] * v[1]];
+  const curve = (M) => { let d = ""; for (let k = 0; k <= 96; k++) { const t = 2 * Math.PI * k / 96, P = toPx(app(M, [Math.cos(t), Math.sin(t)]));
+    d += (k ? " L" : "M") + P[0].toFixed(1) + "," + P[1].toFixed(1); } return d + " Z"; };
+  const unit = (v) => { const n = Math.hypot(...v); return [v[0] / n, v[1] / n]; };
+  const svd = () => {                                     // from the eigendecomposition of A^T A, as in the lesson
+    const a = c1[0] ** 2 + c1[1] ** 2, b = c1[0] * c2[0] + c1[1] * c2[1], c = c2[0] ** 2 + c2[1] ** 2;
+    const m = (a + c) / 2, r = Math.hypot((a - c) / 2, b), l1 = m + r, l2 = Math.max(m - r, 0);
+    let v1 = Math.abs(b) > 1e-12 ? unit([b, l1 - a]) : a >= c ? [1, 0] : [0, 1];
+    if (v1[0] < -1e-12 || (Math.abs(v1[0]) <= 1e-12 && v1[1] < 0)) v1 = [-v1[0], -v1[1]];
+    const v2 = [-v1[1], v1[0]], s1 = Math.sqrt(l1), s2 = Math.sqrt(l2) < 1e-9 ? 0 : Math.sqrt(l2);
+    const A = [[c1[0], c2[0]], [c1[1], c2[1]]];
+    const u1 = s1 > 1e-9 ? unit(app(A, v1)) : [1, 0], u2 = s2 > 0 ? unit(app(A, v2)) : [-u1[1], u1[0]];
+    return { A, v1, v2, s1, s2, u1, u2 };
+  };
+  const STEPS = ["Start: the unit circle with the right-singular vectors v₁, v₂.",
+    "Step 1, Vᵀ: turn v₁, v₂ onto e₁, e₂. The circle is still a circle.",
+    "Step 2, Σ: stretch along the axes by σ₁ and σ₂.",
+    "Step 3, U: turn e₁, e₂ onto u₁, u₂. The result is A applied to the circle (dashed): v₁ ↦ σ₁u₁, v₂ ↦ σ₂u₂."];
+  const draw = () => {
+    const { A, v1, v2, s1, s2, u1, u2 } = svd();
+    const Vt = [[v1[0], v1[1]], [v2[0], v2[1]]], U = [[u1[0], u2[0]], [u1[1], u2[1]]];
+    const mul = (M, N) => [[M[0][0] * N[0][0] + M[0][1] * N[1][0], M[0][0] * N[0][1] + M[0][1] * N[1][1]],
+                           [M[1][0] * N[0][0] + M[1][1] * N[1][0], M[1][0] * N[0][1] + M[1][1] * N[1][1]]];
+    const S = [[s1, 0], [0, s2]];
+    const M = [[[1, 0], [0, 1]], Vt, mul(S, Vt), A][stage];
+    target.setAttribute("d", curve(A)); shape.setAttribute("d", curve(M));
+    const q1 = app(M, v1), q2 = app(M, v2);
+    seg(w1, [0, 0], q1); seg(w2, [0, 0], q2);
+    w1.setAttribute("display", Math.hypot(...q1) > 1e-9 ? "inline" : "none"); w2.setAttribute("display", Math.hypot(...q2) > 1e-9 ? "inline" : "none");
+    labels.innerHTML = "";
+    const lab = (q, t, col) => { const [u, v] = toPx(q); const n = el("text", { x: Math.max(8, Math.min(u + 12, SIZE - 40)), y: Math.max(16, Math.min(v - 12, SIZE - 8)), class: "lbl", fill: col }, labels); n.textContent = t; };
+    const names = [["v₁", "v₂"], ["e₁", "e₂"], ["σ₁e₁", "σ₂e₂"], ["σ₁u₁", "σ₂u₂"]][stage];
+    if (Math.hypot(...q1) > 1e-9) lab(q1, names[0], "var(--e2)");
+    if (Math.hypot(...q2) > 1e-9) lab(q2, names[1], "var(--e3)");
+    lab(c1, "Ae₁", "var(--graphite)"); lab(c2, "Ae₂", "var(--graphite)");
+    places.forEach((fn) => fn());
+    ctl.querySelector("output").textContent = String(stage);
+    ro.textContent = `A = [${f(A[0][0])} ${f(A[0][1])}; ${f(A[1][0])} ${f(A[1][1])}]: σ₁ = ${f(s1)}, σ₂ = ${f(s2)}, v₁ = (${f(v1[0])}, ${f(v1[1])}), u₁ = (${f(u1[0])}, ${f(u1[1])}). `
+      + `${STEPS[stage]}` + (s2 === 0 ? " σ₂ = 0: the columns are dependent, and the circle is squashed onto a segment; v₂ spans the kernel." : "")
+      + (Math.abs(s1 - s2) < 1e-9 && s1 > 0 ? " σ₁ = σ₂: the image is a circle, and any orthonormal pair works as v₁, v₂." : "");
+    ro.dataset.sigma = `${f(s1)},${f(s2)}`; ro.dataset.stage = String(stage);
+    ro.dataset.w1 = `${f(q1[0])},${f(q1[1])}`; ro.dataset.w2 = `${f(q2[0])},${f(q2[1])}`;
+    ro.dataset.u1 = `${f(u1[0])},${f(u1[1])}`; ro.dataset.v1 = `${f(v1[0])},${f(v1[1])}`;
+  };
+  places.push(handle(svg, layer, () => c1, (v) => { c1 = snap(v); draw(); }, "Ae₁", { step: 0.5 }));
+  places.push(handle(svg, layer, () => c2, (v) => { c2 = snap(v); draw(); }, "Ae₂", { step: 0.5 }));
+  rng.addEventListener("input", () => { stage = +rng.value; draw(); });
+  draw();
+}
+
+const WIDGETS = { svd2, eigdecomp2, eig2, det2, compress2, rot2, segment, "convexity-tester": convexityTester, hull, cone, hyperplane, relint, "norm-ball": normBall, ellipsoid, polyhedron, psd2, columns, rowops, span2, linmap2, inner2, fninner, proj2 };
 
 export function mountWidget(container, name, params = {}) {
   const fn = WIDGETS[name];

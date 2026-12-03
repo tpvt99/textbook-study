@@ -1,0 +1,407 @@
+topic: md.svd
+title: Singular value decomposition
+minutes: 80
+objectives:
+  - "State the SVD $A = U\\Sigma V^\\top$ of any $A \\in \\mathbf{R}^{m \\times n}$: the shapes of $U$, $\\Sigma$, $V$ and the singular values $\\sigma_1 \\ge \\sigma_2 \\ge \\cdots \\ge 0$."
+  - "Read the SVD geometrically: $V^\\top$ turns, $\\Sigma$ stretches (and changes the dimension), $U$ turns; the unit circle becomes an ellipse with semi-axes $\\sigma_i$."
+  - "Compute an SVD by hand from the eigendecomposition of $A^\\top A$, using $Av_i = \\sigma_i u_i$."
+  - Compare the SVD with the eigendecomposition, and interpret singular vectors in data.
+
+steps:
+  # ------------------------------------------------------------------ 1. guess first
+  - id: pre
+    type: prequestion
+    title: Before we start, a guess
+    question:
+      id: sv-pre-axes
+      kind: mcq
+      prompt: |
+        $A = \begin{bmatrix} 3 & 0 \\ 0 & -2 \end{bmatrix}$ maps the unit circle to an ellipse. What are the lengths of its two semi-axes?
+      options:
+        - {id: abs, text: "$3$ and $2$"}
+        - {id: signed, text: "$3$ and $-2$"}
+        - {id: squared, text: "$9$ and $4$"}
+        - {id: det, text: "$6$ and $1$"}
+      answer: abs
+      hints:
+        - "Where do $e_1$ and $e_2$ go? A length can't be negative."
+      explanation: |
+        $Ae_1 = (3, 0)$ and $Ae_2 = (0, -2)$, so the ellipse reaches out $3$ along the $x_1$-axis and $2$ along the $x_2$-axis. The minus sign only flips the picture; it doesn't change any length.
+        These lengths, $3$ and $2$, are the **singular values** of $A$. Its eigenvalues are $3$ and $-2$. Singular values are never negative, and unlike eigenvalues, every matrix has them, even a rectangular one.
+
+  # ------------------------------------------------------------------ 2. the theorem
+  - id: theorem
+    type: read
+    title: The SVD theorem
+    pages: [119, 120]
+    notes:
+      - "Every $A \\in \\mathbf{R}^{m \\times n}$ is $A = U\\Sigma V^\\top$ with $U \\in \\mathbf{R}^{m \\times m}$ and $V \\in \\mathbf{R}^{n \\times n}$ orthogonal, and $\\Sigma \\in \\mathbf{R}^{m \\times n}$ diagonal with $\\sigma_1 \\ge \\sigma_2 \\ge \\cdots \\ge 0$."
+      - "$\\Sigma$ has the same shape as $A$: zero rows below (if $m > n$) or zero columns to the right (if $m < n$). The number of nonzero $\\sigma_i$ is $\\operatorname{rk}(A)$."
+    body: |
+      The eigendecomposition needs a square matrix with a basis of eigenvectors. The **singular value decomposition** works for every matrix.
+
+      > **Theorem (SVD).** Let $A \in \mathbf{R}^{m \times n}$ have rank $r$. Then
+      > $$A = U\Sigma V^\top,$$
+      > where $U \in \mathbf{R}^{m \times m}$ and $V \in \mathbf{R}^{n \times n}$ are **orthogonal** matrices, and $\Sigma \in \mathbf{R}^{m \times n}$ has $\Sigma_{ii} = \sigma_i \ge 0$ and all other entries $0$.
+
+      - The $\sigma_i$ are the **singular values**, sorted by convention: $\sigma_1 \ge \sigma_2 \ge \cdots \ge 0$. Exactly $r$ of them are nonzero. $\Sigma$ is unique.
+      - The columns $u_1, \dots, u_m$ of $U$ are the **left-singular vectors**, an orthonormal basis of $\mathbf{R}^m$.
+      - The columns $v_1, \dots, v_n$ of $V$ are the **right-singular vectors**, an orthonormal basis of $\mathbf{R}^n$.
+
+      **The shape of $\Sigma$.** $\Sigma$ has the same shape as $A$. For $m > n$ (tall $A$), the diagonal block $\operatorname{diag}(\sigma_1, \dots, \sigma_n)$ sits on top of $m - n$ rows of zeros.
+      For $m < n$ (wide $A$), it has $n - m$ columns of zeros on the right. For example, for $A \in \mathbf{R}^{3 \times 2}$ and $A \in \mathbf{R}^{2 \times 3}$:
+
+      $$\Sigma = \begin{bmatrix} \sigma_1 & 0 \\ 0 & \sigma_2 \\ 0 & 0 \end{bmatrix}, \quad \Sigma = \begin{bmatrix} \sigma_1 & 0 & 0 \\ 0 & \sigma_2 & 0 \end{bmatrix}$$
+
+      This is the **full SVD**. Other books drop the zero padding and use a smaller $U$ (the **reduced SVD**); the singular values and vectors that matter are the same.
+
+  - id: shape-q
+    type: question
+    title: Shapes and counts
+    question:
+      id: sv-shape
+      kind: multi
+      prompt: $A \in \mathbf{R}^{5 \times 3}$ has rank $2$, and $A = U\Sigma V^\top$ is its SVD. Which statements are true? (Select all that apply.)
+      options:
+        - {id: u, text: "$U$ is $5 \\times 5$."}
+        - {id: v, text: "$V$ is $3 \\times 3$."}
+        - {id: sigma, text: "$\\Sigma$ is $3 \\times 3$."}
+        - {id: two, text: "Exactly two singular values are nonzero."}
+        - {id: neg, text: "Some singular values may be negative."}
+      answer: [u, v, two]
+      hints:
+        - "$U$ lives in the codomain $\\mathbf{R}^5$, $V$ in the domain $\\mathbf{R}^3$, and $\\Sigma$ has the shape of $A$."
+      explanation: |
+        - **True:** $U \in \mathbf{R}^{m \times m}$ with $m = 5$.
+        - **True:** $V \in \mathbf{R}^{n \times n}$ with $n = 3$.
+        - **False:** $\Sigma$ has the shape of $A$, $5 \times 3$: a $3 \times 3$ diagonal block and two rows of zeros. (A $3 \times 3$ $\Sigma$ would be the reduced SVD.)
+        - **True:** the number of nonzero singular values is the rank: $\sigma_1 \ge \sigma_2 > 0 = \sigma_3$.
+        - **False:** singular values are always $\ge 0$.
+
+  # ------------------------------------------------------------------ 3. geometry
+  - id: geometry
+    type: read
+    title: Turn, stretch, turn
+    pages: [120, 122]
+    notes:
+      - "$Ax = U\\Sigma V^\\top x$: $V^\\top$ changes to the basis $v_1, \\dots, v_n$, $\\Sigma$ scales by $\\sigma_i$ and changes the dimension, $U$ changes from the basis $u_1, \\dots, u_m$."
+      - "$Av_i = \\sigma_i u_i$: $A$ maps the unit sphere to an ellipse (ellipsoid) with semi-axes $\\sigma_i u_i$."
+    body: |
+      Read $Ax = U\Sigma V^\top x$ from right to left, as with the eigendecomposition:
+
+      1. $V^\top$ changes coordinates in the **domain** $\mathbf{R}^n$, from the standard basis to the basis $v_1, \dots, v_n$. As $V$ is orthogonal, this is a rotation (or reflection): it moves $v_i$ onto $e_i$.
+      2. $\Sigma$ scales the $i$-th coordinate by $\sigma_i$, and at the same time moves from $\mathbf{R}^n$ to $\mathbf{R}^m$: it pads with zeros or drops coordinates.
+      3. $U$ changes coordinates in the **codomain** $\mathbf{R}^m$, from the basis $u_1, \dots, u_m$ to the standard basis: it moves $e_i$ onto $u_i$.
+
+      Following $v_i$ through the three steps: $v_i \to e_i \to \sigma_i e_i \to \sigma_i u_i$. So
+
+      $$Av_i = \sigma_i u_i .$$
+
+      **The picture.** Since $V^\top$ and $U$ only turn (or reflect), and $\Sigma$ only stretches along the axes, $A$ maps the unit circle (sphere) to an **ellipse (ellipsoid)** whose semi-axes are
+      $\sigma_1u_1, \sigma_2u_2, \dots$. The longest one has length $\sigma_1$: no unit vector is stretched more than $\sigma_1$, and $v_1$ is the one stretched most.
+
+      **The big difference from the eigendecomposition.** $A = PDP^{-1}$ changes basis and changes back within **one** space, and $P$ need not be orthogonal. The SVD uses **two**
+      orthonormal bases, $v_i$ in the domain and $u_i$ in the codomain, linked by $\Sigma$. That is why it exists for every matrix, square or not.
+
+  - id: svd-widget
+    type: widget
+    title: The SVD of a 2 × 2 matrix
+    widget: svd2
+    params: {a1: [3, 1], a2: [-1, 2], stage: 3}
+    task: |
+      Drag $Ae_1$ and $Ae_2$, the columns of $A$. The shaded shape is the image of the unit circle; the slider shows the three steps $V^\top$, $\Sigma$, $U$ one at a time, carrying
+      $v_1, v_2$ along. At step 3, $v_1$ and $v_2$ have become the semi-axes $\sigma_1u_1$ and $\sigma_2u_2$ of the ellipse. Make the columns dependent and watch $\sigma_2$.
+      Then set $Ae_1 = (2, 1)$ and $Ae_2 = (-1, 2)$.
+    question:
+      id: sv-widget-circle
+      kind: mcq
+      prompt: What are the singular values of $A = \begin{bmatrix} 2 & -1 \\ 1 & 2 \end{bmatrix}$?
+      options:
+        - {id: right, text: "$\\sqrt5$ and $\\sqrt5$"}
+        - {id: entries, text: "$2$ and $1$"}
+        - {id: ata, text: "$5$ and $5$"}
+        - {id: rank, text: "$\\sqrt5$ and $0$"}
+      answer: right
+      hints:
+        - "Compute $A^\\top A$. Or: the two columns are orthogonal and have the same length."
+      explanation: |
+        $A^\top A = \begin{bmatrix} 5 & 0 \\ 0 & 5 \end{bmatrix}$, so $\sigma_1 = \sigma_2 = \sqrt5$: the circle stays a circle, of radius $\sqrt5$. In fact $A = \sqrt5\,R(\theta)$, a rotation
+        followed by a uniform stretch, and **every** orthonormal basis works as $v_1, v_2$. ($5$ and $5$ are the eigenvalues of $A^\top A$, the squares of the singular values.
+        $0$ would need dependent columns.)
+
+  # ------------------------------------------------------------------ 4. construction
+  - id: construct
+    type: read
+    title: Computing the SVD
+    pages: [122, 126]
+    notes:
+      - "$A^\\top A = V(\\Sigma^\\top\\Sigma)V^\\top$: the $v_i$ are orthonormal eigenvectors of $A^\\top A$, and its eigenvalues are $\\lambda_i = \\sigma_i^2$."
+      - "$u_i = Av_i/\\sigma_i$ for $\\sigma_i > 0$; the remaining $u_i$ complete an orthonormal basis of $\\mathbf{R}^m$. The $v_i$ with $\\sigma_i = 0$ span $\\ker A$."
+    body: |
+      Where do $V$, $\Sigma$ and $U$ come from? Suppose $A = U\Sigma V^\top$. Then, using $U^\top U = I$,
+
+      $$\begin{aligned} A^\top A &= V\Sigma^\top U^\top U\Sigma V^\top \\ &= V(\Sigma^\top\Sigma)V^\top, \end{aligned}$$
+
+      where $\Sigma^\top\Sigma = \operatorname{diag}(\sigma_1^2, \dots, \sigma_n^2)$ is $n \times n$ (with $\sigma_i = 0$ for $i > m$).
+
+      That is an orthogonal diagonalization of the symmetric, positive semidefinite matrix $A^\top A$. By the spectral theorem one always exists, so:
+
+      1. **$V$:** the $v_i$ are orthonormal eigenvectors of $A^\top A$, sorted by eigenvalue $\lambda_1 \ge \lambda_2 \ge \cdots \ge 0$.
+      2. **$\Sigma$:** $\sigma_i = \sqrt{\lambda_i}$. (The eigenvalues of $A^\top A$ are $\ge 0$, so the square roots exist.)
+      3. **$U$:** for each $\sigma_i > 0$, put $u_i = \dfrac{1}{\sigma_i}Av_i$. These are orthonormal: for $i \ne j$, $(Av_i)^\top(Av_j) = v_i^\top A^\top A v_j = \lambda_j v_i^\top v_j = 0$, and
+         $\|Av_i\|^2 = \lambda_i = \sigma_i^2$ (you prove this below). If there are fewer than $m$ of them, **complete** them to an orthonormal basis of $\mathbf{R}^m$, for example with Gram–Schmidt.
+
+      The same argument with $AA^\top = U(\Sigma\Sigma^\top)U^\top$ shows that the $u_i$ are eigenvectors of $AA^\top$, and that $AA^\top$ and $A^\top A$ have the same **nonzero** eigenvalues $\sigma_i^2$.
+
+      **The kernel comes for free.** If $\sigma_i = 0$ (or $i > m$), then $Av_i = 0$. Those $v_i$ form an orthonormal basis of $\ker A$.
+
+      **Signs.** Each $v_i$ can be replaced by $-v_i$; then $u_i = Av_i/\sigma_i$ flips too. Choose $v_i$ first, then compute $u_i$ from it, never independently.
+
+      **Symmetric matrices.** If $A$ is symmetric with eigendecomposition $A = PDP^\top$, and all eigenvalues are $\ge 0$, then $U = V = P$ and $\Sigma = D$: the SVD **is** the eigendecomposition.
+      (The book, p. 127, says this for every symmetric matrix, but a negative eigenvalue breaks it: $\begin{bmatrix} 1 & 2 \\ 2 & -2 \end{bmatrix}$ has eigenvalues $-3$ and $2$, but singular
+      values $3$ and $2$. The sign moves into $U$, so $U \ne V$.)
+
+      Computing the SVD through $A^\top A$ is perfect for hand calculations, but numerically poor: squaring the matrix squares its rounding problems. Software computes the SVD differently.
+
+  - id: construct-worked
+    type: worked_example
+    title: "Worked example: the SVD of a 3 × 2 matrix"
+    problem: Compute the SVD of $A = \begin{bmatrix} 1 & 1 \\ 0 & 1 \\ 1 & 0 \end{bmatrix}$.
+    lines:
+      - text: "$A^\\top A = \\begin{bmatrix} 2 & 1 \\\\ 1 & 2 \\end{bmatrix}$, with eigenvalues $3$ and $1$ and orthonormal eigenvectors $v_1 = \\tfrac{1}{\\sqrt2}(1, 1)$, $v_2 = \\tfrac{1}{\\sqrt2}(1, -1)$."
+      - text: "$\\sigma_1 = \\sqrt3$, $\\sigma_2 = 1$, and $\\Sigma = \\begin{bmatrix} \\sqrt3 & 0 \\\\ 0 & 1 \\\\ 0 & 0 \\end{bmatrix}$ ($3 \\times 2$, like $A$)."
+      - text: "$u_1 = \\tfrac{1}{\\sqrt3}Av_1 = \\tfrac{1}{\\sqrt3}\\cdot\\tfrac{1}{\\sqrt2}(2, 1, 1) = \\tfrac{1}{\\sqrt6}(2, 1, 1)$ and $u_2 = \\tfrac{1}{1}Av_2 = \\tfrac{1}{\\sqrt2}(0, -1, 1)$."
+        why: Check that $u_1$ and $u_2$ are orthogonal unit vectors. Why didn't you need to orthogonalize them yourself?
+      - text: "$u_3$ must be a unit vector orthogonal to both: $u_3 = \\tfrac{1}{\\sqrt3}(1, -1, -1)$. No $\\sigma_3$ multiplies it, since $\\Sigma$'s third row is zero."
+      - text: "So $A = U\\Sigma V^\\top$ with $U = [u_1, u_2, u_3]$ and $V = [v_1, v_2]$. Both singular values are nonzero, so $\\operatorname{rk}A = 2$ and $\\ker A = \\{0\\}$. ∎"
+
+  - id: construct-faded
+    type: faded_example
+    title: "Your turn, with scaffolding: a 2 × 2 SVD"
+    problem: |
+      Compute the SVD of $A = \begin{bmatrix} 3 & 0 \\ 4 & 5 \end{bmatrix}$.
+    lines:
+      - text: "$A^\\top A = \\begin{bmatrix} 25 & 20 \\\\ 20 & 25 \\end{bmatrix}$, with eigenvalues $45$ and $5$ and eigenvectors $v_1 = \\tfrac{1}{\\sqrt2}(1, 1)$, $v_2 = \\tfrac{1}{\\sqrt2}(1, -1)$."
+      - text: "$\\sigma_1 = \\sqrt{45} = 3\\sqrt5$ and $\\sigma_2 = \\sqrt5$."
+      - text: "$u_1 = \\tfrac{1}{\\sigma_1}Av_1 = \\tfrac{1}{3\\sqrt5}\\cdot\\tfrac{1}{\\sqrt2}(3, 9) = \\tfrac{1}{\\sqrt{10}}(1, 3)$."
+      - text: "Now $u_2 = \\tfrac{1}{\\sigma_2}Av_2$."
+        question:
+          id: sv-faded-u2
+          kind: mcq
+          prompt: What is $u_2$?
+          options:
+            - {id: right, text: "$\\tfrac{1}{\\sqrt{10}}(3, -1)$"}
+            - {id: v2, text: "$\\tfrac{1}{\\sqrt2}(1, -1)$"}
+            - {id: unnorm, text: "$(3, -1)$"}
+            - {id: u1, text: "$\\tfrac{1}{\\sqrt{10}}(1, 3)$"}
+          answer: right
+          hints:
+            - "$Av_2 = \\tfrac{1}{\\sqrt2}(3 - 0,\\ 4 - 5)$. Then divide by $\\sigma_2 = \\sqrt5$."
+          explanation: |
+            $Av_2 = \tfrac{1}{\sqrt2}(3, -1)$ and $\tfrac{1}{\sqrt5}\cdot\tfrac{1}{\sqrt2} = \tfrac{1}{\sqrt{10}}$, so $u_2 = \tfrac{1}{\sqrt{10}}(3, -1)$, a unit vector orthogonal to $u_1$.
+            - $\tfrac{1}{\sqrt2}(1, -1)$ is $v_2$. In general $u_i \ne v_i$: they live in different bases.
+            - $(3, -1)$ isn't normalized: its length is $\sqrt{10}$.
+            - $\tfrac{1}{\sqrt{10}}(1, 3)$ is $u_1$.
+      - text: "Check: $\\sigma_1\\sigma_2 = 3\\sqrt5 \\cdot \\sqrt5 = 15 = |\\det A|$. ∎"
+        why: Why must the product of the singular values of a square matrix be $|\det A|$? Think of $\det(U)\det(\Sigma)\det(V^\top)$.
+
+  - id: from-ata
+    type: question
+    title: From A^T A to Σ
+    question:
+      id: sv-from-ata
+      kind: mcq
+      prompt: $A \in \mathbf{R}^{2 \times 3}$, and $A^\top A$ has the eigenvalues $16$, $9$ and $0$. What is $\Sigma$?
+      options:
+        - {id: right, text: "$\\begin{bmatrix} 4 & 0 & 0 \\\\ 0 & 3 & 0 \\end{bmatrix}$"}
+        - {id: squares, text: "$\\begin{bmatrix} 16 & 0 & 0 \\\\ 0 & 9 & 0 \\end{bmatrix}$"}
+        - {id: square, text: "$\\begin{bmatrix} 4 & 0 & 0 \\\\ 0 & 3 & 0 \\\\ 0 & 0 & 0 \\end{bmatrix}$"}
+        - {id: tall, text: "$\\begin{bmatrix} 4 & 0 \\\\ 0 & 3 \\\\ 0 & 0 \\end{bmatrix}$"}
+      answer: right
+      hints:
+        - "$\\sigma_i = \\sqrt{\\lambda_i}$, and $\\Sigma$ has the shape of $A$."
+      explanation: |
+        $\sigma_1 = \sqrt{16} = 4$, $\sigma_2 = \sqrt9 = 3$, and $\Sigma$ is $2 \times 3$ like $A$. The eigenvalue $0$ of the $3 \times 3$ matrix $A^\top A$ doesn't need a place on the diagonal:
+        it belongs to $v_3$, which spans $\ker A$.
+        - $16, 9$ forgets the square roots.
+        - The $3 \times 3$ version is $\Sigma^\top\Sigma$-shaped, not $A$-shaped.
+        - The $3 \times 2$ version is $\Sigma$ for $A^\top$.
+
+  - id: orth-proof
+    type: question
+    title: "Prove it yourself: the images of the v_i"
+    question:
+      id: sv-orth-proof
+      kind: proof
+      prompt: |
+        Let $A \in \mathbf{R}^{m \times n}$, and let $v_1, \dots, v_n$ be orthonormal eigenvectors of $A^\top A$ with eigenvalues $\lambda_1, \dots, \lambda_n$.
+        Prove that $(Av_i)^\top(Av_j) = 0$ for $i \ne j$ and that $\|Av_i\|^2 = \lambda_i$. Conclude that $\lambda_i \ge 0$, and that $u_i = Av_i/\sqrt{\lambda_i}$ is a unit vector when $\lambda_i > 0$.
+      rubric:
+        - "Rewrites $(Av_i)^\\top(Av_j) = v_i^\\top A^\\top A v_j$ and uses $A^\\top A v_j = \\lambda_j v_j$."
+        - "Uses orthonormality: $v_i^\\top v_j = 0$ for $i \\ne j$ and $v_i^\\top v_i = 1$, giving $0$ and $\\lambda_i$."
+        - "Concludes $\\lambda_i = \\|Av_i\\|^2 \\ge 0$ and $\\|u_i\\| = \\|Av_i\\|/\\sqrt{\\lambda_i} = 1$."
+      model_answer: |
+        For any $i, j$:
+
+        $$(Av_i)^\top(Av_j) = v_i^\top A^\top A v_j = v_i^\top(\lambda_j v_j) = \lambda_j\, v_i^\top v_j .$$
+
+        For $i \ne j$ the $v$'s are orthogonal, so this is $0$. For $i = j$, $v_i^\top v_i = 1$ gives $\|Av_i\|^2 = \lambda_i$.
+        A squared length is $\ge 0$, so $\lambda_i \ge 0$. If $\lambda_i > 0$, then $\|u_i\| = \|Av_i\|/\sqrt{\lambda_i} = \sqrt{\lambda_i}/\sqrt{\lambda_i} = 1$. ∎
+      hints:
+        - "Move the first $A$ across: $(Av_i)^\\top = v_i^\\top A^\\top$."
+      explanation: |
+        This is the heart of the construction: $A$ maps the orthonormal $v_i$ to **orthogonal** vectors $Av_i$, of lengths $\sigma_i = \sqrt{\lambda_i}$. Normalizing them gives the $u_i$, and that is $Av_i = \sigma_i u_i$.
+
+  # ------------------------------------------------------------------ 5. comparison and data
+  - id: compare
+    type: read
+    title: SVD vs. eigendecomposition, and what singular vectors mean in data
+    pages: [126, 129]
+    notes:
+      - "The SVD exists for every matrix, uses two orthonormal bases, and has $\\sigma_i \\ge 0$. The eigendecomposition needs a square, non-defective matrix, one basis (not always orthogonal), and $\\lambda_i$ may be negative."
+      - "In a ratings matrix (movies × viewers), $u_i$ are stereotypical movies, $v_i$ stereotypical viewers, and $\\sigma_i$ says how strong each pattern is."
+    body: |
+      | | eigendecomposition $A = PDP^{-1}$ | SVD $A = U\Sigma V^\top$ |
+      |---|---|---|
+      | exists for | square matrices with a basis of eigenvectors | every $m \times n$ matrix |
+      | bases | one basis of $\mathbf{R}^n$, $P$ not always orthogonal | two orthonormal bases, of $\mathbf{R}^n$ and of $\mathbf{R}^m$ |
+      | outer factors | $P$ and $P^{-1}$, inverses of each other | $U$ and $V^\top$, in general unrelated |
+      | diagonal | $\lambda_i$, possibly negative (or complex) | $\sigma_i \ge 0$, always real |
+
+      They meet in $A^\top A$ and $AA^\top$: the right-singular vectors are eigenvectors of $A^\top A$, the left-singular vectors are eigenvectors of $AA^\top$, and the nonzero singular values are the
+      square roots of the nonzero eigenvalues of either.
+
+      **What singular vectors mean in data.** Take a ratings matrix: rows are movies, columns are viewers, entries are ratings from $0$ to $5$. Here is a small one, with two space
+      movies, two dramas, and three viewers:
+
+      $$A = \begin{array}{c} \text{Space 1} \\ \text{Space 2} \\ \text{Drama 1} \\ \text{Drama 2} \end{array}\!\!\begin{bmatrix} 5 & 4 & 0 \\ 4 & 5 & 1 \\ 0 & 1 & 4 \\ 0 & 0 & 5 \end{bmatrix}$$
+
+      with one column per viewer: P, Q and R.
+
+      Its singular values are about $9.14$, $6.34$ and $1.09$, with (rounded, signs chosen positive)
+      $u_1 \approx (0.68, 0.70, 0.17, 0.12)$, $v_1 \approx (0.68, 0.70, 0.22)$ and $u_2 \approx (-0.23, -0.06, 0.60, 0.77)$, $v_2 \approx (-0.21, -0.09, 0.97)$.
+
+      - $u_1$ is large on the two space movies: a **stereotypical movie**, "space". $v_1$ is large for P and Q: a **stereotypical viewer**, "space fan". Since $Av_1 = \sigma_1u_1$,
+        that kind of viewer produces that kind of ratings, and $\sigma_1$ is the strongest pattern in the data.
+      - $u_2$ is the drama pattern, and $v_2$ is mostly viewer R, the drama fan.
+      - $\sigma_3$ is small: the data is close to having rank $2$, two "tastes". The next lesson uses exactly this to approximate a matrix by one of lower rank.
+
+      This reading assumes that ratings combine linearly and that the data is diverse enough to show the patterns; real recommendation systems build on the same idea.
+
+  - id: compare-q
+    type: question
+    title: Which facts hold?
+    question:
+      id: sv-compare
+      kind: multi
+      prompt: Which statements are true? (Select all that apply.)
+      options:
+        - {id: every, text: "Every real matrix, square or not, has an SVD."}
+        - {id: ata, text: "The right-singular vectors of $A$ are eigenvectors of $A^\\top A$."}
+        - {id: sym, text: "For every symmetric $A$, the singular values are its eigenvalues."}
+        - {id: kernel, text: "The right-singular vectors $v_i$ with $\\sigma_i = 0$ span $\\ker A$."}
+        - {id: uv, text: "In the SVD of a square matrix, $U = V$."}
+      answer: [every, ata, kernel]
+      hints:
+        - "Think of $\\begin{bmatrix} 1 & 2 \\\\ 2 & -2 \\end{bmatrix}$, and of the faded example."
+      explanation: |
+        - **True:** that is the SVD theorem.
+        - **True:** $A^\top A = V(\Sigma^\top\Sigma)V^\top$.
+        - **False:** only if no eigenvalue is negative. $\begin{bmatrix} 1 & 2 \\ 2 & -2 \end{bmatrix}$ has eigenvalues $-3, 2$ but singular values $3, 2$.
+        - **True:** $Av_i = \sigma_iu_i = 0$, and these $v_i$ are a basis of the kernel (the others map to independent vectors).
+        - **False:** in the faded example, $v_2 = \tfrac{1}{\sqrt2}(1, -1)$ but $u_2 = \tfrac{1}{\sqrt{10}}(3, -1)$.
+
+  - id: ratings-q
+    type: question
+    title: Reading the ratings
+    question:
+      id: sv-ratings
+      kind: mcq
+      prompt: |
+        In the ratings example, a new viewer S has ratings $x = (1, 0, 4, 5)$ for Space 1, Space 2, Drama 1, Drama 2. Which left-singular vector is $x$ closest to in direction
+        (largest $|\cos|$ of the angle)?
+      options:
+        - {id: u2, text: "$u_2$, the drama pattern"}
+        - {id: u1, text: "$u_1$, the space pattern"}
+        - {id: same, text: "Both equally"}
+        - {id: none, text: "Neither: $x$ is orthogonal to both."}
+      answer: u2
+      hints:
+        - "$u_1$ and $u_2$ are unit vectors, so compare $|u_1^\\top x|$ and $|u_2^\\top x|$ and divide by $\\|x\\|$."
+      explanation: |
+        $u_2^\top x \approx -0.23 + 0 + 2.39 + 3.83 \approx 5.99$, while $u_1^\top x \approx 0.68 + 0 + 0.69 + 0.59 \approx 1.96$. With $\|x\| = \sqrt{42} \approx 6.48$, the cosines are
+        about $0.92$ and $0.30$: viewer S looks like a drama fan.
+
+  # ------------------------------------------------------------------ 6. code
+  - id: code
+    type: code
+    title: "Code it: the SVD"
+    exercise: md04-svd
+    intro: |
+      Build the full SVD from the eigendecomposition of $A^\top A$, exactly as in the lesson, then use it: singular values, rank, an orthonormal basis of the kernel,
+      and least-squares solutions.
+
+  # ------------------------------------------------------------------ 7. exit quiz
+  - id: exit
+    type: exit_quiz
+    title: Exit quiz
+    questions:
+      - id: sv-exit-sigma
+        kind: numeric
+        prompt: What is the largest singular value of $\begin{bmatrix} 0 & 4 \\ -3 & 0 \end{bmatrix}$?
+        answer: 4
+        tolerance: 0.000001
+        hints:
+          - "$A^\\top A$ is diagonal here."
+        explanation: $A^\top A = \begin{bmatrix} 9 & 0 \\ 0 & 16 \end{bmatrix}$, so the singular values are $4$ and $3$. (The eigenvalues of $A$ are $\pm\sqrt{-12}$, not even real.)
+      - id: sv-exit-shape
+        kind: mcq
+        prompt: $A \in \mathbf{R}^{2 \times 4}$. What is the shape of $\Sigma$ in its full SVD $A = U\Sigma V^\top$?
+        options:
+          - {id: right, text: "$2 \\times 4$"}
+          - {id: small, text: "$2 \\times 2$"}
+          - {id: big, text: "$4 \\times 4$"}
+          - {id: transp, text: "$4 \\times 2$"}
+        answer: right
+        hints:
+          - "$U$ is $2 \\times 2$ and $V^\\top$ is $4 \\times 4$. What fits between them to give a $2 \\times 4$ product?"
+        explanation: "$\\Sigma$ has the shape of $A$, $2 \\times 4$: a $2 \\times 2$ diagonal block and two columns of zeros."
+      - id: sv-exit-image
+        kind: numeric
+        prompt: For a right-singular vector $v_1$ of $A$, you compute $Av_1 = (6, 8)$. What is $\sigma_1$?
+        answer: 10
+        tolerance: 0.000001
+        hints:
+          - "$Av_1 = \\sigma_1 u_1$ with $\\|u_1\\| = 1$."
+        explanation: $\sigma_1 = \|Av_1\| = \sqrt{36 + 64} = 10$, and $u_1 = (0.6, 0.8)$.
+      - id: sv-exit-sym
+        kind: mcq
+        prompt: What are the singular values of the symmetric matrix $\begin{bmatrix} 1 & 2 \\ 2 & -2 \end{bmatrix}$?
+        options:
+          - {id: right, text: "$3$ and $2$"}
+          - {id: eig, text: "$2$ and $-3$"}
+          - {id: sq, text: "$9$ and $4$"}
+          - {id: diag, text: "$1$ and $2$"}
+        answer: right
+        hints:
+          - "Find the eigenvalues first. For a symmetric matrix, the singular values are their absolute values."
+        explanation: |
+          $p(\lambda) = \lambda^2 + \lambda - 6 = (\lambda + 3)(\lambda - 2)$, so the eigenvalues are $2$ and $-3$. Singular values are never negative: $3$ and $2$. ($9$ and $4$ are the eigenvalues of $A^\top A = A^2$.)
+      - id: sv-exit-facts
+        kind: multi
+        prompt: Let $A = U\Sigma V^\top$ be an SVD of $A \in \mathbf{R}^{m \times n}$. Which statements are true? (Select all that apply.)
+        options:
+          - {id: rank, text: "$\\operatorname{rk}(A)$ is the number of nonzero singular values."}
+          - {id: aat, text: "The columns of $U$ are eigenvectors of $AA^\\top$."}
+          - {id: max, text: "$\\|Ax\\| \\le \\sigma_1$ for every unit vector $x$."}
+          - {id: unique, text: "$U$ and $V$ are unique."}
+          - {id: inverse, text: "$V^\\top = U^{-1}$."}
+        answer: [rank, aat, max]
+        hints:
+          - "What happens to $U$ and $V$ if you replace $v_1$ by $-v_1$?"
+        explanation: |
+          - **True:** $\operatorname{rk}A = \operatorname{rk}\Sigma$, since $U$ and $V$ are invertible.
+          - **True:** $AA^\top = U(\Sigma\Sigma^\top)U^\top$.
+          - **True:** $A$ maps the unit sphere to an ellipsoid whose longest semi-axis has length $\sigma_1$.
+          - **False:** $(-v_1, -u_1)$ works as well as $(v_1, u_1)$; only $\Sigma$ is unique.
+          - **False:** $U$ and $V$ belong to different spaces (they may even have different sizes); there is no such relation.

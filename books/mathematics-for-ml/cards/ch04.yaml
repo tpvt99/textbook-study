@@ -193,3 +193,50 @@ cards:
     front: Prove that a symmetric $A = PDP^\top$ ($P$ orthogonal) with all eigenvalues positive is positive definite.
     back: |
       For $x \ne 0$ put $y = P^\top x \ne 0$. Then $x^\top A x = y^\top D y = \sum_i \lambda_i y_i^2 > 0$, since every term is $\ge 0$ and one is $> 0$.
+
+  - id: sv.theorem
+    topic: md.svd
+    kind: recall
+    front: State the SVD of $A \in \mathbf{R}^{m \times n}$. What are the shapes of $U$, $\Sigma$, $V$, and what is special about the singular values?
+    back: |
+      $A = U\Sigma V^\top$ with $U \in \mathbf{R}^{m \times m}$, $V \in \mathbf{R}^{n \times n}$ orthogonal and $\Sigma \in \mathbf{R}^{m \times n}$ (the shape of $A$) diagonal.
+      $\sigma_1 \ge \sigma_2 \ge \cdots \ge 0$; exactly $\operatorname{rk}(A)$ of them are nonzero. It exists for every matrix; $\Sigma$ is unique, $U$ and $V$ are not.
+
+  - id: sv.geometry
+    topic: md.svd
+    kind: why
+    front: Describe $Ax = U\Sigma V^\top x$ geometrically. What does $A$ do to the unit circle?
+    back: |
+      $V^\top$ turns the domain so that $v_i \to e_i$, $\Sigma$ stretches by $\sigma_i$ (and pads or drops dimensions), $U$ turns the codomain so that $e_i \to u_i$.
+      So $Av_i = \sigma_i u_i$, and the unit circle becomes an ellipse with semi-axes $\sigma_i u_i$.
+
+  - id: sv.compute
+    topic: md.svd
+    kind: recall
+    front: How do you compute an SVD by hand?
+    back: |
+      Orthonormal eigenvectors $v_i$ of $A^\top A$, sorted by eigenvalue $\lambda_1 \ge \cdots \ge 0$; $\sigma_i = \sqrt{\lambda_i}$; $u_i = Av_i/\sigma_i$ for $\sigma_i > 0$;
+      complete the $u_i$ to an orthonormal basis of $\mathbf{R}^m$. The $v_i$ with $\sigma_i = 0$ span $\ker A$.
+
+  - id: sv.orthogonal-images
+    topic: md.svd
+    kind: proof
+    front: For orthonormal eigenvectors $v_i$ of $A^\top A$ (eigenvalues $\lambda_i$), show that the $Av_i$ are orthogonal with $\|Av_i\|^2 = \lambda_i$.
+    back: |
+      $(Av_i)^\top(Av_j) = v_i^\top A^\top A v_j = \lambda_j v_i^\top v_j$, which is $0$ for $i \ne j$ and $\lambda_i$ for $i = j$. Hence also $\lambda_i \ge 0$.
+
+  - id: sv.vs-eigen
+    topic: md.svd
+    kind: why
+    front: Give three differences between the SVD and the eigendecomposition. When do they coincide?
+    back: |
+      The SVD exists for every matrix (the eigendecomposition needs a square, non-defective one); it uses two orthonormal bases (one basis, $P$ not always orthogonal);
+      $\sigma_i \ge 0$ ($\lambda_i$ can be negative). They coincide for symmetric positive semidefinite matrices. For a symmetric matrix with a negative eigenvalue, $\sigma_i = |\lambda_i|$ and $U \ne V$.
+
+  - id: sv.data
+    topic: md.svd
+    kind: why
+    front: In the SVD of a movies × viewers ratings matrix, what do $u_1$, $v_1$ and $\sigma_1$ mean?
+    back: |
+      $u_1$ is a stereotypical movie (a pattern of ratings over movies), $v_1$ a stereotypical viewer (a mix of viewers), and $\sigma_1$ the strength of that pattern:
+      $Av_1 = \sigma_1u_1$. Small trailing singular values mean the data is close to low rank.
