@@ -1056,7 +1056,72 @@ function fninner(container, params) {
   draw();
 }
 
-const WIDGETS = { segment, "convexity-tester": convexityTester, hull, cone, hyperplane, relint, "norm-ball": normBall, ellipsoid, polyhedron, psd2, columns, rowops, span2, linmap2, inner2, fninner };
+// ---------------------------------------------------------------- orthogonal projection of x onto the line spanned by b
+function proj2(container, params) {
+  let b = params.b || [3, 1], x = params.x || [1, 3], t = params.t ?? 1;
+  const snap = (v) => v.map((s) => Math.round(s * 2) / 2);
+  const svg = board(container, "Projecting x onto the line spanned by b: the projection, the residual at a right angle, and a trial point t·b on the line");
+  const defs = el("defs", {}, svg);
+  const mk = (id, color) => { const m = el("marker", { id, viewBox: "0 0 10 10", refX: 9, refY: 5, markerWidth: 7, markerHeight: 7, orient: "auto" }, defs);
+    el("path", { d: "M0,0 L10,5 L0,10 Z", fill: color }, m); };
+  mk("pj-b", "var(--e3)"); mk("pj-x", "var(--e2)");
+  const line = el("line", { stroke: "var(--inside)", "stroke-width": 3, opacity: 0.45 }, svg);
+  const trialSeg = el("line", { stroke: "var(--graphite)", "stroke-width": 1.5, "stroke-dasharray": "2 4" }, svg);
+  const resid = el("line", { stroke: "var(--outside)", "stroke-width": 2.5, "stroke-dasharray": "6 5" }, svg);
+  const corner = el("path", { fill: "none", stroke: "var(--outside)", "stroke-width": 1.5 }, svg);
+  const ab = el("line", { stroke: "var(--e3)", "stroke-width": 3, "marker-end": "url(#pj-b)" }, svg);
+  const axv = el("line", { stroke: "var(--e2)", "stroke-width": 3, "marker-end": "url(#pj-x)" }, svg);
+  const trial = el("circle", { r: 5, fill: "var(--sheet)", stroke: "var(--graphite)", "stroke-width": 2 }, svg);
+  const proj = el("circle", { r: 6, fill: "var(--inside)" }, svg);
+  const labels = el("g", {}, svg), layer = el("g", {}, svg);
+  const ctl = controls(container);
+  ctl.innerHTML = `<label>trial point t·b, t = <output>${t}</output><input type="range" min="-2" max="3" step="0.1" value="${t}"></label>`;
+  const ro = readout(container);
+  const places = [];
+  const seg = (n, P, Q) => { const S = toPx(P), T = toPx(Q); n.setAttribute("x1", S[0]); n.setAttribute("y1", S[1]); n.setAttribute("x2", T[0]); n.setAttribute("y2", T[1]); };
+  const f = (v) => { const r = Math.round(v * 100) / 100; return String(Math.abs(r) < 0.005 ? 0 : r).replace("-", "−"); };
+  const dot = (u, v) => u[0] * v[0] + u[1] * v[1];
+  const draw = () => {
+    seg(ab, [0, 0], b); seg(axv, [0, 0], x);
+    labels.innerHTML = "";
+    const lab = (q, s, c) => { const [u, v] = toPx(q); const n = el("text", { x: u + 10, y: v - 10, class: "lbl", fill: c }, labels); n.textContent = s; };
+    lab(b, "b", "var(--e3)"); lab(x, "x", "var(--e2)");
+    places.forEach((fn) => fn());
+    ctl.querySelector("output").textContent = f(t);
+    const bb = dot(b, b);
+    const shown = bb > 1e-12 ? "inline" : "none";
+    [line, trialSeg, resid, corner, trial, proj].forEach((n) => n.setAttribute("display", shown));
+    if (bb < 1e-12) {
+      ro.textContent = "b = 0 spans only {0}, which is not a line. Drag b away from the origin.";
+      ro.dataset.lambda = ""; ro.dataset.proj = ""; ro.dataset.dist = "";
+      return;
+    }
+    const L = Math.sqrt(bb), d = [b[0] / L, b[1] / L];
+    seg(line, [-20 * d[0], -20 * d[1]], [20 * d[0], 20 * d[1]]);
+    const lam = dot(x, b) / bb, p = [lam * b[0], lam * b[1]], r = [x[0] - p[0], x[1] - p[1]];
+    const dist = Math.hypot(...r), tp = [t * b[0], t * b[1]], tdist = Math.hypot(x[0] - tp[0], x[1] - tp[1]);
+    seg(resid, p, x); seg(trialSeg, tp, x);
+    const P = toPx(p); proj.setAttribute("cx", P[0]); proj.setAttribute("cy", P[1]);
+    const T = toPx(tp); trial.setAttribute("cx", T[0]); trial.setAttribute("cy", T[1]);
+    if (dist > 0.3) {                                     // a small square in the corner between the line and the residual
+      const s = 0.3, n = [r[0] / dist, r[1] / dist], dir = dot(d, [0 - p[0], 0 - p[1]]) > 0 || Math.hypot(...p) < 1e-9 ? d : [-d[0], -d[1]];
+      const A = toPx([p[0] + s * dir[0], p[1] + s * dir[1]]), C = toPx([p[0] + s * dir[0] + s * n[0], p[1] + s * dir[1] + s * n[1]]), D = toPx([p[0] + s * n[0], p[1] + s * n[1]]);
+      corner.setAttribute("d", `M${A.join(",")} L${C.join(",")} L${D.join(",")}`);
+    } else corner.setAttribute("d", "");
+    const at = Math.abs(t - lam) < 0.05;
+    ro.textContent = `λ = ⟨x, b⟩ / ⟨b, b⟩ = ${f(dot(x, b))} / ${f(bb)} = ${f(lam)}, so the projection is λb = (${f(p[0])}, ${f(p[1])}) (filled dot). `
+      + (dist < 1e-9 ? "x is on the line, so it is its own projection: the residual is 0. "
+        : `The residual x − λb = (${f(r[0])}, ${f(r[1])}) is orthogonal to b (dashed), and the distance from x to the line is ${f(dist)}. `)
+      + `Trial point t·b with t = ${f(t)} (hollow dot): distance ${f(tdist)}` + (at ? ", the minimum, because t = λ." : ` ≥ ${f(dist)}.`);
+    ro.dataset.lambda = f(lam); ro.dataset.proj = `${f(p[0])},${f(p[1])}`; ro.dataset.dist = f(dist);
+  };
+  places.push(handle(svg, layer, () => b, (v) => { b = snap(v); draw(); }, "b", { step: 0.5 }));
+  places.push(handle(svg, layer, () => x, (v) => { x = snap(v); draw(); }, "x", { step: 0.5 }));
+  ctl.querySelector("input").addEventListener("input", (e) => { t = +e.target.value; draw(); });
+  draw();
+}
+
+const WIDGETS = { segment, "convexity-tester": convexityTester, hull, cone, hyperplane, relint, "norm-ball": normBall, ellipsoid, polyhedron, psd2, columns, rowops, span2, linmap2, inner2, fninner, proj2 };
 
 export function mountWidget(container, name, params = {}) {
   const fn = WIDGETS[name];

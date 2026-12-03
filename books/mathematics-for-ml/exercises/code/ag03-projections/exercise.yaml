@@ -1,0 +1,21 @@
+topic: ag.projections
+title: Projections, Gram–Schmidt and least squares
+playground: |
+  import numpy as np
+  from solution import (project_line, projection_matrix, project, gram_schmidt, project_affine,
+                        distance_to_affine, least_squares)
+
+  lam, p = project_line([3.0, 3.0, 0.0], [2.0, -1.0, 2.0])
+  print("onto a line: lambda =", round(lam, 6), " point =", np.round(p, 6))          # 1/3, (2/3, -1/3, 2/3)
+  B = np.array([[1.0, 0.0], [0.0, 1.0], [1.0, 1.0]])                                  # columns (1,0,1), (0,1,1)
+  lam, p = project([3.0, 4.0, 4.0], B)
+  print("onto a plane: lambda =", np.round(lam, 6), " point =", np.round(p, 6))      # (2, 3), (2, 3, 5)
+  P = projection_matrix(B)
+  print("P^2 = P?", np.allclose(P @ P, P), " symmetric?", np.allclose(P, P.T))       # True True
+  Q = gram_schmidt(np.array([[1.0, 1.0, 0.0], [2.0, 0.0, 1.0], [0.0, 1.0, 3.0]]).T)
+  print("Gram-Schmidt: Q^T Q = I?", np.allclose(Q.T @ Q, np.eye(3)), " third column * sqrt(6):", np.round(Q[:, 2] * np.sqrt(6), 6))
+  D = np.array([[1.0, 2.0, 0.0], [0.0, 1.0, 1.0], [1.0, 3.0, 1.0]]).T                # dependent: 3rd = 1st + 2nd
+  print("dependent spanning set ->", gram_schmidt(D).shape[1], "orthonormal columns")   # 2
+  print("onto the line (0,2) + t(1,1):", np.round(project_affine([3.0, 1.0], [0.0, 2.0], [[1.0], [1.0]]), 6),
+        " distance:", round(distance_to_affine([3.0, 1.0], [0.0, 2.0], [[1.0], [1.0]]), 6))   # (1, 3), 2.828427
+  print("least squares for c = 1, 2, 6:", np.round(least_squares(np.ones((3, 1)), [1.0, 2.0, 6.0]), 6))   # [3.]

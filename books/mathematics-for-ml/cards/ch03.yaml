@@ -84,3 +84,65 @@ cards:
     front: Define the inner product of two functions on $[a, b]$. Why are $\sin$ and $\cos$ orthogonal on $[-\pi, \pi]$?
     back: |
       $\langle u, v\rangle = \int_a^b u(x)v(x)\,dx$. $\sin x\cos x$ is odd (odd times even), and an odd function integrates to $0$ over $[-\pi, \pi]$.
+
+  - id: pj.definition
+    topic: ag.projections
+    kind: recall
+    front: What makes a linear map $\pi$ a projection? What extra property makes $P$ an **orthogonal** projection (dot product)?
+    back: |
+      $\pi^2 = \pi$: projecting twice is the same as projecting once. An orthogonal projection also leaves a residual $x - Px$ orthogonal to the image;
+      its matrix is symmetric, $P^\top = P$. ($\begin{bmatrix} 1 & 1 \\ 0 & 0 \end{bmatrix}$ has $P^2 = P$ but is not symmetric, so it is not orthogonal.)
+
+  - id: pj.line
+    topic: ag.projections
+    kind: recall
+    front: Project $x$ onto the line spanned by $b$ (dot product). Give $\lambda$, $\pi_U(x)$ and the projection matrix.
+    back: |
+      $\lambda = \dfrac{b^\top x}{b^\top b}$, $\pi_U(x) = \lambda b$, $P = \dfrac{bb^\top}{b^\top b}$. Example: $x = (2, 1, 4)$, $b = (1, 0, 2)$ gives $\lambda = 10/5 = 2$ and $\pi_U(x) = (2, 0, 4)$.
+
+  - id: pj.normal
+    topic: ag.projections
+    kind: why
+    front: Where does the normal equation $B^\top B\lambda = B^\top x$ come from? What do you need to know about $B$ before solving it?
+    back: |
+      The residual $x - B\lambda$ must be orthogonal to every column $b_i$: $b_i^\top(x - B\lambda) = 0$ for all $i$, that is $B^\top(x - B\lambda) = 0$. The columns
+      must be a **basis** (independent); otherwise $B^\top B$ is not invertible, so drop dependent vectors first. Then $P = B(B^\top B)^{-1}B^\top$.
+
+  - id: pj.onb
+    topic: ag.projections
+    kind: recall
+    front: How does projecting onto $U$ simplify when the columns of $B$ are an orthonormal basis of $U$?
+    back: |
+      $B^\top B = I$, so $\lambda = B^\top x$ and $\pi_U(x) = BB^\top x = \sum_i (b_i^\top x)\, b_i$. No system to solve.
+
+  - id: pj.closest
+    topic: ag.projections
+    kind: proof
+    front: Prove that if $p \in U$ and $x - p \perp U$, then $p$ is the unique closest point of $U$ to $x$.
+    back: |
+      For $u \in U$: $x - u = (x - p) + (p - u)$ with $p - u \in U$, so the cross term vanishes and $\|x - u\|^2 = \|x - p\|^2 + \|p - u\|^2 \ge \|x - p\|^2$
+      (Pythagoras). Equality only if $\|p - u\| = 0$, that is $u = p$.
+
+  - id: pj.gram-schmidt
+    topic: ag.projections
+    kind: recall
+    front: State the Gram–Schmidt process for a basis $b_1, \dots, b_n$. Why may you project onto each $u_j$ separately?
+    back: |
+      $u_1 = b_1$, $u_k = b_k - \sum_{j<k} \dfrac{\langle b_k, u_j\rangle}{\langle u_j, u_j\rangle} u_j$; then normalize. The $u_j$ are already orthogonal, so $B^\top B$ is diagonal and
+      the projection onto their span is the sum of the projections onto each line. (Project onto the $u_j$, not the original $b_j$.)
+
+  - id: pj.affine
+    topic: ag.projections
+    kind: recall
+    front: How do you project $x$ onto the affine subspace $L = x_0 + U$, and what is $d(x, L)$?
+    back: |
+      Shift, project, shift back: $\pi_L(x) = x_0 + \pi_U(x - x_0)$, and $d(x, L) = d(x - x_0, U)$. Example: $L = (0, 2) + \operatorname{span}[(1, 1)]$, $x = (3, 1)$ gives
+      $\pi_L(x) = (1, 3)$ and $d = 2\sqrt2$.
+
+  - id: pj.least-squares
+    topic: ag.projections
+    kind: why
+    front: $Ac = y$ has no solution. What is the least-squares solution, and what does it have to do with projections?
+    back: |
+      $y$ is not in the column space of $A$. Project it there: solve $A^\top A\,\hat c = A^\top y$. Then $A\hat c$ is the closest point of the column space to $y$,
+      so $\|A\hat c - y\|$ is as small as possible. Fitting one constant to $1, 2, 6$ gives the average, $3$.

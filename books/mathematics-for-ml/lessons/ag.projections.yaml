@@ -1,0 +1,472 @@
+topic: ag.projections
+title: Orthogonal projections
+minutes: 75
+objectives:
+  - Project a vector onto a line, and read off the coordinate $\lambda$, the projected point and the projection matrix.
+  - Project onto a subspace with the normal equation $B^\top B\lambda = B^\top x$, and use the shortcut $BB^\top x$ when the basis is orthonormal.
+  - Explain why the orthogonal residual makes the projection the closest point, and use projections for least-squares solutions.
+  - Turn any basis into an orthonormal one with Gram–Schmidt.
+  - Project onto an affine subspace by shifting it to the origin and back.
+
+steps:
+  # ------------------------------------------------------------------ 1. guess first
+  - id: pre
+    type: prequestion
+    title: Before we start, a guess
+    question:
+      id: pj-pre-closest
+      kind: mcq
+      prompt: Which point on the line through $0$ spanned by $b = (2, 1)$ is closest to $x = (1, 3)$?
+      options:
+        - {id: same-x, text: "$(1, 0.5)$, the point of the line with the same first entry as $x$"}
+        - {id: right, text: "$(2, 1)$"}
+        - {id: same-y, text: "$(6, 3)$, the point of the line with the same second entry as $x$"}
+        - {id: nodiv, text: "$(10, 5)$, which is $(b^\\top x)\\, b$"}
+      answer: right
+      hints:
+        - "At the closest point $p$, the segment from $p$ to $x$ meets the line at a right angle."
+      explanation: |
+        The closest point is $p = (2, 1)$: the leftover $x - p = (-1, 2)$ is orthogonal to the line, since $(-1, 2)^\top(2, 1) = 0$. The two "same entry"
+        points are where a vertical or a horizontal segment from $x$ meets the line. Those segments don't meet it at a right angle, so they're longer.
+        $(b^\top x)\,b$ forgets to divide by $\|b\|^2 = 5$. This lesson turns the right angle into a formula.
+
+  # ------------------------------------------------------------------ 2. lines
+  - id: line
+    type: read
+    title: Projecting onto a line
+    pages: [81, 85]
+    notes:
+      - "Projecting onto the line spanned by $b$: $\\lambda = \\dfrac{\\langle x, b\\rangle}{\\langle b, b\\rangle}$, the point is $\\lambda b$, and with the dot product the matrix is $P = \\dfrac{bb^\\top}{b^\\top b}$."
+      - "Everything comes from one condition: the residual $x - \\lambda b$ is orthogonal to $b$."
+    body: |
+      **What a projection is.** Let $U$ be a subspace of a vector space $V$. A linear map $\pi : V \to U$ is a **projection** if $\pi^2 = \pi \circ \pi = \pi$:
+      projecting a second time changes nothing. A matrix $P$ with $P^2 = P$ is a **projection matrix**.
+
+      Projections are the tool for compressing data: replace a point of $\mathbf{R}^D$ by a point of a smaller subspace, losing as little as possible. Chapter 10
+      (dimensionality reduction) is built on this, and least squares in Chapter 9 can be read as a projection too. Unless said otherwise, the inner
+      product is the dot product.
+
+      **Onto a line.** Let $U = \operatorname{span}[b]$ with $b \neq 0$. The **orthogonal projection** $\pi_U(x)$ is the point of $U$ closest to $x$. Two facts pin it down:
+
+      - it lies on the line, so $\pi_U(x) = \lambda b$ for some number $\lambda$;
+      - the residual $x - \pi_U(x)$ is orthogonal to the line (why this gives the closest point is a proof below).
+
+      So $\langle x - \lambda b, b\rangle = 0$. Bilinearity turns this into $\langle x, b\rangle - \lambda\langle b, b\rangle = 0$, which gives three things in turn:
+
+      $$\lambda = \frac{\langle x, b\rangle}{\langle b, b\rangle}, \qquad \pi_U(x) = \lambda b = \frac{b^\top x}{b^\top b}\, b = \frac{bb^\top}{b^\top b}\, x, \qquad P = \frac{bb^\top}{b^\top b}.$$
+
+      (The last two forms use the dot product.) $\lambda$ is the **coordinate** of the projection with respect to $b$. If $\|b\| = 1$, it is simply
+      $\lambda = \langle x, b\rangle$, as for an orthonormal basis.
+
+      **Length.** $\|\pi_U(x)\| = |\lambda|\,\|b\|$, and with the dot product this equals $|\cos\omega|\,\|x\|$, where $\omega$ is the angle between $x$ and $b$.
+      If $x$ is a unit vector, its projection onto the horizontal axis has length $|\cos\omega|$, as in trigonometry.
+
+      **The matrix.** $bb^\top$ is an $n \times n$ matrix of rank 1, and it is symmetric. $P^2 = P$ because $bb^\top bb^\top = b\,(b^\top b)\,b^\top$. The projected point
+      is still a vector with $n$ entries, but a single number, $\lambda$, describes it.
+
+  - id: line-worked
+    type: worked_example
+    title: "Worked example: projecting onto a line in R³"
+    problem: |
+      Project $x = (3, 3, 0)$ onto the line spanned by $b = (2, -1, 2)$. Find $\lambda$, $\pi_U(x)$, the distance from $x$ to the line, and the projection matrix.
+    lines:
+      - text: "$b^\\top x = 6 - 3 + 0 = 3$ and $b^\\top b = 4 + 1 + 4 = 9$, so $\\lambda = \\tfrac{3}{9} = \\tfrac13$."
+      - text: "$\\pi_U(x) = \\tfrac13 (2, -1, 2) = \\left(\\tfrac23, -\\tfrac13, \\tfrac23\\right)$."
+      - text: "Check the right angle: $x - \\pi_U(x) = \\tfrac13(7, 10, -2)$, and $\\tfrac13(7, 10, -2)^\\top (2, -1, 2) = \\tfrac13(14 - 10 - 4) = 0$."
+        why: What would this check give if you had forgotten to divide by $b^\top b$?
+      - text: "Distance: $\\|x - \\pi_U(x)\\| = \\tfrac13\\sqrt{49 + 100 + 4} = \\tfrac13\\sqrt{153} = \\sqrt{17} \\approx 4.12$."
+      - text: "$P = \\dfrac{bb^\\top}{9} = \\dfrac19\\begin{bmatrix} 4 & -2 & 4 \\\\ -2 & 1 & -2 \\\\ 4 & -2 & 4 \\end{bmatrix}$, and $Px = \\tfrac19(12 - 6, -6 + 3, 12 - 6) = \\left(\\tfrac23, -\\tfrac13, \\tfrac23\\right)$. ∎"
+        why: Each column of $P$ is a multiple of $b$. Why must that be so?
+
+  - id: line-lambda
+    type: question
+    title: The coordinate on the line
+    question:
+      id: pj-line-lambda
+      kind: numeric
+      prompt: Project $x = (2, 1, 4)$ onto the line spanned by $b = (1, 0, 2)$. What is the coordinate $\lambda$, so that $\pi_U(x) = \lambda b$?
+      answer: 2
+      tolerance: 0.000001
+      hints:
+        - "$\\lambda = \\dfrac{b^\\top x}{b^\\top b}$. The denominator is $\\|b\\|^2$, not $\\|b\\|$."
+      explanation: |
+        $b^\top x = 2 + 0 + 8 = 10$ and $b^\top b = 5$, so $\lambda = 2$ and $\pi_U(x) = (2, 0, 4)$. The residual $(0, 1, 0)$ is orthogonal to $b$, as it must be.
+        Dividing by $\|b\| = \sqrt5$ instead gives $10/\sqrt5 \approx 4.47$, which is the **length** of $\pi_U(x)$, not its coordinate.
+
+  - id: line-widget
+    type: widget
+    title: Drag the point, watch the shadow
+    widget: proj2
+    params: {b: [3, 1], x: [1, 3], t: 1.4}
+    task: |
+      Drag $x$ and $b$; the line $U$ runs through $0$ along $b$. The filled dot is the projection $\pi_U(x) = \lambda b$, and the dashed segment is the residual $x - \pi_U(x)$, always at a right angle
+      to the line. The slider moves a trial point $t\,b$ (the hollow dot) along the line: its distance to $x$ is smallest exactly at $t = \lambda$.
+      Then stretch $b$ to twice its length, or flip it: $\lambda$ changes, but the projected point doesn't.
+    question:
+      id: pj-widget-same
+      kind: multi
+      prompt: With $b = (3, 1)$, which of these $x$ have the projection $\pi_U(x) = (3, 1)$? (Select all that apply.)
+      options:
+        - {id: p1, text: "$(3, 1)$"}
+        - {id: p2, text: "$(4, -2)$"}
+        - {id: p3, text: "$(2, 4)$"}
+        - {id: p4, text: "$(1, 3)$"}
+        - {id: p5, text: "$(6, 2)$"}
+      answer: [p1, p2, p3]
+      hints:
+        - "$\\pi_U(x) = (3, 1) = 1 \\cdot b$ means $\\lambda = 1$, that is $b^\\top x = b^\\top b = 10$."
+      explanation: |
+        $b^\top x$ is $10$, $10$, $10$, $6$ and $20$, so the first three have $\lambda = 1$.
+        - **$(3, 1)$:** $b$ itself. It is already on the line, so projecting changes nothing.
+        - **$(4, -2)$ and $(2, 4)$:** they differ from $(3, 1)$ by $(1, -3)$ and $(-1, 3)$, which are orthogonal to $b$.
+        - **$(1, 3)$:** $\lambda = 0.6$, so the projection is $(1.8, 0.6)$.
+        - **$(6, 2)$:** it is $2b$, so it projects to itself, $(6, 2)$.
+
+        All points with the same projection form a line at a right angle to $U$, through that projection.
+
+  # ------------------------------------------------------------------ 3. general subspaces
+  - id: subspace
+    type: read
+    title: Projecting onto a subspace
+    pages: [85, 88]
+    notes:
+      - "Normal equation: $B^\\top B\\,\\lambda = B^\\top x$. Then $\\pi_U(x) = B\\lambda$ and $P = B(B^\\top B)^{-1}B^\\top$."
+      - "The columns of $B$ must be a **basis** of $U$. If you are given a dependent spanning set, drop vectors first."
+      - "Orthonormal basis: $B^\\top B = I$, so $\\lambda = B^\\top x$ and $\\pi_U(x) = BB^\\top x$. No system to solve."
+    body: |
+      Now let $U \subseteq \mathbf{R}^n$ have a basis $b_1, \dots, b_m$, and put the basis vectors into the columns of $B = [b_1, \dots, b_m] \in \mathbf{R}^{n \times m}$.
+      The projection lies in $U$, so $\pi_U(x) = \lambda_1 b_1 + \cdots + \lambda_m b_m = B\lambda$. The residual must be orthogonal to **every** basis vector:
+
+      $$b_i^\top (x - B\lambda) = 0 \ \text{ for } i = 1, \dots, m \iff B^\top(x - B\lambda) = 0 \iff B^\top B\,\lambda = B^\top x .$$
+
+      This is the **normal equation**. Because the columns of $B$ are independent, the $m \times m$ matrix $B^\top B$ is invertible, so
+
+      $$\lambda = (B^\top B)^{-1}B^\top x, \qquad \pi_U(x) = B(B^\top B)^{-1}B^\top x, \qquad P = B(B^\top B)^{-1}B^\top .$$
+
+      $(B^\top B)^{-1}B^\top$ is the **pseudo-inverse** of $B$. It exists for non-square $B$; all it needs is full column rank. For $m = 1$ these
+      formulas are the line formulas again, since $B^\top B = b^\top b$ is a number.
+
+      **Check your work** with the two defining properties: the residual is orthogonal to every column of $B$, and $P^2 = P$. This $P$ is also symmetric.
+      (A margin note in the book says projection matrices are always symmetric. That holds for these orthogonal projections, but not for every matrix
+      with $P^2 = P$: $\begin{bmatrix} 1 & 1 \\ 0 & 0 \end{bmatrix}$ satisfies $P^2 = P$ and is not symmetric. It projects along a slanted direction.)
+
+      **Orthonormal basis.** If the columns of $B$ are orthonormal, then $B^\top B = I$ and everything simplifies: $\lambda = B^\top x$ and $\pi_U(x) = BB^\top x$.
+      No inverse is needed.
+
+      **Projection error and least squares.** The distance $\|x - \pi_U(x)\|$ is the **projection error**, also called the reconstruction error. It measures
+      what compression loses, and Chapter 10 derives PCA by minimizing it. If $Ax = b$ has no solution, $b$ is not in the column space of $A$. The
+      best you can do is to project $b$ onto that column space: solve $A^\top A\,\hat x = A^\top b$. This $\hat x$ is the **least-squares solution**,
+      because it makes $\|A\hat x - b\|$ as small as possible. Chapter 9 returns to it.
+
+  - id: subspace-faded
+    type: faded_example
+    title: "Your turn, with scaffolding: projecting onto a plane in R³"
+    problem: |
+      Project $x = (3, 4, 4)$ onto $U = \operatorname{span}[(1, 0, 1),\ (0, 1, 1)]$, and find the projection error.
+    lines:
+      - text: "The two vectors are independent, so they are a basis: $B = \\begin{bmatrix} 1 & 0 \\\\ 0 & 1 \\\\ 1 & 1 \\end{bmatrix}$."
+      - text: "$B^\\top B = \\begin{bmatrix} 2 & 1 \\\\ 1 & 2 \\end{bmatrix}$ and $B^\\top x = (3 + 4,\\ 4 + 4) = (7, 8)$."
+      - text: "Solve the normal equation $\\begin{bmatrix} 2 & 1 \\\\ 1 & 2 \\end{bmatrix}\\lambda = \\begin{bmatrix} 7 \\\\ 8 \\end{bmatrix}$."
+        question:
+          id: pj-faded-lambda
+          kind: mcq
+          prompt: What is $\lambda$?
+          options:
+            - {id: right, text: "$\\lambda = (2, 3)$"}
+            - {id: rhs, text: "$\\lambda = (7, 8)$"}
+            - {id: swap, text: "$\\lambda = (3, 2)$"}
+            - {id: entries, text: "$\\lambda = (3, 4)$"}
+          answer: right
+          hints:
+            - "Subtract the second equation from the first: $\\lambda_1 - \\lambda_2 = -1$."
+          explanation: |
+            $2\lambda_1 + \lambda_2 = 7$ and $\lambda_1 + 2\lambda_2 = 8$ give $\lambda = (2, 3)$. $(7, 8)$ is $B^\top x$: that would be the answer only if $B^\top B = I$,
+            which needs an orthonormal basis. $(3, 4)$ are the first two entries of $x$, which look like coordinates but aren't.
+      - text: "$\\pi_U(x) = 2(1, 0, 1) + 3(0, 1, 1) = (2, 3, 5)$."
+      - text: "Check: the residual $x - \\pi_U(x) = (1, 1, -1)$ is orthogonal to $(1, 0, 1)$ and to $(0, 1, 1)$. The projection error is $\\|(1, 1, -1)\\| = \\sqrt3$. ∎"
+        why: The residual is a multiple of the plane's normal vector. Why must it be, for a plane in $\mathbf{R}^3$?
+
+  - id: dependent
+    type: question
+    title: A spanning set that isn't a basis
+    question:
+      id: pj-dependent
+      kind: numeric
+      prompt: |
+        $U = \operatorname{span}[(1, 2, 0),\ (0, 1, 1),\ (1, 3, 1)]$ and $x = (3, 1, 1)$. What is $d(x, U)^2$, the squared distance from $x$ to $U$?
+      answer: 6
+      tolerance: 0.000001
+      hints:
+        - "With all three vectors as columns, $B^\\top B$ is not invertible. Is one of the vectors a combination of the others?"
+        - "Keep a basis of $U$, then solve the normal equation."
+      explanation: |
+        $(1, 3, 1) = (1, 2, 0) + (0, 1, 1)$, so $U$ is the plane spanned by the first two vectors. With those as $B$: $B^\top B = \begin{bmatrix} 5 & 2 \\ 2 & 2 \end{bmatrix}$
+        and $B^\top x = (5, 2)$, so $\lambda = (1, 0)$ and $\pi_U(x) = (1, 2, 0)$. The residual is $(2, -1, 1)$, orthogonal to both basis vectors, and
+        $d(x, U)^2 = 4 + 1 + 1 = 6$.
+
+  - id: onb-shortcut
+    type: question
+    title: The orthonormal shortcut
+    question:
+      id: pj-onb
+      kind: mcq
+      prompt: |
+        $q_1 = \tfrac{1}{\sqrt2}(1, 0, 1)$ and $q_2 = (0, 1, 0)$ are orthonormal. Project $x = (3, 5, 1)$ onto $U = \operatorname{span}[q_1, q_2]$.
+      options:
+        - {id: right, text: "$(2, 5, 2)$"}
+        - {id: unnorm, text: "$(4, 5, 4)$"}
+        - {id: itself, text: "$(3, 5, 1)$"}
+        - {id: one, text: "$(2, 0, 2)$"}
+      answer: right
+      hints:
+        - "$\\pi_U(x) = (q_1^\\top x)\\,q_1 + (q_2^\\top x)\\,q_2$, that is $QQ^\\top x$."
+      explanation: |
+        $q_1^\top x = 4/\sqrt2$ and $q_2^\top x = 5$, so $\pi_U(x) = \tfrac{4}{\sqrt2}\cdot\tfrac{1}{\sqrt2}(1, 0, 1) + 5(0, 1, 0) = (2, 5, 2)$. The residual $(1, 0, -1)$ is orthogonal to both.
+        - $(4, 5, 4)$ uses $(1, 0, 1)$ without normalizing it: the shortcut needs unit vectors.
+        - $x$ itself would mean $x \in U$, but it isn't: $x$ has a nonzero residual.
+        - $(2, 0, 2)$ projects onto $q_1$ only and forgets $q_2$.
+
+  - id: least-squares
+    type: question
+    title: Least squares in one line
+    question:
+      id: pj-lsq
+      kind: numeric
+      prompt: |
+        Fit one number $c$ to the three measurements $1, 2, 6$: the system $c = 1,\ c = 2,\ c = 6$ has no solution. What is its least-squares solution $\hat c$?
+      answer: 3
+      tolerance: 0.000001
+      hints:
+        - "Write it as $A c = y$ with $A = (1, 1, 1)^\\top$ and $y = (1, 2, 6)$, then solve $A^\\top A\\, \\hat c = A^\\top y$."
+      explanation: |
+        $A^\top A = 3$ and $A^\top y = 9$, so $\hat c = 3$, the average. The fitted values $(3, 3, 3)$ are the projection of $y$ onto the line spanned by
+        $(1, 1, 1)$. The leftover $(-2, -1, 3)$ is orthogonal to $(1, 1, 1)$, because its entries add up to $0$.
+
+  - id: matrix-facts
+    type: question
+    title: What a projection matrix can and can't do
+    question:
+      id: pj-matrix-facts
+      kind: multi
+      prompt: Let $P = B(B^\top B)^{-1}B^\top$ be the orthogonal projection onto a subspace $U \subsetneq \mathbf{R}^n$ with $U \ne \{0\}$. Which statements are true? (Select all that apply.)
+      options:
+        - {id: idem, text: "$P^2 = P$"}
+        - {id: sym, text: "$P^\\top = P$"}
+        - {id: inv, text: "$P$ is invertible."}
+        - {id: fix, text: "$Px = x$ for every $x \\in U$."}
+        - {id: anyidem, text: "Every matrix with $P^2 = P$ is an orthogonal projection."}
+      answer: [idem, sym, fix]
+      hints:
+        - "What does $P$ do to a nonzero vector of $U^\\perp$?"
+      explanation: |
+        - **True:** $P^2 = B(B^\top B)^{-1}(B^\top B)(B^\top B)^{-1}B^\top = P$.
+        - **True:** transposing reverses the product, and $(B^\top B)^{-1}$ is symmetric.
+        - **False:** $U \ne \mathbf{R}^n$, so $U^\perp$ contains some $w \ne 0$, and $Pw = 0$ (its closest point in $U$ is $0$). A matrix with a nonzero kernel isn't invertible.
+        - **True:** a point of $U$ is its own closest point. In matrix form, $x = B\lambda$ gives $Px = B(B^\top B)^{-1}B^\top B\lambda = B\lambda = x$.
+        - **False:** $\begin{bmatrix} 1 & 1 \\ 0 & 0 \end{bmatrix}$ has $P^2 = P$ but isn't symmetric. It maps $(0, 1)$ to $(1, 0)$, and the residual $(-1, 1)$ is not orthogonal to the image, the $x_1$-axis.
+
+  - id: closest-proof
+    type: question
+    title: "Prove it yourself: the orthogonal residual gives the closest point"
+    question:
+      id: pj-closest-proof
+      kind: proof
+      prompt: |
+        Let $U$ be a subspace of an inner product space, and let $p \in U$ be such that $x - p$ is orthogonal to every vector of $U$. Prove that
+        $\|x - u\| \geq \|x - p\|$ for every $u \in U$, with equality only for $u = p$.
+      rubric:
+        - "Splits $x - u = (x - p) + (p - u)$ and notes that $p - u \\in U$, because $U$ is a subspace."
+        - "Expands $\\|x - u\\|^2$ and uses $\\langle x - p, p - u\\rangle = 0$ to get $\\|x - u\\|^2 = \\|x - p\\|^2 + \\|p - u\\|^2$ (Pythagoras)."
+        - "Concludes $\\|x - u\\| \\geq \\|x - p\\|$, with equality only when $\\|p - u\\| = 0$, that is $u = p$."
+      model_answer: |
+        Let $u \in U$. Write $x - u = (x - p) + (p - u)$. Both $p$ and $u$ lie in the subspace $U$, so $p - u \in U$, and therefore $\langle x - p, p - u\rangle = 0$.
+        Expanding with bilinearity and symmetry:
+
+        $$\|x - u\|^2 = \|x - p\|^2 + 2\langle x - p, p - u\rangle + \|p - u\|^2 = \|x - p\|^2 + \|p - u\|^2 \geq \|x - p\|^2 .$$
+
+        Taking square roots gives $\|x - u\| \geq \|x - p\|$. Equality holds exactly when $\|p - u\|^2 = 0$, which by positive definiteness means $u = p$. ∎
+      hints:
+        - "Go from $x$ to $u$ through $p$: $x - u = (x - p) + (p - u)$. Which of the two pieces lies in $U$?"
+      explanation: This is Pythagoras' theorem. It is why "orthogonal residual" and "closest point" describe the same point, and why that point is unique.
+
+  # ------------------------------------------------------------------ 4. Gram–Schmidt
+  - id: gram-schmidt
+    type: read
+    title: Gram–Schmidt orthogonalization
+    pages: [89, 90]
+    notes:
+      - "$u_1 = b_1$, then subtract from each $b_k$ its projection onto the $u$'s found so far. Normalize at the end for an ONB."
+      - "Project onto the new vectors $u_j$, not onto the original $b_j$: only the $u_j$ are orthogonal."
+    body: |
+      Orthonormal bases make projections and coordinates cheap. **Gram–Schmidt** turns any basis $(b_1, \dots, b_n)$ into an orthogonal basis
+      $(u_1, \dots, u_n)$ of the same space:
+
+      $$u_1 = b_1, \qquad u_k = b_k - \pi_{\operatorname{span}[u_1, \dots, u_{k-1}]}(b_k) \quad \text{for } k = 2, \dots, n .$$
+
+      Each $u_k$ is the residual of $b_k$ after projecting it onto the span of the earlier vectors, so it is orthogonal to all of them. At every step,
+      $\operatorname{span}[u_1, \dots, u_k] = \operatorname{span}[b_1, \dots, b_k]$.
+
+      **The projection is easy here.** $u_1, \dots, u_{k-1}$ are already orthogonal, so $B^\top B$ is diagonal, and the projection onto their span is just
+      the sum of the projections onto each line:
+
+      $$u_k = b_k - \sum_{j=1}^{k-1} \frac{\langle b_k, u_j\rangle}{\langle u_j, u_j\rangle}\, u_j .$$
+
+      Dividing each $u_k$ by its length gives an orthonormal basis. Gram–Schmidt works the same way for any inner product.
+
+  - id: gs-worked
+    type: worked_example
+    title: "Worked example: two steps of Gram–Schmidt"
+    problem: |
+      Make $b_1 = (1, 1, 0)$ and $b_2 = (2, 0, 1)$ orthonormal.
+    lines:
+      - text: "$u_1 = b_1 = (1, 1, 0)$."
+      - text: "$\\langle b_2, u_1\\rangle = 2$ and $\\langle u_1, u_1\\rangle = 2$, so the projection of $b_2$ onto $\\operatorname{span}[u_1]$ is $\\tfrac22 u_1 = (1, 1, 0)$."
+      - text: "$u_2 = b_2 - (1, 1, 0) = (1, -1, 1)$. Check: $u_1^\\top u_2 = 1 - 1 + 0 = 0$."
+        why: Is $u_2$ still in the span of $b_1$ and $b_2$? Write it as a combination of them.
+      - text: "Normalize: $c_1 = \\tfrac{1}{\\sqrt2}(1, 1, 0)$ and $c_2 = \\tfrac{1}{\\sqrt3}(1, -1, 1)$ are an ONB of $\\operatorname{span}[b_1, b_2]$. ∎"
+
+  - id: gs-third
+    type: question
+    title: The third vector
+    question:
+      id: pj-gs-third
+      kind: mcq
+      prompt: |
+        Continue the example with $b_3 = (0, 1, 3)$, using $u_1 = (1, 1, 0)$ and $u_2 = (1, -1, 1)$. What is $u_3$?
+      options:
+        - {id: right, text: "$u_3 = \\tfrac76(-1, 1, 2)$"}
+        - {id: oldb, text: "$u_3 = (-1.7, 0.5, 2.4)$"}
+        - {id: nodiv, text: "$u_3 = (-3, 2, 1)$"}
+        - {id: onlylast, text: "$u_3 = \\tfrac13(-2, 5, 7)$"}
+      answer: right
+      hints:
+        - "$u_3 = b_3 - \\dfrac{\\langle b_3, u_1\\rangle}{\\langle u_1, u_1\\rangle}u_1 - \\dfrac{\\langle b_3, u_2\\rangle}{\\langle u_2, u_2\\rangle}u_2$. Check your answer against $u_1$ and $u_2$."
+      explanation: |
+        $\langle b_3, u_1\rangle = 1$ and $\langle b_3, u_2\rangle = 0 - 1 + 3 = 2$, so $u_3 = (0, 1, 3) - \tfrac12(1, 1, 0) - \tfrac23(1, -1, 1) = \left(-\tfrac76, \tfrac76, \tfrac73\right)$. It is orthogonal to
+        $u_1$ and $u_2$.
+        - $(-1.7, 0.5, 2.4)$ projects onto the original $b_2$ instead of $u_2$. It isn't orthogonal to $u_1$: the dot product is $-1.2$.
+        - $(-3, 2, 1)$ forgets to divide by $\langle u_j, u_j\rangle$.
+        - $\tfrac13(-2, 5, 7)$ subtracts only the projection onto $u_2$, so it is still not orthogonal to $u_1$.
+
+  # ------------------------------------------------------------------ 5. affine subspaces
+  - id: affine
+    type: read
+    title: Projecting onto an affine subspace
+    pages: [90, 90]
+    notes:
+      - "$\\pi_L(x) = x_0 + \\pi_U(x - x_0)$: shift so that $L$ passes through $0$, project, then shift back."
+    body: |
+      An affine subspace $L = x_0 + U$ (a line or plane that need not pass through $0$; see Chapter 2) is not a subspace, so the formulas above don't
+      apply directly. Instead, reduce to a case you can solve:
+
+      1. Subtract the support point: $x - x_0$, and $L - x_0 = U$ is a subspace.
+      2. Project onto $U$: $\pi_U(x - x_0)$.
+      3. Add the support point back:
+
+      $$\pi_L(x) = x_0 + \pi_U(x - x_0).$$
+
+      Shifting doesn't change distances, so the distance from $x$ to $L$ is the distance from $x - x_0$ to $U$: $d(x, L) = \|x - \pi_L(x)\| = d(x - x_0, U)$.
+      Chapter 12 uses this to measure how far points are from a separating hyperplane.
+
+  - id: affine-q
+    type: question
+    title: A line that misses the origin
+    question:
+      id: pj-affine
+      kind: mcq
+      prompt: |
+        $L = \{(0, 2) + t(1, 1) : t \in \mathbf{R}\}$ is a line in $\mathbf{R}^2$. Which point of $L$ is closest to $x = (3, 1)$?
+      options:
+        - {id: right, text: "$(1, 3)$"}
+        - {id: noshift, text: "$(2, 2)$"}
+        - {id: noback, text: "$(1, 1)$"}
+        - {id: x0plus, text: "$(2, 4)$"}
+      answer: right
+      hints:
+        - "Shift: $x - x_0 = (3, -1)$. Project that onto $\\operatorname{span}[(1, 1)]$, then add $x_0$ back."
+      explanation: |
+        $\pi_U((3, -1)) = \tfrac{2}{2}(1, 1) = (1, 1)$, so $\pi_L(x) = (0, 2) + (1, 1) = (1, 3)$. The residual $(2, -2)$ is orthogonal to the direction $(1, 1)$, and the distance is $2\sqrt2$.
+        - $(2, 2)$ projects $x$ onto the parallel line through $0$. That point isn't on $L$ at all.
+        - $(1, 1)$ forgets to add $x_0$ back.
+        - $(2, 4) = x_0 + \pi_U(x)$ is on $L$ but isn't the closest point, because it skips the shift before projecting.
+
+  # ------------------------------------------------------------------ 6. code
+  - id: code
+    type: code
+    title: "Code it: projections, Gram–Schmidt and least squares"
+    exercise: ag03-projections
+    intro: |
+      Project onto lines, subspaces and affine subspaces; build projection matrices; orthonormalize with Gram–Schmidt (also when the spanning
+      vectors are dependent); and solve an unsolvable system in the least-squares sense.
+
+  # ------------------------------------------------------------------ 7. exit quiz
+  - id: exit
+    type: exit_quiz
+    title: Exit quiz
+    questions:
+      - id: pj-exit-length
+        kind: numeric
+        prompt: Project $x = (5, 0)$ onto the line spanned by $b = (3, 4)$. What is the length $\|\pi_U(x)\|$?
+        answer: 3
+        tolerance: 0.000001
+        hints:
+          - "$\\lambda = b^\\top x / b^\\top b$, and $\\|\\pi_U(x)\\| = |\\lambda|\\,\\|b\\|$."
+        explanation: |
+          $\lambda = 15/25 = 0.6$ and $\pi_U(x) = (1.8, 2.4)$, of length $0.6 \cdot 5 = 3$. Equivalently $|\cos\omega|\,\|x\| = \tfrac35 \cdot 5 = 3$.
+      - id: pj-exit-matrix
+        kind: mcq
+        prompt: What is the projection matrix onto the line spanned by $(1, 1)$ in $\mathbf{R}^2$?
+        options:
+          - {id: right, text: "$\\tfrac12\\begin{bmatrix} 1 & 1 \\\\ 1 & 1 \\end{bmatrix}$"}
+          - {id: nodiv, text: "$\\begin{bmatrix} 1 & 1 \\\\ 1 & 1 \\end{bmatrix}$"}
+          - {id: sqrt, text: "$\\tfrac{1}{\\sqrt2}\\begin{bmatrix} 1 & 1 \\\\ 1 & 1 \\end{bmatrix}$"}
+          - {id: perp, text: "$\\tfrac12\\begin{bmatrix} 1 & -1 \\\\ -1 & 1 \\end{bmatrix}$"}
+        answer: right
+        hints:
+          - "$P = bb^\\top / b^\\top b$. Check $P^2 = P$."
+        explanation: |
+          $bb^\top$ is the all-ones matrix and $b^\top b = 2$. Without dividing, $P^2 = 2P$; dividing by $\|b\| = \sqrt2$ gives $P^2 = \sqrt2 P$. Only $\|b\|^2$ makes $P^2 = P$.
+          The last matrix is the projection onto the perpendicular line, spanned by $(1, -1)$.
+      - id: pj-exit-distance
+        kind: numeric
+        prompt: |
+          $U = \operatorname{span}[(1, 1, 1, 1),\ (1, -1, 1, -1)]$ and $x = (1, 2, 3, 4)$. What is $d(x, U)^2$?
+        answer: 4
+        tolerance: 0.000001
+        hints:
+          - "The two spanning vectors are orthogonal, so $B^\\top B$ is diagonal and you can project onto each one separately."
+        explanation: |
+          $\lambda_1 = 10/4 = 2.5$ and $\lambda_2 = (1 - 2 + 3 - 4)/4 = -0.5$, so $\pi_U(x) = 2.5(1, 1, 1, 1) - 0.5(1, -1, 1, -1) = (2, 3, 2, 3)$. The residual $(-1, -1, 1, 1)$ is
+          orthogonal to both spanning vectors, and $d(x, U)^2 = 4$.
+      - id: pj-exit-gs
+        kind: mcq
+        prompt: Apply Gram–Schmidt (in this order) to $b_1 = (3, 4)$, $b_2 = (1, 0)$, and normalize. Which ONB do you get?
+        options:
+          - {id: right, text: "$(0.6, 0.8)$, $(0.8, -0.6)$"}
+          - {id: unnorm, text: "$(0.6, 0.8)$, $(0.64, -0.48)$"}
+          - {id: std, text: "$(1, 0)$, $(0, 1)$"}
+          - {id: sign, text: "$(0.6, 0.8)$, $(-0.8, 0.6)$"}
+        answer: right
+        hints:
+          - "$u_2 = b_2 - \\dfrac{\\langle b_2, u_1\\rangle}{\\langle u_1, u_1\\rangle}u_1$, then divide each vector by its length."
+        explanation: |
+          $u_1 = (3, 4)$, $c_1 = (0.6, 0.8)$. $u_2 = (1, 0) - \tfrac{3}{25}(3, 4) = (0.64, -0.48)$, of length $0.8$, so $c_2 = (0.8, -0.6)$.
+          - $(0.64, -0.48)$ is $u_2$ before normalizing.
+          - The standard basis is orthonormal too, but Gram–Schmidt keeps the direction of $b_1$, so $c_1 = (0.6, 0.8)$.
+          - $(-0.8, 0.6)$ is orthogonal to $c_1$, but it points away from $b_2$. Gram–Schmidt's $u_2$ always has a positive inner product with $b_2$.
+      - id: pj-exit-facts
+        kind: multi
+        prompt: Which statements are true? (Select all that apply.)
+        options:
+          - {id: resid, text: "The residual $x - \\pi_U(x)$ is orthogonal to every vector of $U$."}
+          - {id: basis, text: "$\\pi_U(x)$ depends on which basis of $U$ you use."}
+          - {id: affine, text: "$\\pi_L(x) = x_0 + \\pi_U(x - x_0)$ for $L = x_0 + U$."}
+          - {id: onbshort, text: "$\\pi_U(x) = BB^\\top x$ for any basis $B$ of $U$."}
+        answer: [resid, affine]
+        hints:
+          - "$\\pi_U(x)$ is defined as the closest point of $U$. Does that mention a basis?"
+        explanation: |
+          - **True:** this is the condition the formulas are built from.
+          - **False:** the closest point of $U$ is defined without any basis. A different basis changes the coordinates $\lambda$, not the point $B\lambda$.
+          - **True:** shift, project, shift back.
+          - **False:** $BB^\top x$ needs an orthonormal basis. In general you need $B(B^\top B)^{-1}B^\top x$.

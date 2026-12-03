@@ -987,3 +987,179 @@ def test_lessons_render_on_a_phone(tmp_path, topic):
                     assert b.js("!!document.querySelector('.widget .readout')"), step.id
         finally:
             b.close()
+
+
+# ---------------------------------------------------------------- ag.projections
+
+def _proj(x, B):
+    B = np.asarray(B, float).reshape(len(x), -1)
+    return B @ np.linalg.lstsq(B, np.asarray(x, float), rcond=None)[0]
+
+
+def test_pj_answer_keys():
+    rng = np.random.default_rng(5)
+    x, b = np.array([1, 3.]), np.array([2, 1.])
+    line_pts = {"same-x": [1, .5], "right": [2, 1], "same-y": [6, 3], "nodiv": [10, 5]}
+    dist = {k: np.linalg.norm(x - v) for k, v in line_pts.items()}
+    assert min(dist, key=dist.get) == q("pj-pre-closest").answer and np.allclose(_proj(x, b), [2, 1])
+    assert np.allclose(np.array(line_pts["nodiv"]), (b @ x) * b)
+    for k in ("same-x", "same-y", "nodiv", "right"):                      # every option is on the line
+        assert abs(np.linalg.det(np.array([b, line_pts[k]]))) < 1e-12
+    # worked example
+    b, x = np.array([2, -1, 2.]), np.array([3, 3, 0.])
+    p = _proj(x, b)
+    assert np.allclose(p, np.array([2, -1, 2]) / 3) and np.isclose(np.linalg.norm(x - p), np.sqrt(17))
+    assert np.allclose(9 * np.outer(b, b) / (b @ b), [[4, -2, 4], [-2, 1, -2], [4, -2, 4]])
+    b, x = np.array([1, 0, 2.]), np.array([2, 1, 4.])
+    assert (b @ x) / (b @ b) == q("pj-line-lambda").answer and np.isclose(np.linalg.norm(_proj(x, b)), 10 / np.sqrt(5))
+    b = np.array([3, 1.])
+    same = {k for k, v in _opt_vectors("pj-widget-same").items() if np.allclose(_proj(v, b), [3, 1])}
+    assert same == set(q("pj-widget-same").answer)
+    assert np.allclose(_proj([1, 3.], b), [1.8, .6]) and np.isclose(np.linalg.norm(np.array([1, 3.]) - [1.8, .6]), np.sqrt(6.4))
+    # faded: plane spanned by (1,0,1), (0,1,1)
+    B, x = np.array([[1, 0], [0, 1], [1, 1.]]), np.array([3, 4, 4.])
+    lam = np.linalg.solve(B.T @ B, B.T @ x)
+    opts = {"right": [2, 3], "rhs": [7, 8], "swap": [3, 2], "entries": [3, 4]}
+    assert {k for k, v in opts.items() if np.allclose(v, lam)} == {q("pj-faded-lambda").answer}
+    assert np.allclose(B @ lam, [2, 3, 5]) and np.allclose(x - B @ lam, [1, 1, -1]) and np.allclose(B.T @ x, [7, 8])
+    # dependent spanning set
+    D, x = np.array([[1, 2, 0], [0, 1, 1], [1, 3, 1.]]).T, np.array([3, 1, 1.])
+    assert np.linalg.matrix_rank(D) == 2 and abs(np.linalg.det(D.T @ D)) < 1e-9
+    assert np.isclose(np.sum((x - _proj(x, D)) ** 2), q("pj-dependent").answer) and np.allclose(_proj(x, D), [1, 2, 0])
+    # orthonormal shortcut
+    Q, x = np.array([[1, 0, 1], [0, np.sqrt(2), 0]]).T / np.sqrt(2), np.array([3, 5, 1.])
+    assert np.allclose(Q.T @ Q, np.eye(2))
+    onb = {"right": [2, 5, 2], "unnorm": [4, 5, 4], "itself": [3, 5, 1], "one": [2, 0, 2]}
+    assert {k for k, v in onb.items() if np.allclose(v, Q @ Q.T @ x)} == {q("pj-onb").answer}
+    assert np.allclose(np.array([[1, 0, 1], [0, 1, 0.]]).T @ (np.array([[1, 0, 1], [0, 1, 0.]]) @ x), onb["unnorm"])
+    # least squares
+    A, y = np.ones((3, 1)), np.array([1, 2, 6.])
+    assert np.allclose(np.linalg.lstsq(A, y, rcond=None)[0], [q("pj-lsq").answer]) and (y - 3).sum() == 0
+    # matrix facts, checked on random proper subspaces
+    for _ in range(20):
+        n = int(rng.integers(2, 6)); m = int(rng.integers(1, n))
+        B = rng.normal(size=(n, m)); P = B @ np.linalg.solve(B.T @ B, B.T)
+        facts = {"idem": np.allclose(P @ P, P), "sym": np.allclose(P, P.T), "inv": np.linalg.matrix_rank(P) == n,
+                 "fix": np.allclose(P @ B, B)}
+        assert {k for k, v in facts.items() if v} == {"idem", "sym", "fix"}
+    O = np.array([[1, 1], [0, 0.]])
+    assert np.allclose(O @ O, O) and not np.allclose(O, O.T)
+    r = np.array([0, 1.]) - O @ [0, 1.]
+    assert np.allclose(O @ [0, 1.], [1, 0]) and r @ [1, 0] != 0
+    assert set(q("pj-matrix-facts").answer) == {"idem", "sym", "fix"}
+    # Pythagoras, numerically
+    for _ in range(50):
+        B, x = rng.normal(size=(4, 2)), rng.normal(size=4)
+        p, u = _proj(x, B), B @ rng.normal(size=2)
+        assert np.isclose(np.sum((x - u) ** 2), np.sum((x - p) ** 2) + np.sum((p - u) ** 2))
+    # Gram-Schmidt
+    b1, b2, b3 = np.array([1, 1, 0.]), np.array([2, 0, 1.]), np.array([0, 1, 3.])
+    u1 = b1; u2 = b2 - (b2 @ u1) / (u1 @ u1) * u1
+    assert np.allclose(u2, [1, -1, 1]) and u1 @ u2 == 0 and np.allclose(u2, b2 - b1)
+    u3 = b3 - (b3 @ u1) / (u1 @ u1) * u1 - (b3 @ u2) / (u2 @ u2) * u2
+    gs = {"right": 7 / 6 * np.array([-1, 1, 2]), "oldb": [-1.7, .5, 2.4], "nodiv": [-3, 2, 1], "onlylast": np.array([-2, 5, 7]) / 3}
+    assert {k for k, v in gs.items() if np.allclose(v, u3)} == {q("pj-gs-third").answer}
+    assert np.allclose(gs["oldb"], b3 - .5 * u1 - (b3 @ b2) / (b2 @ b2) * b2) and np.isclose(np.array(gs["oldb"]) @ u1, -1.2)
+    assert np.allclose(gs["nodiv"], b3 - (b3 @ u1) * u1 - (b3 @ u2) * u2)
+    assert np.allclose(gs["onlylast"], b3 - (b3 @ u2) / (u2 @ u2) * u2) and gs["onlylast"] @ u1 != 0
+    # affine
+    x0, d, x = np.array([0, 2.]), np.array([1, 1.]), np.array([3, 1.])
+    aff = {"right": [1, 3], "noshift": [2, 2], "noback": [1, 1], "x0plus": [2, 4]}
+    pl = x0 + _proj(x - x0, d)
+    assert {k for k, v in aff.items() if np.allclose(v, pl)} == {q("pj-affine").answer} and np.isclose(np.linalg.norm(x - pl), 2 * np.sqrt(2))
+    assert np.allclose(aff["noshift"], _proj(x, d)) and np.allclose(aff["noback"], _proj(x - x0, d))
+    assert np.allclose(aff["x0plus"], x0 + _proj(x, d)) and abs(np.linalg.det(np.array([np.array(aff["x0plus"]) - x0, d]))) < 1e-12
+    # exit quiz
+    assert np.isclose(np.linalg.norm(_proj([5, 0.], [3, 4.])), q("pj-exit-length").answer)
+    mats = {"right": np.ones((2, 2)) / 2, "nodiv": np.ones((2, 2)), "sqrt": np.ones((2, 2)) / np.sqrt(2), "perp": np.array([[1, -1], [-1, 1]]) / 2}
+    assert {k for k, M in mats.items() if np.allclose(M, np.outer([1, 1], [1, 1]) / 2)} == {q("pj-exit-matrix").answer}
+    assert np.allclose(mats["perp"] @ [1, -1], [1, -1]) and np.allclose(mats["sqrt"] @ mats["sqrt"], np.sqrt(2) * mats["sqrt"])
+    B, x = np.array([[1, 1, 1, 1], [1, -1, 1, -1.]]).T, np.array([1, 2, 3, 4.])
+    assert np.isclose(np.sum((x - _proj(x, B)) ** 2), q("pj-exit-distance").answer)
+    c1 = np.array([3, 4.]) / 5; u2 = np.array([1, 0.]) - (3 / 25) * np.array([3, 4.])
+    assert np.allclose(u2, [.64, -.48]) and np.allclose(u2 / np.linalg.norm(u2), [.8, -.6]) and q("pj-exit-gs").answer == "right"
+    assert u2 @ [1, 0] > 0 and np.allclose(c1, [.6, .8])
+    assert set(q("pj-exit-facts").answer) == {"resid", "affine"} and q("pj-pre-closest").answer == "right"
+
+
+MISTAKES_PJ = {
+    "line lambda without dividing": ("    lam = float(b @ x / (b @ b))", "    lam = float(b @ x)"),
+    "line lambda divided by the norm": ("    lam = float(b @ x / (b @ b))", "    lam = float(b @ x / np.sqrt(b @ b))"),
+    "projection matrix B B^T": ("    return B @ np.linalg.solve(B.T @ B, B.T)", "    return B @ B.T"),
+    "coordinates B^T x (only for an ONB)": ("    lam = np.linalg.solve(B.T @ B, B.T @ x)", "    lam = B.T @ x"),
+    "Gram-Schmidt without normalizing": ("            cols.append(u / n)", "            cols.append(u)"),
+    "Gram-Schmidt keeps dependent columns": ("        if n > tol * max(1.0, np.linalg.norm(b)):", "        if n > 0:"),
+    "Gram-Schmidt projects onto the original columns": (
+        "        for q in cols:\n            u -= (q @ b) * q",
+        "        for j in range(k):\n            c = B[:, j] / np.linalg.norm(B[:, j])\n            u -= (c @ b) * c"),
+    "Gram-Schmidt subtracts nothing": ("            u -= (q @ b) * q", "            pass"),
+    "affine without adding x0 back": ("    return x0 + Q @ (Q.T @ (x - x0))", "    return Q @ (Q.T @ (x - x0))"),
+    "affine without shifting first": ("    return x0 + Q @ (Q.T @ (x - x0))", "    return x0 + Q @ (Q.T @ x)"),
+    "distance squared": ("    return float(np.linalg.norm(np.asarray(x, dtype=float) - project_affine(x, x0, B)))",
+                         "    return float(np.sum((np.asarray(x, dtype=float) - project_affine(x, x0, B)) ** 2))"),
+    "least squares drops the extra equations": ("    return np.linalg.solve(A.T @ A, A.T @ y)",
+                                                "    k = A.shape[1]\n    return np.linalg.solve(A[:k], y[:k])"),
+}
+
+
+@pytest.mark.parametrize("label", MISTAKES_PJ)
+def test_ag03_rejects_mistake(tmp_path, label):
+    ref = (MMLEX / "ag03-projections" / "solution_reference.py").read_text()
+    old, new = MISTAKES_PJ[label]
+    assert ref.count(old) == 1, label
+    (tmp_path / "solution.py").write_text(ref.replace(old, new))
+    assert not ex.run(LIB.exercises["ag03-projections"], tmp_path).all_passed, f"tests accepted a wrong solution ({label})"
+
+
+def test_ag03_reference_starter_and_example(tmp_path):
+    d, e = MMLEX / "ag03-projections", LIB.exercises["ag03-projections"]
+    for name, ok in [("solution_reference.py", True), ("starter.py", False)]:
+        w = tmp_path / name
+        w.mkdir()
+        (w / "solution.py").write_text((d / name).read_text())
+        r = ex.run(e, w)
+        assert r.all_passed == ok and (ok or r.passed == 0)
+    w = tmp_path / "ex"
+    w.mkdir()
+    (w / "solution.py").write_text((d / "solution_reference.py").read_text())
+    (w / "example.py").write_text(yaml.safe_load((d / "exercise.yaml").read_text())["playground"])
+    out = subprocess.run([sys.executable, "example.py"], cwd=w, capture_output=True, text=True, check=True).stdout
+    for s in ["onto a line: lambda = 0.333333  point = [ 0.666667 -0.333333  0.666667]", "onto a plane: lambda = [2. 3.]  point = [2. 3. 5.]",
+              "P^2 = P? True  symmetric? True", "Q^T Q = I? True  third column * sqrt(6): [-1.  1.  2.]",
+              "dependent spanning set -> 2 orthonormal columns", "onto the line (0,2) + t(1,1): [1. 3.]  distance: 2.828427",
+              "least squares for c = 1, 2, 6: [3.]"]:
+        assert s in out, (s, out)
+
+
+@pytest.mark.skipif(CHROME is None, reason="needs Chrome")
+def test_proj2_widget(tmp_path):
+    out = build(REPO, tmp_path / "dist", [MML])
+    with StaticServer(out) as srv:
+        b = Browser(srv.url + "/t")
+        try:
+            def mount(params):
+                return b.js(f"""(async () => {{ const w = await import('/static/widgets.js'); document.body.innerHTML = '';
+                    const d = document.createElement('div'); document.body.append(d);
+                    w.mountWidget(d, 'proj2', {json.dumps(params)}); const r = d.querySelector('.readout');
+                    return {{ ...r.dataset, text: r.textContent }}; }})()""")
+            r = mount({"b": [3, 1], "x": [1, 3], "t": 1})
+            assert r["lambda"] == "0.6" and r["proj"] == "1.8,0.6" and r["dist"] == "2.53", r
+            assert "distance 2.83 ≥ 2.53" in r["text"]
+            for x in ([3, 1], [4, -2], [2, 4]):                    # the widget question's answers
+                assert mount({"b": [3, 1], "x": x})["proj"] == "3,1"
+            assert mount({"b": [6, 2], "x": [1, 3]})["proj"] == "1.8,0.6", "a longer b: same point"
+            assert mount({"b": [-3, -1], "x": [1, 3]})["lambda"] == "−0.6"
+            r = mount({"b": [3, 1], "x": [1, 3], "t": 0.6})
+            assert "the minimum, because t = λ" in r["text"]
+            assert "its own projection" in mount({"b": [2, 1], "x": [4, 2]})["text"]
+            assert "Drag b away" in mount({"b": [0, 0], "x": [1, 3]})["text"]
+            mount({"b": [3, 1], "x": [1, 3], "t": 1})
+            text, aria = b.js("""(() => { const h = document.querySelectorAll('.handle')[1];
+                h.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
+                return [document.querySelector('.readout').dataset.proj, h.getAttribute('aria-valuetext')]; })()""")
+            assert text == "2.25,0.75" and aria == "x (1.50, 3.00)", (text, aria)
+            r = b.js("""(() => { const s = document.querySelector('.widget input[type=range]'); s.value = '0.8'; s.dispatchEvent(new Event('input'));
+                return document.querySelector('.readout').textContent; })()""")
+            assert "t = 0.8" in r
+        finally:
+            b.close()
