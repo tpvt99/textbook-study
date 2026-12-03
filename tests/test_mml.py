@@ -1320,3 +1320,205 @@ def test_rot2_widget(tmp_path):
             assert r == ["-90", "0,−0.5", "x (0.50, 0.00)"], r
         finally:
             b.close()
+
+
+# ---------------------------------------------------------------- md.det-trace
+
+def _sarrus(A):
+    a = np.asarray(A, float)
+    return (a[0, 0] * a[1, 1] * a[2, 2] + a[1, 0] * a[2, 1] * a[0, 2] + a[2, 0] * a[0, 1] * a[1, 2]
+            - a[2, 0] * a[1, 1] * a[0, 2] - a[0, 0] * a[2, 1] * a[1, 2] - a[1, 0] * a[0, 1] * a[2, 2])
+
+
+def test_dt_answer_keys():
+    det, rng = np.linalg.det, np.random.default_rng(11)
+    # prequestion: area factors multiply
+    for _ in range(5):
+        A, B = rng.normal(size=(2, 2)), rng.normal(size=(2, 2))
+        A *= np.sqrt(6 / abs(det(A))); B *= np.sqrt(2 / abs(det(B)))
+        assert np.isclose(abs(det(A @ B)), 12)
+    assert q("dt-pre-area").answer == "prod"
+    # Sarrus agrees with det, and the book's examples
+    for _ in range(10):
+        M = rng.normal(size=(3, 3))
+        assert np.isclose(_sarrus(M), det(M))
+    assert np.isclose(_sarrus([[1, 2, 3], [3, 1, 2], [0, 0, 1]]), -5) and np.isclose(abs(det([[2, 6, 1], [0, 1, 4], [-8, 0, -1]])), 186)
+    A = [[1, 2, 0], [3, -1, 2], [1, 0, 4]]
+    assert np.isclose(_sarrus(A), -24) and np.isclose(det(A), -24)
+    ks = [k for k in np.arange(-10, 10.001, 0.5) if np.isclose(det([[k, 2], [3, 6]]), 0)]
+    assert ks == [q("dt-singular-k").answer]
+    assert np.isclose(det([[2, 7, -1], [0, -3, 5], [0, 0, 5]]), q("dt-triangular").answer)
+    # widget question: a1 = (2, 1), det 4 positions
+    a2s = {"p1": (2, 3), "p2": (4, 4), "p3": (-2, 1), "flip": (0, -2), "near": (1, 2)}
+    assert {k for k, v in a2s.items() if np.isclose(det(np.column_stack([(2, 1), v])), 4)} == set(q("dt-widget-same").answer)
+    assert np.isclose(det(np.column_stack([(2, 1), (0, 2)])), 4) and np.isclose(det(np.column_stack([(2, 1), (0, -2)])), -4)
+    for k in ("p1", "p2", "p3"):
+        d = np.subtract(a2s[k], (0, 2))
+        assert np.isclose(d[0] * 1 - d[1] * 2, 0), "on the line through (0, 2) parallel to a1"
+    # Laplace worked and faded examples
+    L = np.array([[2, 0, 1], [1, 3, -1], [4, 0, 5]], float)
+    assert np.isclose(det(L), 18) and np.isclose(det([[2, 1], [4, 5]]), 6) and np.isclose(2 * 15 + (0 - 12), 18)
+    M = np.array([[1, 0, 2, 0], [3, 2, 1, 1], [0, 0, 4, 0], [2, 0, 1, 3]], float)
+    M33 = np.delete(np.delete(M, 2, 0), 2, 1)
+    assert np.allclose(M33, [[1, 0, 0], [3, 2, 1], [2, 0, 3]]) and np.isclose(det(M33), 6)
+    opts = {"right": 24, "minor": 6, "sign": -24, "zero": 0}
+    assert {k for k, v in opts.items() if np.isclose(det(M), v)} == {q("dt-faded-det").answer}
+    assert np.count_nonzero(M[0]) == 2
+    # elimination
+    G = np.array([[0, 2, 1], [1, 1, 1], [2, 4, 5]], float)
+    assert np.isclose(det(G), -4) and np.isclose(det([[1, 1, 1], [0, 2, 1], [0, 0, 2]]), 4)
+    Q = np.array([[1, 2, 1], [2, 4, 3], [3, 7, 2]], float)
+    assert np.allclose(Q[1] - 2 * Q[0], [0, 0, 1]) and np.allclose(Q[2] - 3 * Q[0], [0, 1, -1])
+    assert np.isclose(det(Q), q("dt-gauss").answer)
+    # rules (3 x 3), checked on random matrices
+    ok = set()
+    checks = {"scale": lambda A, B: np.isclose(det(2 * A), 2 * det(A)), "transp": lambda A, B: np.isclose(det(A.T @ B), det(A) * det(B)),
+              "sum": lambda A, B: np.isclose(det(A + B), det(A) + det(B)), "comm": lambda A, B: np.isclose(det(A @ B), det(B @ A)),
+              "swap": lambda A, B: np.isclose(det(A[:, [1, 0, 2]]), det(A))}
+    pairs = [(rng.normal(size=(3, 3)), rng.normal(size=(3, 3))) for _ in range(10)]
+    ok = {k for k, f in checks.items() if all(f(A, B) for A, B in pairs)}
+    assert ok == set(q("dt-rules").answer)
+    assert np.isclose(det(2 * np.eye(3)), 8)
+    A = rng.normal(size=(3, 3)); A *= np.cbrt(2 / det(A))
+    B = rng.normal(size=(3, 3)); B *= np.cbrt(-4 / det(B))
+    assert np.isclose(det(A), 2) and np.isclose(det(B), -4) and np.isclose(det(2 * A @ np.linalg.inv(B)), q("dt-combine").answer)
+    # orthogonal: rotations +1, reflections -1
+    for t in rng.uniform(-7, 7, 5):
+        assert np.isclose(det([[np.cos(t), -np.sin(t)], [np.sin(t), np.cos(t)]]), 1)
+    assert np.isclose(det([[1, 0], [0, -1]]), -1)
+    # trace
+    TA, TB = np.array([[1, 0, 2], [0, 1, -1]]), np.array([[3, 1], [0, 2], [1, 1]])
+    assert np.allclose(np.diag(TA @ TB), [5, 1]) and np.allclose(np.diag(TB @ TA), [3, 2, 1])
+    assert np.trace(TB @ TA) == q("dt-trace-small").answer
+    a, b, c = np.array([[0, 1], [0, 0]]), np.array([[0, 0], [1, 0]]), np.array([[1, 0], [0, 0]])
+    assert np.trace(a @ b @ c) == 1 and np.trace(b @ a @ c) == 0
+    trios = [tuple(rng.normal(size=(3, 3)) for _ in range(4)) for _ in range(10)]
+    tchecks = {"cyc": lambda A, B, C, S: np.isclose(np.trace(A @ B @ C), np.trace(C @ A @ B)),
+               "swap": lambda A, B, C, S: np.isclose(np.trace(A @ B @ C), np.trace(B @ A @ C)),
+               "prod": lambda A, B, C, S: np.isclose(np.trace(A @ B), np.trace(A) * np.trace(B)),
+               "transp": lambda A, B, C, S: np.isclose(np.trace(A.T), np.trace(A)),
+               "sim": lambda A, B, C, S: np.isclose(np.trace(np.linalg.inv(S) @ A @ S), np.trace(A))}
+    assert {k for k, f in tchecks.items() if all(f(*t) for t in trios)} == set(q("dt-trace-facts").answer)
+    # characteristic polynomial
+    C = np.array([[4, 1], [2, 3]], float)
+    polys = {"right": (1, -7, 10), "sign": (1, 7, 10), "plus": (1, -7, 14), "swapped": (1, -10, 7)}
+    assert {k for k, p in polys.items() if all(np.isclose(np.polyval(p, t), det(C - t * np.eye(2))) for t in (-2, 0.5, 3))} == {q("dt-charpoly").answer}
+    for _ in range(5):                                            # c0 = det, c_{n-1} = (-1)^{n-1} tr, leading (-1)^n
+        for n in (2, 3, 4):
+            A = rng.normal(size=(n, n))
+            ts = np.arange(n + 1, dtype=float)
+            coef = np.polyfit(ts, [det(A - t * np.eye(n)) for t in ts], n)     # highest power first
+            assert np.isclose(coef[0], (-1) ** n) and np.isclose(coef[1], (-1) ** (n - 1) * np.trace(A)) and np.isclose(coef[-1], det(A))
+    # exit quiz
+    assert np.isclose(abs(det([[5, 3], [4, 2]])), q("dt-exit-area").answer) and np.isclose(det([[5, 3], [4, 2]]), -2)
+    A = rng.normal(size=(4, 4)); A *= (3 / abs(det(A))) ** 0.25
+    A = A if det(A) > 0 else A[[1, 0, 2, 3]]
+    assert np.isclose(det(-2 * A), q("dt-exit-scale").answer)
+    mats = {"dep": [[1, 2], [2, 4]], "perm": [[0, 1], [1, 0]], "tri0": [[3, 5, 1], [0, 0, 2], [0, 0, 7]], "tri": [[3, 0, 0], [5, -1, 0], [1, 2, 7]],
+            "rows": [[1, 2, 3], [4, 5, 6], [1, 2, 3]]}
+    assert {k for k, m in mats.items() if abs(det(m)) > 1e-9} == set(q("dt-exit-invertible").answer)
+    assert np.isclose(det(mats["tri"]), -21)
+    x, y = np.array([1, 2, 3]), np.array([4, -1, 2])
+    assert np.trace(np.outer(x, y)) == y @ x == q("dt-exit-trace").answer
+    comp = np.array([[2, 5, -6], [1, 0, 0], [0, 1, 0]], float)     # companion matrix of l^3 - 2l^2 - 5l + 6
+    for t in (-1.5, 0.0, 2.0, 4.0):
+        assert np.isclose(det(comp - t * np.eye(3)), -t ** 3 + 2 * t ** 2 + 5 * t - 6)
+    assert np.isclose(np.trace(comp), q("dt-exit-charpoly").answer) and np.isclose(det(comp), -6)
+    assert np.allclose(sorted(np.roots([-1, 2, 5, -6])), [-2, 1, 3])
+
+
+MISTAKES_DT = {
+    "Laplace without signs": ("        total += (-1) ** j * A[0, j] * det_laplace(minor)", "        total += A[0, j] * det_laplace(minor)"),
+    "Laplace signs shifted": ("        total += (-1) ** j * A[0, j] * det_laplace(minor)", "        total += (-1) ** (j + 1) * A[0, j] * det_laplace(minor)"),
+    "Laplace deletes the wrong column": ("        minor = np.delete(A[1:], j, axis=1)", "        minor = np.delete(A[1:], 0, axis=1)"),
+    "elimination forgets the sign of a swap": ("            sign = -sign\n", ""),
+    "elimination never swaps": ("        p = k + int(np.argmax(np.abs(U[k:, k])))", "        p = k"),
+    "elimination changes the input": ("    U = np.array(A, dtype=float)", "    U = np.asarray(A, dtype=float)"),
+    "elimination sums the diagonal": ("    return sign * float(np.prod(np.diag(U)))", "    return sign * float(np.sum(np.diag(U)))"),
+    "signed area with the wrong sign": ("    return float(a[0] * b[1] - a[1] * b[0])", "    return float(a[1] * b[0] - a[0] * b[1])"),
+    "volume can be negative": ("    return abs(det_gauss(np.column_stack(vectors)))", "    return det_gauss(np.column_stack(vectors))"),
+    "trace of product without the transpose": ("    return float(np.sum(np.asarray(A) * np.asarray(B).T))", "    return float(np.sum(np.asarray(A) * np.asarray(B)))"),
+    "trace of product forms the product": ("    return float(np.sum(np.asarray(A) * np.asarray(B).T))", "    return float(np.trace(np.asarray(A) @ np.asarray(B)))"),
+    "char poly with +tr": ("float(-(A[0, 0] + A[1, 1]))", "float(A[0, 0] + A[1, 1])"),
+    "char poly with ad + bc": ("A[0, 0] * A[1, 1] - A[0, 1] * A[1, 0]", "A[0, 0] * A[1, 1] + A[0, 1] * A[1, 0]"),
+    "uses numpy's det": ("    A = np.asarray(A, dtype=float)\n    n = A.shape[0]\n    if n == 1:", "    return float(np.linalg.det(A))\n    n = 0\n    if n == 1:"),
+}
+
+
+@pytest.mark.parametrize("label", MISTAKES_DT)
+def test_md01_rejects_mistake(tmp_path, label):
+    ref = (MMLEX / "md01-det-trace" / "solution_reference.py").read_text()
+    old, new = MISTAKES_DT[label]
+    assert ref.count(old) == 1, label
+    (tmp_path / "solution.py").write_text(ref.replace(old, new))
+    with np.errstate(all="ignore"):
+        assert not ex.run(LIB.exercises["md01-det-trace"], tmp_path).all_passed, f"tests accepted a wrong solution ({label})"
+
+
+def test_md01_reference_starter_and_example(tmp_path):
+    d, e = MMLEX / "md01-det-trace", LIB.exercises["md01-det-trace"]
+    for name, ok in [("solution_reference.py", True), ("starter.py", False)]:
+        w = tmp_path / name
+        w.mkdir()
+        (w / "solution.py").write_text((d / name).read_text())
+        r = ex.run(e, w)
+        assert r.all_passed == ok and (ok or r.passed == 0)
+    w = tmp_path / "ex"
+    w.mkdir()
+    (w / "solution.py").write_text((d / "solution_reference.py").read_text())
+    (w / "example.py").write_text(yaml.safe_load((d / "exercise.yaml").read_text())["playground"])
+    out = subprocess.run([sys.executable, "example.py"], cwd=w, capture_output=True, text=True, check=True).stdout
+    for s in ["Sarrus example: -24.0 -24.0", "4 x 4 example: 24.0 24.0", "needs a swap: -4.0", "signed areas: 4.0 -4.0", "volume: 186.0",
+              "tr(AB) = 6.0  tr(BA) = 6.0", "p_A for [[4, 1], [2, 3]]: (10.0, -7.0, 1.0)", "n = 8: Laplace"]:
+        assert s in out, (s, out)
+    assert out.count("agree: True") == 3
+
+
+def test_md01_tests_restore_numpy(tmp_path):
+    """The exercise switches np.linalg.det off during its tests; in the browser numpy stays loaded, so it must come back."""
+    d = MMLEX / "md01-det-trace"
+    (tmp_path / "solution.py").write_text((d / "solution_reference.py").read_text())
+    (tmp_path / "test_solution.py").write_text((d / "test_solution.py").read_text())
+    code = ("import numpy as np, pytest, sys\nr = pytest.main(['-q', '-p', 'no:cacheprovider', '.'])\n"
+            "assert r == 0 and np.linalg.det(np.eye(2) * 2) == 4.0 and np.linalg.slogdet(np.eye(2))[1] == 0.0\nprint('restored')")
+    out = subprocess.run([sys.executable, "-c", code], cwd=tmp_path, capture_output=True, text=True)
+    assert "restored" in out.stdout, out.stdout + out.stderr
+
+
+@pytest.mark.skipif(CHROME is None, reason="needs Chrome")
+def test_det2_widget(tmp_path):
+    out = build(REPO, tmp_path / "dist", [MML])
+    with StaticServer(out) as srv:
+        b = Browser(srv.url + "/t")
+        try:
+            def mount(params, clicks=()):
+                return b.js(f"""(async () => {{ const w = await import('/static/widgets.js'); document.body.innerHTML = '';
+                    const d = document.createElement('div'); document.body.append(d);
+                    w.mountWidget(d, 'det2', {json.dumps(params)});
+                    for (const op of {json.dumps(list(clicks))}) d.querySelector(`button[data-op="${{op}}"]`).click();
+                    const r = d.querySelector('.readout');
+                    const dis = [...d.querySelectorAll('button')].filter((x) => x.disabled).map((x) => x.dataset.op);
+                    return {{ ...r.dataset, text: r.textContent, disabled: dis.join(','),
+                              fill: d.querySelector('polygon:not([fill=none])').getAttribute('fill') }}; }})()""")
+            r = mount({"a1": [2, 1], "a2": [0, 2]})
+            assert r["det"] == "4" and r["area"] == "4" and "positive" in r["text"] and r["fill"] == "var(--inside)"
+            for a2 in ([2, 3], [4, 4], [-2, 1]):
+                assert mount({"a1": [2, 1], "a2": a2})["det"] == "4", a2
+            r = mount({"a1": [2, 1], "a2": [0, -2]})
+            assert r["det"] == "−4" and r["area"] == "4" and "negative" in r["text"] and r["fill"] == "var(--outside)"
+            r = mount({"a1": [2, 1], "a2": [4, 2]})
+            assert r["det"] == "0" and "not invertible" in r["text"] and r["fill"] == "var(--graphite)"
+            assert mount({"a1": [2, 1], "a2": [0, 2]}, ["swap"])["det"] == "−4"
+            assert mount({"a1": [2, 1], "a2": [0, 2]}, ["add", "add", "sub"])["det"] == "4", "shears keep the determinant"
+            assert mount({"a1": [2, 1], "a2": [0, 2]}, ["dbl"])["det"] == "8"
+            r = mount({"a1": [3, 3], "a2": [-1, 2]})
+            assert r["disabled"] == "add,dbl" and r["det"] == "9", r                # a2 + a1 = (2, 5) and 2a1 = (6, 6) are off the board
+            assert "det A = 3·2 − (−1)·3 = 9" in r["text"], r["text"]
+            r = mount({"a1": [3, 3], "a2": [-1, 2]}, ["dbl"])
+            assert r["det"] == "9", "a disabled button does nothing"
+            r = b.js("""(() => { const h = document.querySelectorAll('.handle')[1];
+                h.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
+                const r = document.querySelector('.readout'); return [r.dataset.det, h.getAttribute('aria-valuetext')]; })()""")
+            assert r == ["7.5", "a₂ (-0.50, 2.00)"], r
+        finally:
+            b.close()

@@ -1213,7 +1213,63 @@ function compress2(container, params) {
   draw();
 }
 
-const WIDGETS = { compress2, rot2, segment, "convexity-tester": convexityTester, hull, cone, hyperplane, relint, "norm-ball": normBall, ellipsoid, polyhedron, psd2, columns, rowops, span2, linmap2, inner2, fninner, proj2 };
+// ---------------------------------------------------------------- det2: the signed area of the parallelogram spanned by the columns
+function det2(container, params) {
+  let a1 = params.a1 || [2, 1], a2 = params.a2 || [0, 2];
+  const snap = (v) => v.map((t) => Math.round(t * 2) / 2);
+  const svg = board(container, "The columns a1 and a2 of a 2 by 2 matrix span a parallelogram whose signed area is the determinant");
+  const defs = el("defs", {}, svg);
+  const mk = (id, color) => { const m = el("marker", { id, viewBox: "0 0 10 10", refX: 9, refY: 5, markerWidth: 7, markerHeight: 7, orient: "auto" }, defs);
+    el("path", { d: "M0,0 L10,5 L0,10 Z", fill: color }, m); };
+  mk("dt-1", "var(--e2)"); mk("dt-2", "var(--e3)");
+  const unit = el("polygon", { fill: "none", stroke: "var(--graphite)", "stroke-width": 1.2, "stroke-dasharray": "4 4",
+    points: [[0, 0], [1, 0], [1, 1], [0, 1]].map((p) => toPx(p).join(",")).join(" ") }, svg);
+  const para = el("polygon", { "stroke-width": 1.2 }, svg);
+  const v1 = el("line", { stroke: "var(--e2)", "stroke-width": 3, "marker-end": "url(#dt-1)" }, svg);
+  const v2 = el("line", { stroke: "var(--e3)", "stroke-width": 3, "marker-end": "url(#dt-2)" }, svg);
+  const labels = el("g", {}, svg), layer = el("g", {}, svg);
+  const ctl = controls(container);
+  ctl.innerHTML = `<div style="display:flex;flex-wrap:wrap;gap:.5rem;justify-content:center">`
+    + `<button type="button" class="btn secondary" data-op="swap">swap a₁ and a₂</button><button type="button" class="btn secondary" data-op="add">a₂ + a₁ → a₂</button>`
+    + `<button type="button" class="btn secondary" data-op="sub">a₂ − a₁ → a₂</button><button type="button" class="btn secondary" data-op="dbl">2a₁ → a₁</button></div>`;
+  const ro = readout(container);
+  const places = [];
+  const seg = (n, P, Q) => { const S = toPx(P), T = toPx(Q); n.setAttribute("x1", S[0]); n.setAttribute("y1", S[1]); n.setAttribute("x2", T[0]); n.setAttribute("y2", T[1]); };
+  const f = (v) => { const r = Math.round(v * 100) / 100; return String(Math.abs(r) < 0.005 ? 0 : r).replace("-", "−"); };
+  const g = (v) => (f(v).startsWith("−") ? `(${f(v)})` : f(v));
+  const fits = (v) => Math.abs(v[0]) <= LIM - 0.2 && Math.abs(v[1]) <= LIM - 0.2;
+  const ops = {
+    swap: () => [a2, a1],
+    add: () => [a1, [a2[0] + a1[0], a2[1] + a1[1]]],
+    sub: () => [a1, [a2[0] - a1[0], a2[1] - a1[1]]],
+    dbl: () => [[2 * a1[0], 2 * a1[1]], a2],
+  };
+  const draw = () => {
+    const d = a1[0] * a2[1] - a1[1] * a2[0];
+    const col = d > 1e-9 ? "var(--inside)" : d < -1e-9 ? "var(--outside)" : "var(--graphite)";
+    para.setAttribute("points", [[0, 0], a1, [a1[0] + a2[0], a1[1] + a2[1]], a2].map((p) => toPx(p).join(",")).join(" "));
+    para.setAttribute("fill", col); para.setAttribute("fill-opacity", 0.2); para.setAttribute("stroke", "var(--graphite)");
+    seg(v1, [0, 0], a1); seg(v2, [0, 0], a2);
+    labels.innerHTML = "";
+    [[a1, "a₁", "var(--e2)"], [a2, "a₂", "var(--e3)"]].forEach(([q, t, c]) => { const [u, v] = toPx(q);
+      const n = el("text", { x: Math.min(u + 14, SIZE - 24), y: Math.max(v - 14, 16), class: "lbl", fill: c }, labels); n.textContent = t; });
+    places.forEach((fn) => fn());
+    ctl.querySelectorAll("button").forEach((b) => { const [p, q] = ops[b.dataset.op](); b.disabled = !(fits(p) && fits(q)); });
+    let what;
+    if (d > 1e-9) what = "positive: a₂ lies counterclockwise from a₁, the same orientation as e₁, e₂.";
+    else if (d < -1e-9) what = "negative: a₂ lies clockwise from a₁, so the orientation is reversed.";
+    else what = "zero: the columns lie on one line, the parallelogram is flat, and A is not invertible.";
+    ro.textContent = `A = [a₁ a₂] = [${f(a1[0])} ${f(a2[0])}; ${f(a1[1])} ${f(a2[1])}]. det A = ${g(a1[0])}·${g(a2[1])} − ${g(a2[0])}·${g(a1[1])} = ${f(d)}, `
+      + `so A turns the dashed unit square (area 1) into a parallelogram of area ${f(Math.abs(d))}. The sign is ${what}`;
+    ro.dataset.det = f(d); ro.dataset.area = f(Math.abs(d));
+  };
+  places.push(handle(svg, layer, () => a1, (v) => { a1 = snap(v); draw(); }, "a₁", { step: 0.5 }));
+  places.push(handle(svg, layer, () => a2, (v) => { a2 = snap(v); draw(); }, "a₂", { step: 0.5 }));
+  ctl.addEventListener("click", (e) => { const b = e.target.closest("button"); if (!b || b.disabled) return; [a1, a2] = ops[b.dataset.op](); draw(); });
+  draw();
+}
+
+const WIDGETS = { det2, compress2, rot2, segment, "convexity-tester": convexityTester, hull, cone, hyperplane, relint, "norm-ball": normBall, ellipsoid, polyhedron, psd2, columns, rowops, span2, linmap2, inner2, fninner, proj2 };
 
 export function mountWidget(container, name, params = {}) {
   const fn = WIDGETS[name];

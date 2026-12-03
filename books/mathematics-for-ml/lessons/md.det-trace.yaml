@@ -1,0 +1,523 @@
+topic: md.det-trace
+title: Determinant and trace
+minutes: 75
+objectives:
+  - Compute determinants of $2 \times 2$ and $3 \times 3$ matrices, of triangular matrices, and of larger matrices by Laplace expansion.
+  - "Read a determinant geometrically: $|\\det A|$ is the area or volume spanned by the columns, and the sign is the orientation."
+  - Use the rules for determinants (products, transposes, inverses, scaling, row operations) to compute them by Gaussian elimination and to test invertibility.
+  - "Use the trace and its cyclic property, and write down the characteristic polynomial $p_A(\\lambda) = \\det(A - \\lambda I)$."
+
+steps:
+  # ------------------------------------------------------------------ 1. guess first
+  - id: pre
+    type: prequestion
+    title: Before we start, a guess
+    question:
+      id: dt-pre-area
+      kind: mcq
+      prompt: |
+        A $2 \times 2$ matrix $A$ maps the unit square to a parallelogram of area $6$, and $B$ maps the unit square to a parallelogram of area $2$.
+        What is the area of the image of the unit square under $AB$ (first $B$, then $A$)?
+      options:
+        - {id: prod, text: "$12$"}
+        - {id: sum, text: "$8$"}
+        - {id: ratio, text: "$3$"}
+        - {id: depends, text: "It depends on the matrices, not only on the two areas."}
+      answer: prod
+      hints:
+        - "$B$ scales every area by the same factor $2$. What does $A$ then do to the area of $B$'s parallelogram?"
+      explanation: |
+        $B$ turns the unit square into a parallelogram of area $2$, and $A$ multiplies **every** area by $6$, so the result has area $12$.
+        This lesson shows why: the area factor of a matrix is $|\det A|$, and $\det(AB) = \det(A)\det(B)$.
+
+  # ------------------------------------------------------------------ 2. what it is
+  - id: definition
+    type: read
+    title: The determinant of small and triangular matrices
+    pages: [99, 101]
+    notes:
+      - "$\\det\\begin{bmatrix} a & b \\\\ c & d \\end{bmatrix} = ad - bc$, and $A$ is invertible exactly when $\\det A \\ne 0$."
+      - "For a triangular matrix, the determinant is the product of the diagonal entries."
+    body: |
+      The **determinant** turns a **square** matrix $A \in \mathbf{R}^{n \times n}$ into a single number, written $\det(A)$ or $|A|$. (The bars do not mean an absolute value:
+      $|A|$ can be negative.) Non-square matrices have no determinant.
+
+      **Where it comes from: $2 \times 2$ inverses.** A number $a$ has an inverse $1/a$ exactly when $a \ne 0$. For a $2 \times 2$ matrix
+      $A = \begin{bmatrix} a_{11} & a_{12} \\ a_{21} & a_{22} \end{bmatrix}$, the inverse is
+
+      $$A^{-1} = \frac{1}{a_{11}a_{22} - a_{12}a_{21}} \begin{bmatrix} a_{22} & -a_{12} \\ -a_{21} & a_{11} \end{bmatrix}$$
+
+      It exists exactly when the number $a_{11}a_{22} - a_{12}a_{21}$ is not $0$. That number is the determinant of the $2 \times 2$ matrix. The same holds for every size:
+
+      > **Theorem.** A square matrix $A$ is invertible if and only if $\det(A) \ne 0$.
+
+      **$3 \times 3$: Sarrus' rule.**
+
+      $$\det\begin{bmatrix} a_{11} & a_{12} & a_{13} \\ a_{21} & a_{22} & a_{23} \\ a_{31} & a_{32} & a_{33} \end{bmatrix} =$$
+
+      $$\begin{aligned} & a_{11}a_{22}a_{33} + a_{21}a_{32}a_{13} + a_{31}a_{12}a_{23} \\ & - a_{31}a_{22}a_{13} - a_{11}a_{32}a_{23} - a_{21}a_{12}a_{33}. \end{aligned}$$
+
+      A way to remember it: copy the first two columns to the right of the matrix. The three diagonals running down to the right give the products with a $+$, and the three
+      diagonals running up to the right give the products with a $-$. This trick works only for $3 \times 3$ matrices.
+
+      **Triangular matrices.** A matrix is **upper triangular** if every entry below the diagonal is $0$, and **lower triangular** if every entry above it is $0$.
+      For both, the determinant is just the product of the diagonal entries: $\det(T) = t_{11}t_{22}\cdots t_{nn}$.
+
+  - id: sarrus-worked
+    type: worked_example
+    title: "Worked example: Sarrus' rule"
+    problem: Compute $\det A$ for $A = \begin{bmatrix} 1 & 2 & 0 \\ 3 & -1 & 2 \\ 1 & 0 & 4 \end{bmatrix}$. Is $A$ invertible?
+    lines:
+      - text: "The three $+$ products: $a_{11}a_{22}a_{33} = 1 \\cdot (-1) \\cdot 4 = -4$, $a_{21}a_{32}a_{13} = 3 \\cdot 0 \\cdot 0 = 0$, $a_{31}a_{12}a_{23} = 1 \\cdot 2 \\cdot 2 = 4$."
+      - text: "The three $-$ products: $a_{31}a_{22}a_{13} = 1 \\cdot (-1) \\cdot 0 = 0$, $a_{11}a_{32}a_{23} = 1 \\cdot 0 \\cdot 2 = 0$, $a_{21}a_{12}a_{33} = 3 \\cdot 2 \\cdot 4 = 24$."
+      - text: "$\\det A = (-4 + 0 + 4) - (0 + 0 + 24) = -24$."
+        why: Every product in Sarrus' rule takes exactly one entry from each row and one from each column. Check that for the six products above.
+      - text: "$\\det A = -24 \\ne 0$, so $A$ is invertible. ∎"
+
+  - id: singular-k
+    type: question
+    title: When does the inverse fail?
+    question:
+      id: dt-singular-k
+      kind: numeric
+      prompt: For which number $k$ is $\begin{bmatrix} k & 2 \\ 3 & 6 \end{bmatrix}$ **not** invertible?
+      answer: 1
+      tolerance: 0.000001
+      hints:
+        - "Set the determinant $ad - bc$ to $0$ and solve for $k$."
+      explanation: |
+        $\det = 6k - 2 \cdot 3 = 6k - 6$, which is $0$ exactly for $k = 1$. Then the rows $(1, 2)$ and $(3, 6)$ are multiples of each other, as are the columns.
+        For every other $k$ the matrix is invertible.
+
+  - id: triangular
+    type: question
+    title: A triangular matrix
+    question:
+      id: dt-triangular
+      kind: numeric
+      prompt: What is $\det\begin{bmatrix} 2 & 7 & -1 \\ 0 & -3 & 5 \\ 0 & 0 & 5 \end{bmatrix}$?
+      answer: -30
+      tolerance: 0.000001
+      hints:
+        - "The matrix is upper triangular: only the diagonal matters."
+      explanation: |
+        $2 \cdot (-3) \cdot 5 = -30$. The entries above the diagonal ($7$, $-1$, $5$) play no role. In Sarrus' rule every other product contains one of the zeros below the diagonal.
+
+  # ------------------------------------------------------------------ 3. geometry
+  - id: volume
+    type: read
+    title: The determinant measures signed area and volume
+    pages: [101, 102]
+    notes:
+      - "$|\\det[b, g]|$ is the area of the parallelogram with sides $b, g$; $|\\det[r, b, g]|$ is the volume of the parallelepiped with edges $r, b, g$."
+      - "The sign is the orientation: swapping two columns flips it. Dependent columns span no area: $\\det = 0$."
+    body: |
+      Put two vectors $b, g \in \mathbf{R}^2$ as the columns of $A = [b, g]$. Then $|\det A|$ is the **area of the parallelogram** with corners $0$, $b$, $g$ and $b + g$.
+      The simplest case: $b = (b_1, 0)$ and $g = (0, g_2)$ span a rectangle, and $\det\begin{bmatrix} b_1 & 0 \\ 0 & g_2 \end{bmatrix} = b_1 g_2$, width times height.
+
+      - **Dependent columns.** If $b$ and $g$ lie on one line, the parallelogram collapses to a segment of area $0$, and indeed $\det A = 0$. This is the geometric side of the theorem above:
+        a map that squashes the plane onto a line can't be undone.
+      - **The sign.** $\det A > 0$ when $g$ lies counterclockwise from $b$ (less than half a turn), the same way $e_2$ lies from $e_1$; $\det A < 0$ when $g$ lies clockwise
+        from $b$. Swapping the two columns reverses the orientation and flips the sign, but not the area.
+
+      The same holds in $\mathbf{R}^3$: three vectors $r, b, g$ span a **parallelepiped**, a slanted box whose faces are parallelograms, and its volume is $|\det[r, b, g]|$.
+      In $\mathbf{R}^n$, $\det A$ is the **signed volume** of the $n$-dimensional box spanned by the columns of $A$.
+
+      This also explains the guess at the start. $A$ maps the unit square, spanned by $e_1$ and $e_2$, to the parallelogram spanned by its columns $Ae_1$ and $Ae_2$, of area $|\det A|$.
+      Since $A$ is linear, it scales the area of **every** region by the same factor $|\det A|$.
+
+  - id: det-widget
+    type: widget
+    title: Signed area
+    widget: det2
+    params: {a1: [2, 1], a2: [0, 2]}
+    task: |
+      Drag the columns $a_1$ and $a_2$ of $A = [a_1, a_2]$. The shaded parallelogram is the image of the unit square; it is green when $\det A > 0$ and red when $\det A < 0$.
+      Try a few things: make the columns point the same way; swap them with the button; add $a_1$ to $a_2$ with the button and watch the area.
+      Then keep $a_1 = (2, 1)$ and move $a_2$ around: where does it have to be for $\det A = 4$?
+    question:
+      id: dt-widget-same
+      kind: multi
+      prompt: Keep $a_1 = (2, 1)$. Which positions of $a_2$ give the same determinant as $a_2 = (0, 2)$, namely $4$? (Select all that apply.)
+      options:
+        - {id: p1, text: "$a_2 = (2, 3)$"}
+        - {id: p2, text: "$a_2 = (4, 4)$"}
+        - {id: p3, text: "$a_2 = (-2, 1)$"}
+        - {id: flip, text: "$a_2 = (0, -2)$"}
+        - {id: near, text: "$a_2 = (1, 2)$"}
+      answer: [p1, p2, p3]
+      hints:
+        - "The base $a_1$ stays fixed. The area is base times height, so $a_2$ must keep its height above the line through $a_1$, on the same side."
+      explanation: |
+        - **Yes:** $2 \cdot 3 - 1 \cdot 2 = 4$. Here $a_2 = (0, 2) + a_1$.
+        - **Yes:** $2 \cdot 4 - 1 \cdot 4 = 4$. Here $a_2 = (0, 2) + 2a_1$.
+        - **Yes:** $2 \cdot 1 - 1 \cdot (-2) = 4$. Here $a_2 = (0, 2) - a_1$.
+        - **No:** $\det = -4$. The same area, but $a_2$ is now clockwise from $a_1$, so the sign flips.
+        - **No:** $\det = 2 \cdot 2 - 1 \cdot 1 = 3$.
+
+        The positions with $\det A = 4$ form the line through $(0, 2)$ parallel to $a_1$: sliding $a_2$ along $a_1$ shears the parallelogram but keeps its base and height.
+        That is the rule "adding a multiple of one column to another doesn't change the determinant", which comes up again below.
+
+  # ------------------------------------------------------------------ 4. Laplace expansion
+  - id: laplace
+    type: read
+    title: Laplace expansion
+    pages: [102, 103]
+    notes:
+      - "$\\det(A) = \\sum_{k} (-1)^{k + j} a_{kj} \\det(A_{k,j})$ along column $j$, or the same sum along a row. $A_{k,j}$ deletes row $k$ and column $j$."
+      - "The signs follow a checkerboard starting with $+$ in the top left. Expand along the row or column with the most zeros."
+    body: |
+      For $n \ge 4$ there is no Sarrus-like shortcut. **Laplace expansion** reduces an $n \times n$ determinant to $(n - 1) \times (n - 1)$ determinants, and, repeated,
+      eventually to $2 \times 2$ ones.
+
+      Write $A_{k,j}$ for the $(n - 1) \times (n - 1)$ matrix left after deleting **row $k$ and column $j$** of $A$. Its determinant $\det(A_{k,j})$ is called a **minor**, and
+      $(-1)^{k + j}\det(A_{k,j})$ a **cofactor**. Then, for any fixed column $j$ or any fixed row $j$:
+
+      along column $j$: $$\det(A) = \sum_{k=1}^{n} (-1)^{k + j}\, a_{kj} \det(A_{k,j}),$$
+
+      along row $j$: $$\det(A) = \sum_{k=1}^{n} (-1)^{k + j}\, a_{jk} \det(A_{j,k}).$$
+
+      The signs $(-1)^{k + j}$ form a checkerboard, $+$ in the top left: $\begin{bmatrix} + & - & + \\ - & + & - \\ + & - & + \end{bmatrix}$.
+
+      Every row and every column gives the same answer, so pick the one with the most zeros: a zero entry kills its whole term.
+
+  - id: laplace-worked
+    type: worked_example
+    title: "Worked example: expanding along a column of zeros"
+    problem: Compute $\det A$ for $A = \begin{bmatrix} 2 & 0 & 1 \\ 1 & 3 & -1 \\ 4 & 0 & 5 \end{bmatrix}$.
+    lines:
+      - text: "Column 2 is $(0, 3, 0)$: only the entry $a_{22} = 3$ survives. Its sign is $(-1)^{2 + 2} = +$."
+      - text: "Delete row 2 and column 2: $A_{2,2} = \\begin{bmatrix} 2 & 1 \\\\ 4 & 5 \\end{bmatrix}$, with $\\det A_{2,2} = 10 - 4 = 6$."
+        why: Which entries of $A$ are left after deleting row 2 and column 2?
+      - text: "$\\det A = (+1) \\cdot 3 \\cdot 6 = 18$."
+      - text: "Check along row 1 instead: $+2 \\det\\begin{bmatrix} 3 & -1 \\\\ 0 & 5 \\end{bmatrix} - 0 + 1 \\det\\begin{bmatrix} 1 & 3 \\\\ 4 & 0 \\end{bmatrix} = 2 \\cdot 15 + (0 - 12) = 18$. ∎"
+
+  - id: laplace-faded
+    type: faded_example
+    title: "Your turn, with scaffolding: a 4 × 4 determinant"
+    problem: |
+      Compute $\det M$ for $M = \begin{bmatrix} 1 & 0 & 2 & 0 \\ 3 & 2 & 1 & 1 \\ 0 & 0 & 4 & 0 \\ 2 & 0 & 1 & 3 \end{bmatrix}$.
+    lines:
+      - text: "Row 3 is $(0, 0, 4, 0)$: expand along it. Only $m_{33} = 4$ survives, with sign $(-1)^{3 + 3} = +$."
+      - text: "Delete row 3 and column 3: $M_{3,3} = \\begin{bmatrix} 1 & 0 & 0 \\\\ 3 & 2 & 1 \\\\ 2 & 0 & 3 \\end{bmatrix}$, so $\\det M = 4 \\det M_{3,3}$."
+      - text: "Row 1 of $M_{3,3}$ is $(1, 0, 0)$: expand along it."
+        question:
+          id: dt-faded-det
+          kind: mcq
+          prompt: What is $\det M$?
+          options:
+            - {id: right, text: "$24$"}
+            - {id: minor, text: "$6$"}
+            - {id: sign, text: "$-24$"}
+            - {id: zero, text: "$0$"}
+          answer: right
+          hints:
+            - "$\\det M_{3,3} = 1 \\cdot \\det\\begin{bmatrix} 2 & 1 \\\\ 0 & 3 \\end{bmatrix}$. Then multiply by the $4$ you set aside."
+          explanation: |
+            $\det M_{3,3} = 1 \cdot (2 \cdot 3 - 1 \cdot 0) = 6$, so $\det M = 4 \cdot 6 = 24$.
+            - $6$ forgets the factor $4$ from the first expansion.
+            - $-24$ uses the sign $-$ for position $(3, 3)$, but $3 + 3$ is even.
+            - $0$ would need a whole row (or column) of zeros. Row 3 has three zeros, but $m_{33} = 4$ is not zero.
+      - text: "$\\det M = 4 \\cdot 1 \\cdot (2 \\cdot 3 - 1 \\cdot 0) = 24$. ∎"
+        why: Expanding along row 1 of $M$ would also work. How many $3 \times 3$ minors would you need then?
+
+  # ------------------------------------------------------------------ 5. rules
+  - id: rules
+    type: read
+    title: The rules, and determinants by Gaussian elimination
+    pages: [103, 103]
+    notes:
+      - "$\\det(AB) = \\det A \\det B$, $\\det(A^\\top) = \\det A$, $\\det(A^{-1}) = 1/\\det A$, $\\det(\\lambda A) = \\lambda^n \\det A$."
+      - "Row operations: adding a multiple of a row leaves $\\det$ alone, scaling a row by $\\lambda$ scales it by $\\lambda$, swapping two rows flips the sign."
+      - "$\\det A \\ne 0 \\iff \\operatorname{rk}(A) = n \\iff A$ is invertible."
+    body: |
+      For $A, B \in \mathbf{R}^{n \times n}$:
+
+      - **Products:** $\det(AB) = \det(A)\det(B)$. Area factors multiply, as in the guess at the start.
+      - **Transpose:** $\det(A^\top) = \det(A)$. So every rule about columns is also a rule about rows.
+      - **Inverse:** if $A$ is invertible, $\det(A^{-1}) = \dfrac{1}{\det A}$. (Take determinants of $AA^{-1} = I$, using $\det I = 1$.)
+      - **Change of basis:** similar matrices $\tilde A = S^{-1}AS$ have the same determinant, since $\det(S^{-1})\det(A)\det(S) = \det A$. So a linear map
+        $\Phi\colon V \to V$ has one determinant, whichever basis you write its matrix in.
+
+      And three rules about **row (or column) operations**:
+
+      - **Adding a multiple** of one row (column) to another doesn't change $\det A$. That is the shear from the widget.
+      - **Multiplying one row** (column) by $\lambda$ multiplies $\det A$ by $\lambda$. Multiplying the **whole matrix** by $\lambda$ multiplies each of the $n$ rows, so
+        $\det(\lambda A) = \lambda^n \det(A)$, not $\lambda\det(A)$.
+      - **Swapping two rows** (columns) flips the sign of $\det A$.
+
+      **Computing determinants by elimination.** These are exactly the steps of Gaussian elimination. So: reduce $A$ to an upper triangular matrix, keep track of the
+      swaps (each one flips the sign) and of any rows you scaled, then multiply the diagonal. For large $n$ this is how computers do it; Laplace expansion would need about $n!$ products.
+
+      > **Theorem.** $\det(A) \ne 0$ if and only if $\operatorname{rk}(A) = n$. In other words, $A$ is invertible exactly when it has full rank.
+
+      There is no rule for sums: in general $\det(A + B) \ne \det(A) + \det(B)$. Try it with $A = B = I_2$: $\det(2I_2) = 4$, but $\det I_2 + \det I_2 = 2$.
+
+  - id: gauss-worked
+    type: worked_example
+    title: "Worked example: a determinant by elimination"
+    problem: Compute $\det A$ for $A = \begin{bmatrix} 0 & 2 & 1 \\ 1 & 1 & 1 \\ 2 & 4 & 5 \end{bmatrix}$ by Gaussian elimination.
+    lines:
+      - text: "The top-left entry is $0$, so swap rows 1 and 2: $\\begin{bmatrix} 1 & 1 & 1 \\\\ 0 & 2 & 1 \\\\ 2 & 4 & 5 \\end{bmatrix}$. One swap so far: the sign flips."
+      - text: "Row 3 minus $2 \\times$ row 1: $\\begin{bmatrix} 1 & 1 & 1 \\\\ 0 & 2 & 1 \\\\ 0 & 2 & 3 \\end{bmatrix}$. No change to the determinant."
+      - text: "Row 3 minus row 2: $\\begin{bmatrix} 1 & 1 & 1 \\\\ 0 & 2 & 1 \\\\ 0 & 0 & 2 \\end{bmatrix}$. Upper triangular, with determinant $1 \\cdot 2 \\cdot 2 = 4$."
+        why: Only the swap changed the determinant. Why don't the two subtraction steps change it?
+      - text: "Undo the one sign flip: $\\det A = -4$. ∎"
+
+  - id: gauss-q
+    type: question
+    title: Elimination, your turn
+    question:
+      id: dt-gauss
+      kind: numeric
+      prompt: Use Gaussian elimination to compute $\det\begin{bmatrix} 1 & 2 & 1 \\ 2 & 4 & 3 \\ 3 & 7 & 2 \end{bmatrix}$.
+      answer: -1
+      tolerance: 0.000001
+      hints:
+        - "After clearing column 1 below the first pivot, the second row starts with two zeros. What do you have to do before you can continue?"
+      explanation: |
+        Row 2 minus $2 \times$ row 1 gives $(0, 0, 1)$, and row 3 minus $3 \times$ row 1 gives $(0, 1, -1)$. Swap these two rows to get the triangular matrix
+        $\begin{bmatrix} 1 & 2 & 1 \\ 0 & 1 & -1 \\ 0 & 0 & 1 \end{bmatrix}$ with diagonal product $1$. The swap flips the sign, so $\det = -1$. Forgetting the swap gives $+1$.
+
+  - id: rules-q
+    type: question
+    title: Which rules hold?
+    question:
+      id: dt-rules
+      kind: multi
+      prompt: Let $A, B \in \mathbf{R}^{3 \times 3}$. Which statements are always true? (Select all that apply.)
+      options:
+        - {id: scale, text: "$\\det(2A) = 2\\det(A)$"}
+        - {id: transp, text: "$\\det(A^\\top B) = \\det(A)\\det(B)$"}
+        - {id: sum, text: "$\\det(A + B) = \\det(A) + \\det(B)$"}
+        - {id: comm, text: "$\\det(AB) = \\det(BA)$, even though $AB \\ne BA$ in general"}
+        - {id: swap, text: "Swapping two columns of $A$ leaves $\\det(A)$ unchanged."}
+      answer: [transp, comm]
+      hints:
+        - "Each of the three rows gets multiplied by $2$. And $\\det(A)\\det(B)$ is a product of two numbers."
+      explanation: |
+        - **False:** all three rows are doubled, so $\det(2A) = 2^3\det(A) = 8\det(A)$.
+        - **True:** $\det(A^\top B) = \det(A^\top)\det(B) = \det(A)\det(B)$.
+        - **False:** there is no sum rule. With $A = B = I$: $\det(2I) = 8$, but $1 + 1 = 2$.
+        - **True:** both are $\det(A)\det(B)$, and numbers commute even when matrices don't.
+        - **False:** a swap flips the sign. (It is unchanged only when $\det A = 0$.)
+
+  - id: combine-q
+    type: question
+    title: Combining the rules
+    question:
+      id: dt-combine
+      kind: numeric
+      prompt: $A, B \in \mathbf{R}^{3 \times 3}$ with $\det A = 2$ and $\det B = -4$. What is $\det(2AB^{-1})$?
+      answer: -4
+      tolerance: 0.000001
+      hints:
+        - "Take it apart: $\\det(2M) = 2^3\\det M$, then the product rule, then $\\det(B^{-1}) = 1/\\det B$."
+      explanation: |
+        $\det(2AB^{-1}) = 2^3 \det(A)\det(B^{-1}) = 8 \cdot 2 \cdot \left(-\tfrac14\right) = -4$. With $2$ instead of $2^3$ you'd get $-1$.
+
+  - id: orth-proof
+    type: question
+    title: "Prove it yourself: orthogonal matrices"
+    question:
+      id: dt-orth-proof
+      kind: proof
+      prompt: |
+        Let $A \in \mathbf{R}^{n \times n}$ be orthogonal, that is, $A^\top A = I$. Prove that $\det A = 1$ or $\det A = -1$.
+        Then check: what is $\det R(\theta)$ for a rotation $R(\theta) = \begin{bmatrix} \cos\theta & -\sin\theta \\ \sin\theta & \cos\theta \end{bmatrix}$, and what is $\det\begin{bmatrix} 1 & 0 \\ 0 & -1 \end{bmatrix}$?
+      rubric:
+        - "Takes determinants of both sides of $A^\\top A = I$ and uses $\\det I = 1$."
+        - "Uses the product rule and $\\det(A^\\top) = \\det(A)$ to get $\\det(A)^2 = 1$, hence $\\det A = \\pm 1$."
+        - "Computes $\\det R(\\theta) = \\cos^2\\theta + \\sin^2\\theta = 1$ and $\\det\\begin{bmatrix} 1 & 0 \\\\ 0 & -1 \\end{bmatrix} = -1$."
+      model_answer: |
+        Take determinants of both sides of $A^\top A = I$:
+
+        $$1 = \det(I) = \det(A^\top A) = \det(A^\top)\det(A) = \det(A)^2 .$$
+
+        A real number whose square is $1$ is $1$ or $-1$, so $\det A = \pm 1$. ∎
+
+        For the rotation, $\det R(\theta) = \cos\theta \cdot \cos\theta - (-\sin\theta)\sin\theta = \cos^2\theta + \sin^2\theta = 1$. The reflection has
+        $\det\begin{bmatrix} 1 & 0 \\ 0 & -1 \end{bmatrix} = -1$.
+      hints:
+        - "Apply $\\det$ to both sides of $A^\\top A = I$, then use two of the rules."
+      explanation: |
+        Geometrically: an orthogonal matrix keeps lengths and angles, so it can't change areas or volumes; the area factor $|\det A|$ must be $1$. The sign tells
+        rotations ($+1$) apart from reflections ($-1$), which reverse the orientation. That is the test for "rotation or not" from the last chapter.
+
+  # ------------------------------------------------------------------ 6. trace
+  - id: trace
+    type: read
+    title: The trace
+    pages: [103, 104]
+    notes:
+      - "$\\operatorname{tr}(A) = a_{11} + a_{22} + \\cdots + a_{nn}$, the sum of the diagonal."
+      - "$\\operatorname{tr}(AB) = \\operatorname{tr}(BA)$, and more generally the trace doesn't change under cyclic permutations: $\\operatorname{tr}(AKL) = \\operatorname{tr}(KLA)$."
+    body: |
+      The **trace** of a square matrix $A \in \mathbf{R}^{n \times n}$ is the sum of its diagonal entries:
+
+      $$\operatorname{tr}(A) = \sum_{i=1}^{n} a_{ii} .$$
+
+      Unlike the determinant, the trace is **linear**: $\operatorname{tr}(A + B) = \operatorname{tr}(A) + \operatorname{tr}(B)$ and $\operatorname{tr}(\alpha A) = \alpha\operatorname{tr}(A)$. Also $\operatorname{tr}(I_n) = n$.
+
+      **Products.** For $A \in \mathbf{R}^{n \times k}$ and $B \in \mathbf{R}^{k \times n}$, both $AB$ ($n \times n$) and $BA$ ($k \times k$) are square, and
+
+      $$\operatorname{tr}(AB) = \operatorname{tr}(BA),$$
+
+      even when the two products have different sizes. Both are the sum $\sum_{i}\sum_{j} a_{ij}b_{ji}$ of all products of matching entries. With three matrices you may move
+      the last factor to the front, or the first to the back: $\operatorname{tr}(AKL) = \operatorname{tr}(KLA) = \operatorname{tr}(LAK)$. These are **cyclic permutations**;
+      other reorderings, such as $\operatorname{tr}(KAL)$, can change the trace.
+
+      A useful special case: for vectors $x, y \in \mathbf{R}^n$, $xy^\top$ is an $n \times n$ matrix, and $\operatorname{tr}(xy^\top) = \operatorname{tr}(y^\top x) = y^\top x$, a $1 \times 1$ "matrix".
+
+      **Independent of the basis.** If $\tilde A = S^{-1}AS$ is the matrix of the same linear map in another basis, then
+      $\operatorname{tr}(S^{-1}AS) = \operatorname{tr}(ASS^{-1}) = \operatorname{tr}(A)$ by moving $S^{-1}$ to the back. So, like the determinant, the trace belongs to the linear map, not to the basis.
+
+  - id: trace-small
+    type: question
+    title: Use the smaller product
+    question:
+      id: dt-trace-small
+      kind: numeric
+      prompt: |
+        $A = \begin{bmatrix} 1 & 0 & 2 \\ 0 & 1 & -1 \end{bmatrix}$ and $B = \begin{bmatrix} 3 & 1 \\ 0 & 2 \\ 1 & 1 \end{bmatrix}$. What is $\operatorname{tr}(BA)$, the trace of the $3 \times 3$ matrix $BA$?
+      answer: 6
+      tolerance: 0.000001
+      hints:
+        - "$\\operatorname{tr}(BA) = \\operatorname{tr}(AB)$, and $AB$ is only $2 \\times 2$. You need only its diagonal."
+      explanation: |
+        The diagonal of $AB$: $(AB)_{11} = 1 \cdot 3 + 0 \cdot 0 + 2 \cdot 1 = 5$ and $(AB)_{22} = 0 \cdot 1 + 1 \cdot 2 + (-1) \cdot 1 = 1$, so $\operatorname{tr}(BA) = \operatorname{tr}(AB) = 6$.
+        Computing $BA$ in full gives the diagonal $3, 2, 1$, with the same sum.
+
+  - id: trace-facts
+    type: question
+    title: Which reorderings are allowed?
+    question:
+      id: dt-trace-facts
+      kind: multi
+      prompt: Let $A, B, C, S \in \mathbf{R}^{n \times n}$, with $S$ invertible. Which statements are always true? (Select all that apply.)
+      options:
+        - {id: cyc, text: "$\\operatorname{tr}(ABC) = \\operatorname{tr}(CAB)$"}
+        - {id: swap, text: "$\\operatorname{tr}(ABC) = \\operatorname{tr}(BAC)$"}
+        - {id: prod, text: "$\\operatorname{tr}(AB) = \\operatorname{tr}(A)\\operatorname{tr}(B)$"}
+        - {id: transp, text: "$\\operatorname{tr}(A^\\top) = \\operatorname{tr}(A)$"}
+        - {id: sim, text: "$\\operatorname{tr}(S^{-1}AS) = \\operatorname{tr}(A)$"}
+      answer: [cyc, transp, sim]
+      hints:
+        - "Only cyclic moves are allowed: take a factor from one end and put it at the other end."
+      explanation: |
+        - **True:** move $C$ from the back to the front.
+        - **False:** swapping $A$ and $B$ is not cyclic. For example, with $A = \begin{bmatrix} 0 & 1 \\ 0 & 0 \end{bmatrix}$, $B = \begin{bmatrix} 0 & 0 \\ 1 & 0 \end{bmatrix}$ and
+          $C = \begin{bmatrix} 1 & 0 \\ 0 & 0 \end{bmatrix}$: $\operatorname{tr}(ABC) = 1$ but $\operatorname{tr}(BAC) = 0$.
+        - **False:** with $A = B = I_2$, $\operatorname{tr}(I_2) = 2$ but $2 \cdot 2 = 4$.
+        - **True:** transposing doesn't move the diagonal.
+        - **True:** move $S^{-1}$ to the back, and $SS^{-1} = I$.
+
+  # ------------------------------------------------------------------ 7. characteristic polynomial
+  - id: charpoly
+    type: read
+    title: The characteristic polynomial
+    pages: [104, 105]
+    notes:
+      - "$p_A(\\lambda) = \\det(A - \\lambda I)$, a polynomial of degree $n$ with leading term $(-1)^n\\lambda^n$."
+      - "Its constant term is $\\det A$, and the coefficient of $\\lambda^{n-1}$ is $(-1)^{n-1}\\operatorname{tr}(A)$. For $2 \\times 2$: $\\lambda^2 - \\operatorname{tr}(A)\\lambda + \\det A$."
+    body: |
+      Determinant and trace come together in one polynomial. For a square matrix $A \in \mathbf{R}^{n \times n}$ and a number $\lambda$, the **characteristic polynomial** of $A$ is
+
+      $$\begin{aligned} p_A(\lambda) &= \det(A - \lambda I) \\ &= c_0 + c_1\lambda + c_2\lambda^2 + \cdots \\ &\qquad + c_{n-1}\lambda^{n-1} + (-1)^n\lambda^n . \end{aligned}$$
+
+      Two of its coefficients are ones you know:
+
+      $$c_0 = \det(A), \quad c_{n-1} = (-1)^{n-1}\operatorname{tr}(A) .$$
+
+      ($c_0 = p_A(0) = \det(A - 0 \cdot I)$.) For a $2 \times 2$ matrix it is all of them:
+
+      $$\begin{aligned} p_A(\lambda) &= \det\begin{bmatrix} a_{11} - \lambda & a_{12} \\ a_{21} & a_{22} - \lambda \end{bmatrix} \\ &= (a_{11} - \lambda)(a_{22} - \lambda) - a_{12}a_{21} \\ &= \lambda^2 - \operatorname{tr}(A)\,\lambda + \det(A) . \end{aligned}$$
+
+      The next lesson is built on this polynomial: the numbers $\lambda$ with $p_A(\lambda) = 0$ are the eigenvalues of $A$.
+
+  - id: charpoly-q
+    type: question
+    title: A characteristic polynomial
+    question:
+      id: dt-charpoly
+      kind: mcq
+      prompt: What is the characteristic polynomial of $A = \begin{bmatrix} 4 & 1 \\ 2 & 3 \end{bmatrix}$?
+      options:
+        - {id: right, text: "$\\lambda^2 - 7\\lambda + 10$"}
+        - {id: sign, text: "$\\lambda^2 + 7\\lambda + 10$"}
+        - {id: plus, text: "$\\lambda^2 - 7\\lambda + 14$"}
+        - {id: swapped, text: "$\\lambda^2 - 10\\lambda + 7$"}
+      answer: right
+      hints:
+        - "$\\lambda^2 - \\operatorname{tr}(A)\\lambda + \\det(A)$."
+      explanation: |
+        $\operatorname{tr}(A) = 4 + 3 = 7$ and $\det A = 12 - 2 = 10$, so $p_A(\lambda) = \lambda^2 - 7\lambda + 10$. Multiplying out $(4 - \lambda)(3 - \lambda) - 2$ gives the same.
+        - $+7\lambda$ gets the sign of the middle term wrong.
+        - $14$ uses $ad + bc$ instead of $ad - bc$.
+        - $\lambda^2 - 10\lambda + 7$ swaps the trace and the determinant.
+
+  # ------------------------------------------------------------------ 8. code
+  - id: code
+    type: code
+    title: "Code it: determinants and traces"
+    exercise: md01-det-trace
+    intro: |
+      Compute determinants two ways, by Laplace expansion and by Gaussian elimination, without `np.linalg.det`, and compare their speed; then signed areas,
+      volumes, the trace of a product without forming the product, and the characteristic polynomial of a $2 \times 2$ matrix.
+
+  # ------------------------------------------------------------------ 9. exit quiz
+  - id: exit
+    type: exit_quiz
+    title: Exit quiz
+    questions:
+      - id: dt-exit-area
+        kind: numeric
+        prompt: What is the area of the parallelogram with corners $0$, $(5, 4)$, $(3, 2)$ and $(8, 6)$?
+        answer: 2
+        tolerance: 0.000001
+        hints:
+          - "The sides are $(5, 4)$ and $(3, 2)$. The area is $|\\det|$ of the matrix with these columns."
+        explanation: $\det\begin{bmatrix} 5 & 3 \\ 4 & 2 \end{bmatrix} = 10 - 12 = -2$, so the area is $|-2| = 2$. The minus sign only says $(3, 2)$ lies clockwise from $(5, 4)$.
+      - id: dt-exit-scale
+        kind: numeric
+        prompt: $A \in \mathbf{R}^{4 \times 4}$ has $\det A = 3$. What is $\det(-2A)$?
+        answer: 48
+        tolerance: 0.000001
+        hints:
+          - "$\\det(\\lambda A) = \\lambda^n \\det A$, with $n = 4$."
+        explanation: $(-2)^4 \cdot 3 = 16 \cdot 3 = 48$. The sign disappears because $4$ is even.
+      - id: dt-exit-invertible
+        kind: multi
+        prompt: Which of these matrices are invertible? (Select all that apply.)
+        options:
+          - {id: dep, text: "$\\begin{bmatrix} 1 & 2 \\\\ 2 & 4 \\end{bmatrix}$"}
+          - {id: perm, text: "$\\begin{bmatrix} 0 & 1 \\\\ 1 & 0 \\end{bmatrix}$"}
+          - {id: tri0, text: "$\\begin{bmatrix} 3 & 5 & 1 \\\\ 0 & 0 & 2 \\\\ 0 & 0 & 7 \\end{bmatrix}$"}
+          - {id: tri, text: "$\\begin{bmatrix} 3 & 0 & 0 \\\\ 5 & -1 & 0 \\\\ 1 & 2 & 7 \\end{bmatrix}$"}
+          - {id: rows, text: "$\\begin{bmatrix} 1 & 2 & 3 \\\\ 4 & 5 & 6 \\\\ 1 & 2 & 3 \\end{bmatrix}$"}
+        answer: [perm, tri]
+        hints:
+          - "Invertible means $\\det \\ne 0$. Look for triangular shapes and for dependent rows or columns before computing anything."
+        explanation: |
+          - **No:** the second row is twice the first; $\det = 4 - 4 = 0$.
+          - **Yes:** $\det = 0 - 1 = -1 \ne 0$. (It swaps the coordinates: a reflection.)
+          - **No:** upper triangular with a $0$ on the diagonal, so $\det = 3 \cdot 0 \cdot 7 = 0$.
+          - **Yes:** lower triangular, $\det = 3 \cdot (-1) \cdot 7 = -21$.
+          - **No:** two equal rows. Subtracting one from the other leaves a zero row, so $\det = 0$.
+      - id: dt-exit-trace
+        kind: numeric
+        prompt: For $x = (1, 2, 3)$ and $y = (4, -1, 2)$, what is $\operatorname{tr}(xy^\top)$?
+        answer: 8
+        tolerance: 0.000001
+        hints:
+          - "$\\operatorname{tr}(xy^\\top) = y^\\top x$. No need to write down the $3 \\times 3$ matrix."
+        explanation: $y^\top x = 4 - 2 + 6 = 8$. The diagonal of $xy^\top$ is $(x_1y_1, x_2y_2, x_3y_3) = (4, -2, 6)$, with the same sum.
+      - id: dt-exit-charpoly
+        kind: numeric
+        prompt: A $3 \times 3$ matrix $A$ has characteristic polynomial $p_A(\lambda) = -\lambda^3 + 2\lambda^2 + 5\lambda - 6$. What is $\operatorname{tr}(A)$?
+        answer: 2
+        tolerance: 0.000001
+        hints:
+          - "For $n = 3$ the coefficient of $\\lambda^2$ is $c_2 = (-1)^{2}\\operatorname{tr}(A)$."
+        explanation: |
+          $c_2 = (-1)^{3-1}\operatorname{tr}(A) = \operatorname{tr}(A)$, so $\operatorname{tr}(A) = 2$. The constant term gives $\det A = p_A(0) = -6$.

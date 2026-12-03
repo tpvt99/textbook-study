@@ -1,0 +1,24 @@
+topic: md.det-trace
+title: Determinants and traces
+playground: |
+  import time
+  import numpy as np
+  from solution import det_laplace, det_gauss, signed_area, volume, trace_of_product, char_poly2
+
+  A = [[1, 2, 0], [3, -1, 2], [1, 0, 4]]
+  print("Sarrus example:", round(det_laplace(A), 6), round(det_gauss(A), 6))                 # -24
+  M = [[1, 0, 2, 0], [3, 2, 1, 1], [0, 0, 4, 0], [2, 0, 1, 3]]
+  print("4 x 4 example:", round(det_laplace(M), 6), round(det_gauss(M), 6))                  # 24
+  print("needs a swap:", round(det_gauss([[0, 2, 1], [1, 1, 1], [2, 4, 5]]), 6))              # -4
+  print("signed areas:", signed_area([2, 1], [0, 2]), signed_area([0, 2], [2, 1]))           # 4 -4
+  print("volume:", round(volume([2, 0, -8], [6, 1, 0], [1, 4, -1]), 6))                      # 186
+  A2, B2 = np.array([[1, 0, 2], [0, 1, -1]]), np.array([[3, 1], [0, 2], [1, 1]])
+  print("tr(AB) =", trace_of_product(A2, B2), " tr(BA) =", trace_of_product(B2, A2))          # 6 6
+  print("p_A for [[4, 1], [2, 3]]:", char_poly2([[4, 1], [2, 3]]))                           # (10, -7, 1)
+
+  # Laplace expansion does about n! work, elimination about n^3:
+  rng = np.random.default_rng(0)
+  for n in (6, 7, 8):
+      X = rng.normal(size=(n, n))
+      t0 = time.perf_counter(); dl = det_laplace(X); t1 = time.perf_counter(); dg = det_gauss(X); t2 = time.perf_counter()
+      print(f"n = {n}: Laplace {t1 - t0:.3f} s, elimination {t2 - t1:.5f} s, agree: {np.isclose(dl, dg)}")

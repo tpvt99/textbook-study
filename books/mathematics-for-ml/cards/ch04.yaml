@@ -1,0 +1,73 @@
+# Chapter 4 review cards. A card enters the FSRS schedule when its topic's exit quiz is taken.
+# kinds: recall (state it), why (explain it), proof (prove it on paper, then compare)
+cards:
+  - id: dt.small
+    topic: md.det-trace
+    kind: recall
+    front: How do you compute the determinant of a $2 \times 2$ matrix, and of a triangular matrix? When is a square matrix invertible?
+    back: |
+      $\det\begin{bmatrix} a & b \\ c & d \end{bmatrix} = ad - bc$. Triangular (upper or lower): the product of the diagonal entries. $A$ is invertible exactly when
+      $\det A \ne 0$, which is the same as $\operatorname{rk}(A) = n$.
+
+  - id: dt.volume
+    topic: md.det-trace
+    kind: why
+    front: What does $\det A$ mean geometrically for $A = [a_1, a_2] \in \mathbf{R}^{2 \times 2}$, and what does its sign say?
+    back: |
+      $|\det A|$ is the area of the parallelogram spanned by the columns $a_1, a_2$ (in $\mathbf{R}^n$: the volume of the box they span), so $A$ scales every area by $|\det A|$.
+      The sign is the orientation: positive when $a_2$ is counterclockwise from $a_1$. Dependent columns give a flat shape and $\det A = 0$.
+
+  - id: dt.laplace
+    topic: md.det-trace
+    kind: recall
+    front: State Laplace expansion along column $j$. Which row or column should you expand along?
+    back: |
+      $\det A = \sum_k (-1)^{k + j} a_{kj} \det(A_{k,j})$, where $A_{k,j}$ deletes row $k$ and column $j$. The signs form a checkerboard with $+$ in the top left.
+      Any row or column gives the same result, so choose the one with the most zeros.
+
+  - id: dt.rules
+    topic: md.det-trace
+    kind: recall
+    front: "Fill in, for $A, B \\in \\mathbf{R}^{n \\times n}$: $\\det(AB)$, $\\det(A^\\top)$, $\\det(A^{-1})$, $\\det(\\lambda A)$. Is there a rule for $\\det(A + B)$?"
+    back: |
+      $\det(AB) = \det A \det B$, $\det(A^\top) = \det A$, $\det(A^{-1}) = 1/\det A$, $\det(\lambda A) = \lambda^n \det A$ (every row is scaled).
+      There is no sum rule: $\det(I + I) = 2^n \ne 2$.
+
+  - id: dt.elimination
+    topic: md.det-trace
+    kind: why
+    front: How do the three kinds of row operation change $\det A$, and how does that give a way to compute determinants?
+    back: |
+      Adding a multiple of one row to another: no change. Multiplying a row by $\lambda$: $\det$ times $\lambda$. Swapping two rows: the sign flips.
+      So run Gaussian elimination to an upper triangular matrix, multiply its diagonal, and flip the sign once per swap.
+
+  - id: dt.orthogonal
+    topic: md.det-trace
+    kind: proof
+    front: Prove that an orthogonal matrix ($A^\top A = I$) has $\det A = \pm 1$.
+    back: |
+      $1 = \det I = \det(A^\top A) = \det(A^\top)\det(A) = (\det A)^2$, so $\det A = \pm 1$. Rotations have $+1$, reflections $-1$.
+
+  - id: dt.trace
+    topic: md.det-trace
+    kind: recall
+    front: Define the trace. Which reorderings of a product leave the trace unchanged?
+    back: |
+      $\operatorname{tr}(A) = \sum_i a_{ii}$, the sum of the diagonal; it is linear. Cyclic ones: $\operatorname{tr}(AB) = \operatorname{tr}(BA)$ (even if the sizes differ) and
+      $\operatorname{tr}(AKL) = \operatorname{tr}(KLA) = \operatorname{tr}(LAK)$. Other orders, such as $\operatorname{tr}(KAL)$, can differ. Special case: $\operatorname{tr}(xy^\top) = y^\top x$.
+
+  - id: dt.basis
+    topic: md.det-trace
+    kind: why
+    front: Why do the determinant and the trace of a linear map $\Phi\colon V \to V$ not depend on the basis you choose?
+    back: |
+      In another basis the matrix is $S^{-1}AS$. $\det(S^{-1}AS) = \det(S)^{-1}\det(A)\det(S) = \det A$, and $\operatorname{tr}(S^{-1}AS) = \operatorname{tr}(ASS^{-1}) = \operatorname{tr}(A)$
+      by moving $S^{-1}$ to the back.
+
+  - id: dt.charpoly
+    topic: md.det-trace
+    kind: recall
+    front: Define the characteristic polynomial $p_A(\lambda)$. Which coefficients are the determinant and the trace? Write it out for $2 \times 2$.
+    back: |
+      $p_A(\lambda) = \det(A - \lambda I)$, of degree $n$ with leading term $(-1)^n\lambda^n$. $c_0 = \det A$ and $c_{n-1} = (-1)^{n-1}\operatorname{tr}(A)$.
+      For $2 \times 2$: $\lambda^2 - \operatorname{tr}(A)\lambda + \det A$.
