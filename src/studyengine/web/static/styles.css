@@ -687,3 +687,8 @@ body[data-book-theme="typeset"] :is(.prose, .q-prompt, .card-face, .card-back, .
 .rowops-form { display: flex; flex-wrap: wrap; gap: .6rem .8rem; align-items: end; justify-content: center; }
 .rowops-form label { display: grid; gap: .25rem; font: 500 .8rem/1.2 var(--sans); color: var(--graphite); }
 .rowops-form select, .rowops-form input { font: 400 .95rem/1.2 var(--sans); padding: .45rem .5rem; }
+
+/* ---- labs and checkpoints: marked on the map; a checkpoint shows on Today when it's open */
+.map-node[data-kind] .shape { stroke-width: 2.6; }
+.sheet.checkpoint-card, body[data-book-theme] .sheet.checkpoint-card { border-left: 4px solid var(--accent, var(--e2)); }
+.checkpoint-wait { margin: 0 0 1rem; }

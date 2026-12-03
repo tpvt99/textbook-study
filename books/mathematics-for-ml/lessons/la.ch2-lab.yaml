@@ -1,0 +1,345 @@
+topic: la.ch2-lab
+title: "Lab: linear algebra inside ML models"
+minutes: 75
+objectives:
+  - Read a linear model's training problem as a linear system Xw = y, and count its perfect fits with rank–nullity.
+  - Decide which predictions all perfect fits agree on, and prove it with the rank test.
+  - Explain why duplicated (collinear) features make individual weights meaningless.
+  - Use image, kernel and rank to say what a low-rank (LoRA-style) weight update can and can't change.
+
+steps:
+  # ------------------------------------------------------------------ 1. guess first
+  - id: pre
+    type: prequestion
+    title: Before we start, a guess
+    question:
+      id: lab2-pre
+      kind: mcq
+      prompt: |
+        A linear model $f(x) = x^\top w$ has $5$ weights, and you have $3$ training examples. How many weight vectors $w$ fit all
+        three examples **exactly**?
+      options:
+        - {id: one, text: "Exactly one."}
+        - {id: never-one, text: "None or infinitely many, but never exactly one."}
+        - {id: always-none, text: "None: 3 equations can't pin down 5 unknowns."}
+      answer: never-one
+      hints:
+        - "If there is one perfect fit, add any solution of $Xw = 0$ to it. How big is that set when $X$ is $3 \\times 5$?"
+      explanation: |
+        The perfect fits are the solutions of a $3 \times 5$ system. Its kernel has dimension $5 - \operatorname{rk}(X) \ge 2$, so if there is one
+        solution there are infinitely many. There can also be none, if the data contradict each other.
+
+  # ------------------------------------------------------------------ 2. part 1: many perfect fits
+  - id: setup
+    type: read
+    title: A model as a linear system
+    pages: [27, 35]
+    notes:
+      - "Rows = data points, columns = features. Keep that picture: the row space is about **inputs**, the kernel about **weights**."
+      - "A bias term fits the same picture: add a constant feature $1$ to every input, so $x^\\top w + b$ becomes $\\tilde x^\\top \\tilde w$."
+    body: |
+      A **linear model** predicts $f(x) = x^\top w = x_1 w_1 + \cdots + x_D w_D$ from an input $x \in \mathbf{R}^D$, with weights $w \in \mathbf{R}^D$. Stack
+      the $N$ training inputs as the **rows** of a data matrix $X \in \mathbf{R}^{N \times D}$, and their targets in $y \in \mathbf{R}^N$. Then
+
+      $$\text{$w$ fits every training example exactly} \iff Xw = y.$$
+
+      Everything from Chapter 2 applies at once:
+
+      - There is a perfect fit exactly when $\operatorname{rk}(X) = \operatorname{rk}([X \mid y])$.
+      - If there is one, the set of all perfect fits is the affine subspace $w_0 + \ker(X)$, of dimension $D - \operatorname{rk}(X)$.
+      - With more weights than data points ($D > N$), $\operatorname{rk}(X) \le N < D$, so the kernel is never $\{0\}$. A perfect fit is
+        then never unique.
+
+      Modern networks have far more parameters than training examples, and they are not linear. But this linear case is the
+      cleanest place to see the question that follows: if many weight vectors fit the data perfectly, what do they disagree on?
+
+  - id: fits-worked
+    type: worked_example
+    title: "Worked example: all perfect fits"
+    problem: |
+      Three training inputs with five features, as the rows of $X$, and their targets:
+      $X = \begin{bmatrix} 1 & 1 & 0 & 3 & 3 \\ 0 & 1 & 0 & 2 & 1 \\ 1 & 0 & 1 & 2 & 3 \end{bmatrix}$, $y = (2, 1, 2)$. Find every perfect fit.
+    lines:
+      - text: "Reduce $[X \\mid y]$: $\\begin{bmatrix} 1 & 0 & 0 & 1 & 2 & 1 \\\\ 0 & 1 & 0 & 2 & 1 & 1 \\\\ 0 & 0 & 1 & 1 & 1 & 1 \\end{bmatrix}$. Three pivots, none in the last column: $\\operatorname{rk}(X) = \\operatorname{rk}([X \\mid y]) = 3$, so a perfect fit exists."
+      - text: "A particular fit (free weights $w_4 = w_5 = 0$): $w_0 = (1, 1, 1, 0, 0)$."
+      - text: "Kernel by the minus-1 trick on the free columns 4 and 5: $\\ker(X) = \\mathrm{span}[(1, 2, 1, -1, 0),\\ (2, 1, 1, 0, -1)]$."
+        why: "Check that $X(1, 2, 1, -1, 0) = 0$. In words: which change of weights leaves every training prediction unchanged?"
+      - text: "All perfect fits: $w = (1, 1, 1, 0, 0) + \\lambda_1 (1, 2, 1, -1, 0) + \\lambda_2 (2, 1, 1, 0, -1)$, a plane of fits ($5 - 3 = 2$ dimensions). For example $\\lambda_1 = -1, \\lambda_2 = 0$ gives $w = (0, -1, 0, 1, 0)$, which also fits all three examples. ∎"
+
+  - id: agree
+    type: read
+    title: Which predictions are pinned down?
+    pages: [44, 48]
+    notes:
+      - "This is generalization in miniature: the data decide the model only on the span of the training inputs."
+    body: |
+      Two perfect fits $w$ and $w'$ give the same prediction on every **training** input, but they may disagree on a **new** input
+      $x$. Exactly when do all perfect fits agree?
+
+      **If $x$ is a combination of training inputs, all perfect fits agree.** Write $x = c_1 x_1 + \cdots + c_N x_N$ (the $x_i$ are the
+      rows of $X$). For any perfect fit, $x_i^\top w = y_i$, so
+
+      $$x^\top w = c_1\, x_1^\top w + \cdots + c_N\, x_N^\top w = c_1 y_1 + \cdots + c_N y_N,$$
+
+      the same number for every perfect fit.
+
+      **Otherwise, the perfect fits can predict anything at $x$.** You'll prove this in the next step, using only the rank test
+      from §2.6.
+
+      **Testing it.** $x$ is a combination of the rows of $X$ exactly when adding $x$ as an extra row doesn't raise the rank. In
+      the worked example, $X$ reduces to $[\,I \mid C\,]$, so a combination of its rows has the form
+      $(a,\ b,\ c,\ a + 2b + c,\ 2a + b + c)$: the first three entries decide the last two.
+
+  - id: agree-faded
+    type: faded_example
+    title: "Your turn, with scaffolding: off the span, anything goes"
+    problem: |
+      Suppose $Xw = y$ has a solution, $\operatorname{rk}(X) = r$, and $x$ is **not** a combination of the rows of $X$. Show that for every number
+      $t$ some perfect fit predicts $x^\top w = t$.
+    lines:
+      - text: "A perfect fit with prediction $t$ is a solution of the bigger system $\\begin{bmatrix} X \\\\ x^\\top \\end{bmatrix} w = \\begin{bmatrix} y \\\\ t \\end{bmatrix}$."
+      - text: "Since $x$ is not a combination of the rows, the coefficient matrix $\\begin{bmatrix} X \\\\ x^\\top \\end{bmatrix}$ has rank $r + 1$."
+      - text: "The augmented matrix $\\begin{bmatrix} X & y \\\\ x^\\top & t \\end{bmatrix}$ is $[X \\mid y]$ plus one row."
+        question:
+          id: lab2-faded-rank
+          kind: mcq
+          prompt: What is the rank of the augmented matrix, and why?
+          options:
+            - {id: right, text: "Exactly $r + 1$: at most $\\operatorname{rk}([X \\mid y]) + 1 = r + 1$, and at least the rank $r + 1$ of its first $D$ columns."}
+            - {id: depends, text: "$r + 1$ or $r + 2$, depending on $t$."}
+            - {id: same, text: "$r$: adding a row never changes the rank."}
+          answer: right
+          hints:
+            - "$Xw = y$ is solvable, so $\\operatorname{rk}([X \\mid y]) = r$. One more row adds at most $1$. Deleting a column never raises the rank."
+          explanation: |
+            One extra row raises the rank by at most $1$, and $\operatorname{rk}([X \mid y]) = r$ because $Xw = y$ is solvable, so the rank is at most $r + 1$.
+            Its first $D$ columns already have rank $r + 1$, so it is at least that. It is $r + 1$ whatever $t$ is.
+      - text: "So coefficient and augmented ranks are equal ($r + 1$), and by the rank test the bigger system has a solution for **every** $t$. ∎"
+        why: "Combine this with the previous step: when exactly is the prediction at $x$ decided by the data?"
+
+  - id: agree-check
+    type: question
+    title: Pinned down or not?
+    question:
+      id: lab2-determined
+      kind: multi
+      prompt: |
+        For the worked example, $X = \begin{bmatrix} 1 & 1 & 0 & 3 & 3 \\ 0 & 1 & 0 & 2 & 1 \\ 1 & 0 & 1 & 2 & 3 \end{bmatrix}$, $y = (2, 1, 2)$. At which new
+        inputs do **all** perfect fits give the same prediction? (Select all that apply.)
+      options:
+        - {id: r12, text: "$(1, 2, 0, 5, 4)$"}
+        - {id: e1, text: "$(1, 0, 0, 0, 0)$"}
+        - {id: r3x2, text: "$(2, 0, 2, 4, 6)$"}
+        - {id: e4, text: "$(0, 0, 0, 1, 0)$"}
+        - {id: r2m3, text: "$(-1, 1, -1, 0, -2)$"}
+      answer: [r12, r3x2, r2m3]
+      hints:
+        - "A combination of the rows looks like $(a, b, c, a + 2b + c, 2a + b + c)$. Read $a, b, c$ off the first three entries and check the last two."
+      explanation: |
+        - $(1, 2, 0, 5, 4)$ = row 1 + row 2: predicted $2 + 1 = 3$ by every fit.
+        - $(1, 0, 0, 0, 0)$: $a = 1$ would need $(1, 0, 0, 1, 2)$. Not pinned down: $w_0 = (1, 1, 1, 0, 0)$ predicts $1$, the fit $(0, -1, 0, 1, 0)$ predicts $0$.
+        - $(2, 0, 2, 4, 6)$ = 2 × row 3: predicted $2 \cdot 2 = 4$.
+        - $(0, 0, 0, 1, 0)$: $a = b = c = 0$ would need all zeros. Not pinned down.
+        - $(-1, 1, -1, 0, -2)$ = row 2 − row 3: predicted $1 - 2 = -1$.
+
+  - id: collinear
+    type: read
+    title: Duplicated features
+    pages: [44, 48]
+    notes:
+      - "\"Which feature matters most?\" has no answer from the weights alone when features are dependent."
+    body: |
+      The kernel also explains a familiar headache: **collinear features**. Suppose feature 2 is always twice feature 1 (the same
+      quantity in two units, say). Then column 2 of $X$ is twice column 1, so $(2, -1, 0, \dots) \in \ker(X)$: you can move weight
+      between the two features without changing a single prediction.
+
+      For example, with $X = \begin{bmatrix} 1 & 2 & 1 \\ 2 & 4 & 0 \\ 3 & 6 & 1 \end{bmatrix}$ and $y = (4, 6, 10)$, the rank is $2$ and
+      $\ker(X) = \mathrm{span}[(2, -1, 0)]$. The data pin down only $w_1 + 2w_2 = 3$ and $w_3 = 1$. The fits $(3, 0, 1)$ and $(-1, 2, 1)$ make exactly
+      the same predictions everywhere such data can come from, yet one says "feature 2 is irrelevant" and the other "feature 1
+      counts negatively". Reading meaning into individual weights needs independent columns.
+
+  - id: collinear-check
+    type: question
+    title: Which weights fit?
+    question:
+      id: lab2-collinear
+      kind: multi
+      prompt: |
+        For $X = \begin{bmatrix} 1 & 2 & 1 \\ 2 & 4 & 0 \\ 3 & 6 & 1 \end{bmatrix}$ and $y = (4, 6, 10)$, which weight vectors fit all three examples
+        exactly? (Select all that apply.)
+      options:
+        - {id: w301, text: "$(3, 0, 1)$"}
+        - {id: wm121, text: "$(-1, 2, 1)$"}
+        - {id: w311, text: "$(3, 1, 1)$"}
+        - {id: w110, text: "$(1, 1, 0)$"}
+      answer: [w301, wm121]
+      hints:
+        - "A perfect fit needs $w_1 + 2w_2 = 3$ and $w_3 = 1$."
+      explanation: |
+        $(3, 0, 1)$ and $(-1, 2, 1)$ both have $w_1 + 2w_2 = 3$, $w_3 = 1$; they differ by $2 \cdot (2, -1, 0) \in \ker(X)$. $(3, 1, 1)$ gives
+        $w_1 + 2w_2 = 5$, and $(1, 1, 0)$ has $w_3 = 0$; they predict $(6, 10, 16)$ and $(3, 6, 9)$.
+
+  - id: code-fits
+    type: code
+    title: "Code it: perfect fits and pinned-down predictions"
+    exercise: la07-perfect-fits
+    intro: |
+      Compute all perfect fits, decide which predictions they agree on, and produce two perfect fits that disagree when the
+      data don't decide.
+
+  # ------------------------------------------------------------------ 3. part 2: low-rank updates
+  - id: lora
+    type: read
+    title: Low-rank updates
+    pages: [58, 60]
+    notes:
+      - "Low-rank adaptation (LoRA) was introduced by Hu et al. (2021) to fine-tune large language models with few trainable parameters."
+      - "A rank-$r$ update can still change every entry of $W$. What it can't do is change outputs in more than $r$ independent directions."
+    body: |
+      To fine-tune a large model cheaply, **low-rank adaptation (LoRA)** keeps a weight matrix $W \in \mathbf{R}^{m \times n}$ fixed and learns
+      a correction of the form
+
+      $$\Delta W = BA, \qquad B \in \mathbf{R}^{m \times r},\ A \in \mathbf{R}^{r \times n},\ r \text{ small},$$
+
+      so the layer computes $(W + \Delta W)x$. **Parameters:** $\Delta W$ has $mn$ entries, but $B$ and $A$ have only $r(m + n)$. For
+      $m = n = 4096$ and $r = 8$, that is $65{,}536$ instead of $16{,}777{,}216$: under $0.4\%$.
+
+      Chapter 2 tells you exactly what such an update can do:
+
+      - **Rank:** the columns of $BA$ are combinations of the $r$ columns of $B$, so $\operatorname{rk}(\Delta W) \le r$.
+      - **Image:** for every input, the change in output is $\Delta W x = B(Ax)$, a combination of $B$'s columns. So
+        $\operatorname{Im}(\Delta W) \subseteq \mathrm{span}[\text{columns of } B]$: the update moves outputs only within an (at most) $r$-dimensional subspace.
+      - **Kernel:** if $Ax = 0$ then $\Delta W x = 0$, so $\ker(A) \subseteq \ker(\Delta W)$. By rank–nullity, $\dim\ker(\Delta W) = n - \operatorname{rk}(\Delta W) \ge n - r$:
+        almost every input direction is left exactly as it was.
+
+      **A small example.** $B = (1, 2, 0)$ as a column and $A = [\,1\ \ {-1}\ \ 0\ \ 2\,]$ as a row give the rank-1 update
+      $\Delta W = \begin{bmatrix} 1 & -1 & 0 & 2 \\ 2 & -2 & 0 & 4 \\ 0 & 0 & 0 & 0 \end{bmatrix}$. Every output change is a multiple of $(1, 2, 0)$, and the inputs with
+      $x_1 - x_2 + 2x_4 = 0$ (a 3-dimensional kernel) are untouched.
+
+  - id: lora-count
+    type: question
+    title: Count the savings
+    question:
+      id: lab2-lora-count
+      kind: numeric
+      prompt: A weight matrix is $768 \times 3072$. How many parameters does a rank-$16$ update $\Delta W = BA$ train?
+      answer: 61440
+      tolerance: 0.000001
+      hints:
+        - "$B$ is $768 \\times 16$ and $A$ is $16 \\times 3072$."
+      explanation: $16 \cdot (768 + 3072) = 61{,}440$, instead of $768 \cdot 3072 = 2{,}359{,}296$ for the full matrix (about $2.6\%$).
+
+  - id: lora-kernel
+    type: question
+    title: Untouched inputs
+    question:
+      id: lab2-lora-untouched
+      kind: multi
+      prompt: |
+        For $\Delta W = \begin{bmatrix} 1 & -1 & 0 & 2 \\ 2 & -2 & 0 & 4 \\ 0 & 0 & 0 & 0 \end{bmatrix}$ (the small example), which inputs does the update leave
+        unchanged, i.e. $\Delta W x = 0$? (Select all that apply.)
+      options:
+        - {id: x1100, text: "$(1, 1, 0, 0)$"}
+        - {id: x0050, text: "$(0, 0, 5, 0)$"}
+        - {id: x200m1, text: "$(2, 0, 0, -1)$"}
+        - {id: x1000, text: "$(1, 0, 0, 0)$"}
+      answer: [x1100, x0050, x200m1]
+      hints:
+        - "Every row is a multiple of $(1, -1, 0, 2)$, so check $x_1 - x_2 + 2x_4 = 0$."
+      explanation: |
+        $(1, 1, 0, 0)$, $(0, 0, 5, 0)$ and $(2, 0, 0, -1)$ satisfy $x_1 - x_2 + 2x_4 = 0$. $(1, 0, 0, 0)$ gives $1$, so its output moves by
+        $(1, 2, 0)$.
+
+  - id: lora-image
+    type: question
+    title: Reachable changes
+    question:
+      id: lab2-lora-image
+      kind: multi
+      prompt: For the same $\Delta W$, which **output changes** $\Delta W x$ are possible for some input $x$? (Select all that apply.)
+      options:
+        - {id: o240, text: "$(2, 4, 0)$"}
+        - {id: o001, text: "$(0, 0, 1)$"}
+        - {id: o121, text: "$(1, 2, 1)$"}
+        - {id: om1m20, text: "$(-1, -2, 0)$"}
+      answer: [o240, om1m20]
+      hints:
+        - "The image is the span of the columns, here $\\mathrm{span}[(1, 2, 0)]$."
+      explanation: |
+        The image is the line $\mathrm{span}[(1, 2, 0)]$: $(2, 4, 0)$ and $(-1, -2, 0)$ are on it ($x = (2, 0, 0, 0)$ and $x = (0, 1, 0, 0)$ give them).
+        Nothing the update does can move the third output.
+
+  - id: code-lora
+    type: code
+    title: "Code it: what a low-rank update changes"
+    exercise: la08-low-rank
+    intro: |
+      Count parameters, and compute the image and kernel of $\Delta W = BA$, including the cases where $B$'s columns are dependent.
+
+  - id: next
+    type: read
+    title: The open question
+    notes:
+      - "You don't need the answer yet. Keep the question in mind as you start Chapter 3."
+    body: |
+      Part 1 left a question open: if infinitely many weight vectors fit the data perfectly, **which one should we use?**
+      Chapter 2 can describe the whole set, $w_0 + \ker(X)$, but it has no way to prefer one member: it has no notion of length or
+      distance.
+
+      Chapter 3 adds exactly that: norms, inner products and orthogonal projections. With them you can ask for the **shortest**
+      perfect fit, and the answer turns out to be the fit with no component along $\ker(X)$. In Chapter 9 the same idea returns as
+      regularization in linear regression.
+
+  # ------------------------------------------------------------------ 4. debrief
+  - id: exit
+    type: exit_quiz
+    title: Lab debrief
+    questions:
+      - id: lab2-exit-dim
+        kind: numeric
+        prompt: |
+          A linear model has $200$ weights and is trained on $50$ examples, and $X \in \mathbf{R}^{50 \times 200}$ has rank $50$. The perfect fits form an
+          affine subspace. What is its dimension?
+        answer: 150
+        tolerance: 0.000001
+        hints:
+          - "$D - \\operatorname{rk}(X)$. Is there a perfect fit at all? Compare $\\operatorname{rk}(X)$ with the number of rows."
+        explanation: Rank $50 = N$, so $Xw = y$ is solvable for every $y$, and the fits form $w_0 + \ker(X)$ of dimension $200 - 50 = 150$.
+      - id: lab2-exit-predict
+        kind: numeric
+        prompt: |
+          Two training inputs $x_1, x_2$ have targets $y_1 = 2$ and $y_2 = 5$. What does every perfect fit predict at the new input
+          $x = 3x_1 - x_2$?
+        answer: 1
+        tolerance: 0.000001
+        hints:
+          - "$x^\\top w = 3\\,x_1^\\top w - x_2^\\top w$."
+        explanation: $x^\top w = 3 y_1 - y_2 = 6 - 5 = 1$ for every perfect fit.
+      - id: lab2-exit-dup
+        kind: mcq
+        prompt: Two features are always equal ($x_2 = x_1$ in every example). What do the training data determine about $w_1$ and $w_2$?
+        options:
+          - {id: sum, text: "Only the sum $w_1 + w_2$."}
+          - {id: both, text: "Both $w_1$ and $w_2$, as long as there are enough examples."}
+          - {id: equal, text: "That $w_1 = w_2$."}
+          - {id: nothing, text: "Nothing at all about either."}
+        answer: sum
+        hints:
+          - "Find a nonzero kernel vector of $X$ that only touches the first two weights."
+        explanation: |
+          $(1, -1, 0, \dots) \in \ker(X)$, so $w_1$ and $w_2$ can trade weight freely; only $w_1 x_1 + w_2 x_1 = (w_1 + w_2)x_1$ is seen. More examples
+          with $x_2 = x_1$ don't help.
+      - id: lab2-exit-lora
+        kind: multi
+        prompt: For $\Delta W = BA$ with $B \in \mathbf{R}^{m \times r}$ and $A \in \mathbf{R}^{r \times n}$, which statements always hold? (Select all that apply.)
+        options:
+          - {id: rank, text: "$\\operatorname{rk}(\\Delta W) \\le r$"}
+          - {id: image, text: "Every output change $\\Delta W x$ is a combination of the columns of $B$."}
+          - {id: kernel, text: "Every $x$ with $Ax = 0$ is left unchanged by the update."}
+          - {id: anything, text: "With well-chosen $B$ and $A$, $\\Delta W$ can be any $m \\times n$ matrix."}
+        answer: [rank, image, kernel]
+        hints:
+          - "What is the largest rank of a product with $r$ columns in the middle?"
+        explanation: |
+          $\Delta W x = B(Ax)$ gives the image and kernel statements, and the rank is at most $r$. So $\Delta W$ can't be any matrix: one of
+          rank larger than $r$ is out of reach.

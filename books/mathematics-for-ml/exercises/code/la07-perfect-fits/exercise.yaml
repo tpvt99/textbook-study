@@ -1,0 +1,17 @@
+topic: la.ch2-lab
+title: "Lab part 1: many perfect fits"
+playground: |
+  import numpy as np
+  from solution import perfect_fits, determined, agreed_prediction, disagreeing_fits
+
+  X = np.array([[1.0, 1, 0, 3, 3], [0, 1, 0, 2, 1], [1, 0, 1, 2, 3]])   # 3 data points (rows), 5 features
+  y = np.array([2.0, 1, 2])
+  w0, K = perfect_fits(X, y)
+  print("a perfect fit:", w0, " other fits differ by", K.shape[1], "free directions")   # 2
+  print("X @ (w0 + K @ [3, -1]) == y:", np.allclose(X @ (w0 + K @ np.array([3.0, -1.0])), y))   # True
+  x_in = X[0] + X[1]                                    # a combination of training inputs
+  print("determined?", determined(X, x_in), " prediction:", agreed_prediction(X, y, x_in))   # True 3.0
+  x_out = np.array([1.0, 0, 0, 0, 0])
+  print("determined?", determined(X, x_out), " prediction:", agreed_prediction(X, y, x_out))  # False None
+  wa, wb = disagreeing_fits(X, y, x_out)
+  print("two perfect fits predict", x_out @ wa, "and", x_out @ wb)   # two different numbers

@@ -33,6 +33,8 @@ the optional AI tutor. Progress is saved in the browser; turn on **sync** (Plan 
    to fill, interactive figures, a proof, a coding exercise, then an **exit quiz** without help.
 3. Passing the exit quiz unlocks the next topics and adds the topic's cards to your reviews.
    Pass it again on another day to **master** the topic.
+4. After a foundational chapter: a **lab** that applies it to an ML problem, and a **checkpoint** of mixed problems that
+   opens a few days after you finish the chapter. Neither blocks the next chapter.
 
 ## Tutor
 - **In the browser** (the *Tutor* button): needs `ANTHROPIC_API_KEY` in the environment when you run

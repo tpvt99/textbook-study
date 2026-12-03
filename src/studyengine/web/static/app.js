@@ -159,16 +159,23 @@ async function viewWelcome() {
 }
 
 // ------------------------------------------------------------------ Today
+// a title inside a sentence: lower-case only its first letter, so names and acronyms (Gaussian, ML) survive
+const inSentence = (t) => (/^[A-Z][a-z]/.test(t) ? t[0].toLowerCase() + t.slice(1) : t);
 async function viewToday() {
   const [stats, graph] = await Promise.all([api("/api/stats"), api(`/api/books/${BOOK}/graph`)]);
   renderSyllabus(BOOK);
   const topics = graph.topics;
   const next = topics.find((t) => t.id === stats.next_topic[BOOK]);
-  const mastered = topics.filter((t) => t.status === "mastered").length;
+  const counted = topics.filter((t) => !optionalTopic(t) || t.status === "mastered");
+  const mastered = counted.filter((t) => t.status === "mastered").length;
   const started = topics.filter((t) => ["learning", "practising", "mastered"].includes(t.status)).length;
+  // checkpoints are offered here when they're open, like reviews; or announced while you wait for them
+  const checkpoints = topics.filter((t) => t.study?.kind === "checkpoint" && !optionalTopic(t) && t.status !== "mastered");
+  const ready = checkpoints.filter((t) => t.status !== "locked" && t.study.checkpoint.retake_open);
+  const waiting = checkpoints.filter((t) => checkpointWait(t));
   const headline = stats.due_now
-    ? `${plural(stats.due_now, "card")} to review${next ? `, then ${esc(next.title.toLowerCase())}` : ""}.`
-    : next ? `Next up: ${esc(next.title.toLowerCase())}.` : "Nothing due. Lessons for the next topics are coming.";
+    ? `${plural(stats.due_now, "card")} to review${next ? `, then ${esc(inSentence(next.title))}` : ""}.`
+    : next ? `Next up: ${esc(inSentence(next.title))}.` : "Nothing due. Lessons for the next topics are coming.";
   const maxDay = Math.max(1, ...stats.reviews_per_day.map((d) => d.count));
   const cal = stats.calibration.map((c) => `<tr><td>${{ low: "Guessing", medium: "Fairly sure", high: "Certain" }[c.confidence]}</td>
       <td style="width:50%"><div class="bar"><i style="width:${c.accuracy === null ? 0 : Math.round(c.accuracy * 100)}%"></i></div></td>
@@ -183,11 +190,18 @@ async function viewToday() {
       <div class="facts">
         <div><strong>${stats.streak}</strong><span>day streak</span></div>
         <div><strong>${stats.due_today}</strong><span>due today</span></div>
-        <div><strong>${mastered}/${topics.length}</strong><span>topics mastered</span></div>
+        <div><strong>${mastered}/${counted.length}</strong><span>topics mastered</span></div>
       </div>
       <p class="meta sync-line">${SYNC?.key ? esc(syncStatusText(SYNC.status))
         : `Studying on more than one device? <a href="/plan#sync" data-link>Turn on sync</a> to share your progress.`}</p>
     </div>
+    ${ready.map((t) => `<section class="sheet next checkpoint-card" data-checkpoint="${t.id}">
+      <div><h2>${esc(t.title)} is ready</h2>
+        <p>${t.study.checkpoint.attempts ? "A fresh set of problems with new numbers." : "Mixed problems from the whole chapter, by hand, without notes."}
+          About ${t.minutes} minutes. Take it ${stats.due_now ? "after your reviews" : "now"}, while it's due.</p></div>
+      <div class="row"><a class="btn ${stats.due_now ? "secondary" : ""}" href="/lesson/${BOOK}/${t.id}" data-link>Start the checkpoint</a></div>
+    </section>`).join("")}
+    ${waiting.map((t) => `<p class="meta checkpoint-wait" data-checkpoint-wait="${t.id}"><b>${esc(t.title)}:</b> ${esc(checkpointWait(t))}</p>`).join("")}
     <section class="sheet next">
       <div>
         ${stats.due_now
@@ -198,7 +212,7 @@ async function viewToday() {
       </div>
       <div class="row">
         ${stats.due_now ? `<a class="btn" href="/review" data-link>Review ${plural(stats.due_now, "card")}</a>` : ""}
-        ${next ? `<a class="btn ${stats.due_now ? "secondary" : ""}" href="/lesson/${BOOK}/${next.id}" data-link>${next.status === "learning" ? "Continue lesson" : "Start lesson"}</a>` : ""}
+        ${next ? `<a class="btn ${stats.due_now ? "secondary" : ""}" href="/lesson/${BOOK}/${next.id}" data-link>${next.status === "learning" ? "Continue" : "Start"} ${next.study?.kind === "lab" ? "the lab" : "lesson"}</a>` : ""}
       </div>
     </section>
     <div class="two">
@@ -232,6 +246,7 @@ function wrapTitle(t, max = 20) {
 
 // small label above a map node: days passed (master) or the chosen depth when it isn't master
 function badgeOf(t) {
+  if (t.study.kind) return t.status === "mastered" ? "Done" : optionalTopic(t) ? `${KIND_NAME[t.study.kind]} · optional` : KIND_NAME[t.study.kind];
   if (t.study.level === "master") return t.status === "practising" || t.status === "mastered" ? `${t.pass_days}/${t.passes_needed} days` : "";
   return t.status === "mastered" ? LEVEL_DONE[t.study.level] : LEVEL_NAME[t.study.level];
 }
@@ -283,7 +298,7 @@ async function viewMap(book) {
     const lines = wrapTitle(t.title, 21);
     const label = `${t.title}: ${t.status}${t.has_lesson ? "" : ", no lesson yet"}`;
     const badge = badgeOf(t);
-    return `<g class="map-node" data-status="${t.status}" data-id="${t.id}" transform="translate(${x},${ny})" tabindex="0" role="button" aria-label="${esc(label)}">
+    return `<g class="map-node" data-status="${t.status}" data-id="${t.id}"${t.study.kind ? ` data-kind="${t.study.kind}"` : ""} transform="translate(${x},${ny})" tabindex="0" role="button" aria-label="${esc(label)}">
       <polygon class="shape" points="${shape(i)}"/>
       ${lines.map((l, k) => `<text x="${nodeW / 2}" y="${nodeH / 2 + (k - (lines.length - 1) / 2) * 15 + 4}" text-anchor="middle" font-size="13">${esc(l)}</text>`).join("")}
       <text class="map-badge" x="${nodeW - 4}" y="-6" text-anchor="end">${badge}</text>
@@ -291,7 +306,7 @@ async function viewMap(book) {
   }).join("");
   const bandSvg = bands.map((bd) => {
     const title = g.book.chapters.find((c) => c.number === bd.chapter)?.title || "";
-    const n = g.topics.filter((t) => t.chapter === bd.chapter);
+    const n = g.topics.filter((t) => t.chapter === bd.chapter && (!optionalTopic(t) || t.status === "mastered"));
     const passed = n.filter((t) => t.status === "practising" || t.status === "mastered").length;
     return `<g class="map-band"><line x1="0" x2="${W}" y1="${bd.y + 34}" y2="${bd.y + 34}"/>
       <text x="0" y="${bd.y + 22}" class="map-chapter">Chapter ${bd.chapter} · ${esc(title)}</text>
@@ -321,14 +336,19 @@ async function viewMap(book) {
     const link = pdfLink(book, t.pages, g.book.pdf_page_offset);
     let action;
     if (!t.has_lesson) action = `<p class="meta">This lesson isn't written yet.</p>`;
-    else if (t.status === "locked") action = `<p class="meta">Opens after you pass: ${reqT.filter((r) => !["practising", "mastered"].includes(r.status)).map((r) => esc(r.title)).join(", ")}.</p>`;
-    else action = `<a class="btn" href="/lesson/${book}/${t.id}" data-link>${{ available: "Start lesson", learning: "Continue lesson" }[t.status] || "Review lesson"}</a>`;
+    else if (t.status === "locked") action = checkpointWait(t) ? `<p class="meta">${esc(checkpointWait(t))}</p>`
+      : `<p class="meta">Opens after you pass: ${reqT.filter((r) => !["practising", "mastered"].includes(r.status)).map((r) => esc(r.title)).join(", ")}.</p>`;
+    else {
+      const noun = t.study.kind === "lab" ? "lab" : t.study.kind === "checkpoint" ? "checkpoint" : "lesson";
+      action = (checkpointWait(t) ? `<p class="meta">${esc(checkpointWait(t))}</p>` : "")
+        + `<a class="btn" href="/lesson/${book}/${t.id}" data-link>${{ available: `Start ${noun}`, learning: `Continue ${noun}` }[t.status] || `Review ${noun}`}</a>`;
+    }
     const statusText = { locked: "Locked", available: "Open", learning: `In progress: step ${t.step + 1} of ${t.steps}`,
       practising: t.pass_days ? `Passed once (${t.pass_days}/${t.passes_needed} days)` : "Exit quiz not passed yet",
-      mastered: LEVEL_DONE[t.study.level] }[t.status];
+      mastered: t.study.kind ? "Done" : LEVEL_DONE[t.study.level] }[t.status];
     detail.innerHTML = `<p class="meta">Chapter ${t.chapter} · §${t.sections.join(", §")}${t.pages ? ` · pp. ${t.pages.join("–")}` : ""}</p>
       <h2>${esc(t.title)}</h2>
-      <p class="map-status" data-status="${t.status}">${statusText}</p>
+      <p class="map-status" data-status="${t.status}">${statusText}${optionalTopic(t) ? ` · optional at ${LEVEL_NAME[t.study.level]} depth` : ""}</p>
       <div data-map-depth></div>
       <p>${md(t.summary, { inline: true })}</p>
       ${t.minutes ? `<p class="meta">About ${t.minutes} minutes</p>` : ""}
@@ -366,6 +386,23 @@ const LEVELS = [
 ];
 const LEVEL_NAME = Object.fromEntries(LEVELS.map(([k, n]) => [k, n]));
 const LEVEL_DONE = { master: "Mastered", working: "Done (Working)", aware: "Read (Aware)" };
+// labs and checkpoints: what each depth asks of them (they never block other topics; one pass completes them)
+const KIND_NAME = { lab: "Lab", checkpoint: "Checkpoint" };
+const KIND_LEVELS = {
+  lab: { master: "part of Master: one pass of the debrief completes it", working: "suggested, not required at Working", aware: "optional at Aware" },
+  checkpoint: { master: "required: one pass completes it", working: "required: one pass completes it", aware: "optional at Aware" },
+};
+const optionalTopic = (t) => t.study?.required === false;
+// "Sat 6 Dec" from "YYYY-MM-DD" (a calendar date, so format it in UTC to avoid shifting the day)
+const niceDate = (d) => new Date(d + "T00:00:00Z").toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" });
+// one line on a checkpoint's timing, or "" when there's nothing to wait for
+function checkpointWait(t) {
+  const c = t.study?.checkpoint;
+  if (!c) return "";
+  if (t.status === "locked" && c.opens_on && !c.open) return `Opens on ${niceDate(c.opens_on)}, a few days after you finished the chapter: the gap is what makes it work.`;
+  if (!c.retake_open) return `Not passed yet. A fresh set of problems opens on ${niceDate(c.retake_on)}; until then, do your review cards.`;
+  return "";
+}
 let GOALS = null;
 const goalsInfo = async () => (GOALS ||= await api("/api/goals"));
 
@@ -381,6 +418,10 @@ async function depthPicker(host, book, topicId, study, onChange) {
       <p class="depth-why">${rec
         ? `Recommended for <b>${esc(field?.title || rec.field)}</b>: <b>${LEVEL_NAME[rec.level]}</b>. ${esc(rec.why)}`
           + (study.source === "you" && study.level !== rec.level ? ` <button type="button" class="linklike" data-follow>Use the recommendation</button>` : "")
+        : study.kind
+        ? `${LEVEL_NAME[study.level]}: ${esc(KIND_LEVELS[study.kind][study.level])}. `
+          + (study.source === "chapter" ? "It follows your depth for this chapter's lessons unless you choose here." : "")
+          + (study.source === "you" ? ` <button type="button" class="linklike" data-follow>Follow the chapter again</button>` : "")
         : `${LEVEL_NAME[study.level]}: ${esc(LEVELS.find(([k]) => k === study.level)[2])}. `
           + (g.profile.field && g.profile.field !== "general" ? "" : `<a href="/plan#goal" data-link>Set your goal</a> to get a recommendation for each topic.`)}</p>
     </div>`;
@@ -717,12 +758,17 @@ async function renderExercise(host, s, book) {
 }
 
 function renderExit(host, s, { book, data, context, record }) {
-  const level = data.study?.level || "master";
+  const level = data.study?.level || "master", kind = data.study?.kind, cp = data.study?.checkpoint;
+  const rule = kind ? (data.study.required ? `One pass completes the ${kind}.` : `At ${LEVEL_NAME[level]} depth this ${kind} is optional.`)
+    : level === "master" ? "Pass on two different days to master the topic."
+    : level === "working" ? "At Working depth, one pass completes the topic." : "At Aware depth this quiz is optional.";
+  const waitRetake = cp && !cp.retake_open;
   host.innerHTML = `<h2>${esc(s.title || "Exit quiz")}</h2>
     <p>Answer everything, then submit. <b>No hints, no tutor, no notes:</b> this measures what you can do on your own.
-    A pass needs ${Math.round(0.8 * 100)}% or more. ${level === "master" ? "Pass on two different days to master the topic."
-      : level === "working" ? "At Working depth, one pass completes the topic." : "At Aware depth this quiz is optional."}</p>
-    <div data-qs></div><div class="row"><button class="btn" data-submit>Submit exit quiz</button></div><div data-out></div>`;
+    A pass needs ${Math.round(0.8 * 100)}% or more. ${rule}</p>
+    ${waitRetake ? `<div class="feedback no" data-retake-wait><p>These are your last attempt's problems, with their answers. A fresh set with new numbers
+      opens on <b>${esc(niceDate(cp.retake_on))}</b>. Until then, work through your review cards.</p></div>` : ""}
+    <div data-qs></div>${waitRetake ? "" : `<div class="row"><button class="btn" data-submit>Submit ${kind === "checkpoint" ? "answers" : "exit quiz"}</button></div>`}<div data-out></div>`;
   const qs = host.querySelector("[data-qs]");
   const items = s.questions.map((q, i) => {
     const wrap = node(`<section style="padding-top:1rem;border-top:1px solid var(--rule)"><p class="step-title">Question ${i + 1} of ${s.questions.length}</p></section>`);
@@ -730,6 +776,10 @@ function renderExit(host, s, { book, data, context, record }) {
     return [q, renderQuestion(wrap, q, { book, mode: "exit", context })];
   });
   const btn = host.querySelector("[data-submit]");
+  if (!btn) {   // a checkpoint between attempts: show the last results, no submitting
+    for (const [q, comp] of items) if (data.attempts[q.id]) comp.showResult(data.attempts[q.id]);
+    return;
+  }
   btn.addEventListener("click", async () => {
     const answers = {};
     for (const [q, comp] of items) {
@@ -745,13 +795,19 @@ function renderExit(host, s, { book, data, context, record }) {
       data.progress.completed = true;
       btn.remove();
       const pct = Math.round(r.score * 100);
-      const msg = r.passed
+      const ck = r.checkpoint;
+      const msg = ck ? (r.passed ? `Passed (${pct}%). The checkpoint is done.`
+          : r.hints_used ? `${pct}%, but hints were used, so it doesn't count as a pass. A fresh set opens on ${niceDate(ck.retake_on)}.`
+          : `${pct}%. You need ${Math.round(r.threshold * 100)}% to pass. Read the explanations above; a fresh set with new numbers opens on ${niceDate(ck.retake_on)}.`)
+        : kind ? (r.passed ? `Passed (${pct}%). The ${kind} is done.` : `${pct}%. You need ${Math.round(r.threshold * 100)}% to pass. Read the explanations above, then try again.`)
+        : r.passed
         ? (r.status === "mastered" ? (level === "master" ? `Mastered. Passed on ${r.pass_days} different days.` : `Passed (${pct}%). This topic is done at ${LEVEL_NAME[level]} depth.`)
           : `Passed (${pct}%). Pass again on another day to master this topic.`)
         : r.hints_used ? `${pct}%, but hints were used, so it doesn't count as a pass. Retake it tomorrow without help.`
         : `${pct}%. You need ${Math.round(r.threshold * 100)}% to pass. Review the explanations above, then retake it on another day.`;
       host.querySelector("[data-out]").innerHTML = `<div class="feedback ${r.passed ? "ok" : "no"}" style="margin-top:1.5rem"><h4>${msg}</h4>
         ${r.cards_introduced ? `<p>${plural(r.cards_introduced, "review card")} from this topic are now in your schedule.</p>` : ""}
+        ${ck?.revisit.length ? `<p data-revisit>Cards from the topics behind the problems you missed are due now: ${ck.revisit_titles.map(esc).join(", ")}.</p>` : ""}
         ${r.unlocked.length ? `<p>Now open: ${r.unlocked.map(esc).join(", ")}.</p>` : ""}
         <div class="row"><a class="btn" href="/review" data-link>Go to reviews</a><a class="btn secondary" href="/roadmap/${book}" data-link>Roadmap</a></div></div>`;
       refreshBadge();

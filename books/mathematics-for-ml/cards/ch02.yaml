@@ -318,3 +318,27 @@ cards:
     kind: recall
     front: What is an affine mapping? Give an ML example.
     back: $x \mapsto a + \Phi(x)$ with $\Phi$ linear (a linear map, then a translation). E.g. a layer $x \mapsto Wx + b$.
+
+  # ---------------------------------------------------------------- Chapter 2 lab
+  - id: lab2.fits
+    topic: la.ch2-lab
+    kind: recall
+    front: "A linear model has D weights and training data X ∈ R^{N×D}, y. What do its perfect fits look like?"
+    back: |
+      None (if $\operatorname{rk}(X) < \operatorname{rk}([X \mid y])$), or the affine subspace $w_0 + \ker(X)$ of dimension $D - \operatorname{rk}(X)$. With $D > N$ a perfect fit is never unique.
+
+  - id: lab2.determined
+    topic: la.ch2-lab
+    kind: why
+    front: When do all perfect fits agree on a new input $x$, and why?
+    back: |
+      Exactly when $x$ is a combination $\sum c_i x_i$ of the training inputs: then $x^\top w = \sum c_i y_i$ for every fit. Otherwise the rank test
+      shows some perfect fit predicts any value you like.
+
+  - id: lab2.lora
+    topic: la.ch2-lab
+    kind: why
+    front: What can a rank-$r$ update $\Delta W = BA$ change, and how many parameters does it need?
+    back: |
+      Outputs only within $\mathrm{span}$(columns of $B$), at most $r$ directions, since $\Delta W x = B(Ax)$. Inputs in $\ker(A)$ are untouched. Parameters:
+      $r(m + n)$ instead of $mn$.

@@ -1,0 +1,207 @@
+topic: la.ch2-checkpoint
+title: Chapter 2 checkpoint
+minutes: 25
+objectives:
+  - Recall Chapter 2's methods after a gap, without notes.
+  - Recognize which tool a problem needs when nobody tells you.
+
+steps:
+  - id: how
+    type: read
+    title: How to take this checkpoint
+    notes:
+      - "Struggling to recall is not a sign it isn't working. That effort is what strengthens the memory."
+    body: |
+      Six problems from the whole of Chapter 2, in mixed order and without labels: part of the task is recognizing which method
+      each one needs.
+
+      - Use **paper and pencil**. No notes, no lessons, no code: the point is to find out what you can do from memory.
+      - Give each answer a confidence rating honestly. A confident mistake is the most useful thing this checkpoint can find.
+      - A pass needs 80%, as with an exit quiz. One pass completes the checkpoint.
+      - **If you miss a problem**, the review cards of the topics behind it come due straight away. If you don't pass, a fresh
+        set of problems with new numbers opens two days later. Spend the gap on those cards rather than redoing these problems.
+
+  - id: exit
+    type: exit_quiz
+    title: Checkpoint problems
+    questions:
+      # ---- set A
+      - id: ck2-a-solvable
+        covers: [la.basis-rank]
+        kind: numeric
+        prompt: |
+          Let $A = \begin{bmatrix} 1 & 2 & 1 \\ 2 & 5 & 3 \\ 1 & 3 & 2 \end{bmatrix}$. For which value of $c$ does $Ax = (1, 4, c)$ have a solution?
+        answer: 3
+        tolerance: 0.000001
+        hints:
+          - "Look for a relation among the rows of $A$; $b$ must satisfy the same relation."
+        explanation: |
+          Row 3 = row 2 − row 1, and rows 1 and 2 are independent, so $\operatorname{rk}(A) = 2$. The system is solvable exactly when
+          $\operatorname{rk}([A \mid b]) = 2$, i.e. when $b_3 = b_2 - b_1 = 4 - 1 = 3$.
+      - id: ck2-a-inverse
+        covers: [la.systems-matrices]
+        kind: numeric
+        prompt: |
+          Let $A = \begin{bmatrix} 2 & 1 \\ 5 & 3 \end{bmatrix}$ and $B = \begin{bmatrix} 1 & 0 \\ 1 & 1 \end{bmatrix}$. What is the entry in row 2, column 1 of $A^{-1}B$?
+        answer: -3
+        tolerance: 0.000001
+        hints:
+          - "$\\det A = 1$, so $A^{-1} = \\begin{bmatrix} 3 & -1 \\\\ -5 & 2 \\end{bmatrix}$. Then row 2 of $A^{-1}$ times column 1 of $B$."
+        explanation: $A^{-1} = \begin{bmatrix} 3 & -1 \\ -5 & 2 \end{bmatrix}$ and $A^{-1}B = \begin{bmatrix} 2 & -1 \\ -3 & 2 \end{bmatrix}$, so the entry is $-5 \cdot 1 + 2 \cdot 1 = -3$.
+      - id: ck2-a-kerim
+        covers: [la.kernel-image-affine, la.basis-rank]
+        kind: multi
+        prompt: |
+          Let $\Phi(x) = Mx$ with $M = \begin{bmatrix} 1 & 0 & 2 & 1 \\ 0 & 1 & 1 & -1 \\ 1 & 1 & 3 & 0 \end{bmatrix}$. Which statements are true? (Select all that apply.)
+        options:
+          - {id: dimker, text: "$\\dim\\ker(\\Phi) = 2$"}
+          - {id: surj, text: "$\\Phi : \\mathbf{R}^4 \\to \\mathbf{R}^3$ is surjective."}
+          - {id: inker, text: "$(2, 1, -1, 0) \\in \\ker(\\Phi)$"}
+          - {id: im111, text: "$(1, 1, 1) \\in \\operatorname{Im}(\\Phi)$"}
+          - {id: im123, text: "$(1, 2, 3) \\in \\operatorname{Im}(\\Phi)$"}
+        answer: [dimker, inker, im123]
+        hints:
+          - "Row 3 = row 1 + row 2. What does that say about the rank, and about which vectors $b$ the map can reach?"
+        explanation: |
+          Row 3 = row 1 + row 2, so $\operatorname{rk}(M) = 2$: $\dim\ker = 4 - 2 = 2$, and the image is 2-dimensional, so not all of $\mathbf{R}^3$. Every
+          $b \in \operatorname{Im}$ satisfies $b_3 = b_1 + b_2$: yes for $(1, 2, 3)$, no for $(1, 1, 1)$. And $M(2, 1, -1, 0) = (0, 0, 0)$.
+      - id: ck2-a-subspace
+        covers: [la.vector-spaces, la.kernel-image-affine]
+        kind: multi
+        prompt: Which of these are subspaces of $\mathbf{R}^3$? (Select all that apply.)
+        options:
+          - {id: plane, text: "$\\{x \\mid x_1 = 2x_3\\}$"}
+          - {id: affine, text: "$\\{x \\mid x_1 + x_2 = 1\\}$"}
+          - {id: union, text: "$\\{x \\mid x_1 x_2 = 0\\}$"}
+          - {id: span, text: "$\\mathrm{span}[(1, 0, 1),\\ (2, 0, 2)]$"}
+        answer: [plane, span]
+        hints:
+          - "Check $0$, sums and multiples. For $x_1x_2 = 0$, try adding $(1, 0, 0)$ and $(0, 1, 0)$."
+        explanation: |
+          $\{x_1 = 2x_3\}$ is the kernel of $[\,1\ 0\ {-2}\,]$, and a span is always a subspace (here a line). $\{x_1 + x_2 = 1\}$ misses $0$: it is
+          affine only. $\{x_1x_2 = 0\}$ contains $(1, 0, 0)$ and $(0, 1, 0)$ but not their sum $(1, 1, 0)$.
+      - id: ck2-a-change
+        covers: [la.linear-maps]
+        kind: mcq
+        prompt: |
+          $A = \begin{bmatrix} 1 & 2 \\ 0 & 3 \end{bmatrix}$ is the matrix of $\Phi : \mathbf{R}^2 \to \mathbf{R}^2$ in the standard basis. What is its matrix in the basis
+          $\big((1, 0),\ (1, 1)\big)$, used on both sides?
+        options:
+          - {id: right, text: "$\\begin{bmatrix} 1 & 0 \\\\ 0 & 3 \\end{bmatrix}$"}
+          - {id: swapped, text: "$\\begin{bmatrix} 3 & 0 \\\\ 0 & 1 \\end{bmatrix}$"}
+          - {id: as, text: "$\\begin{bmatrix} 1 & 3 \\\\ 0 & 3 \\end{bmatrix}$"}
+          - {id: same, text: "$\\begin{bmatrix} 1 & 2 \\\\ 0 & 3 \\end{bmatrix}$"}
+        answer: right
+        hints:
+          - "Apply $A$ to each new basis vector and write the result in the new basis."
+        explanation: |
+          $A(1, 0) = (1, 0) = 1 \cdot (1, 0)$ and $A(1, 1) = (3, 3) = 3 \cdot (1, 1)$, so $\tilde A = \begin{bmatrix} 1 & 0 \\ 0 & 3 \end{bmatrix}$, which matches
+          $S^{-1}AS$ with $S = \begin{bmatrix} 1 & 1 \\ 0 & 1 \end{bmatrix}$. $\begin{bmatrix} 1 & 3 \\ 0 & 3 \end{bmatrix}$ is $AS$ alone.
+      - id: ck2-a-general
+        covers: [la.solving]
+        kind: multi
+        prompt: |
+          Which of these describe the **full** solution set of $x_1 + 2x_2 - x_3 = 3$, $2x_1 + 4x_2 + x_3 = 3$? (Select all that apply.)
+        options:
+          - {id: right1, text: "$(2, 0, -1) + \\lambda(-2, 1, 0),\\ \\lambda \\in \\mathbf{R}$"}
+          - {id: right2, text: "$(0, 1, -1) + \\lambda(-2, 1, 0),\\ \\lambda \\in \\mathbf{R}$"}
+          - {id: sign, text: "$(2, 0, -1) + \\lambda(2, 1, 0),\\ \\lambda \\in \\mathbf{R}$"}
+          - {id: wrongp, text: "$(3, 0, 0) + \\lambda(-2, 1, 0),\\ \\lambda \\in \\mathbf{R}$"}
+          - {id: unique, text: "Only $(2, 0, -1)$"}
+        answer: [right1, right2]
+        hints:
+          - "Eliminate: the second equation minus twice the first gives $x_3$. Then check each candidate's point and direction."
+        explanation: |
+          Elimination gives $x_3 = -1$ and $x_1 + 2x_2 = 2$, so the solutions are $(2, 0, -1) + \lambda(-2, 1, 0)$. The second option is the same line: $(0, 1, -1)$
+          is also a solution (a particular solution isn't unique). $(2, 1, 0)$ doesn't solve the homogeneous system, $(3, 0, 0)$ fails the second
+          equation, and with a free variable the solution can't be unique.
+    retake_questions:
+      # ---- set B: same skills, fresh numbers
+      - id: ck2-b-solvable
+        covers: [la.basis-rank]
+        kind: numeric
+        prompt: |
+          Let $A = \begin{bmatrix} 1 & 1 & 2 \\ 3 & 4 & 7 \\ 2 & 3 & 5 \end{bmatrix}$. For which value of $c$ does $Ax = (2, 7, c)$ have a solution?
+        answer: 5
+        tolerance: 0.000001
+        hints:
+          - "Look for a relation among the rows of $A$; $b$ must satisfy the same relation."
+        explanation: |
+          Row 3 = row 2 − row 1, and rows 1 and 2 are independent, so $\operatorname{rk}(A) = 2$. Solvable exactly when $b_3 = b_2 - b_1 = 7 - 2 = 5$.
+      - id: ck2-b-inverse
+        covers: [la.systems-matrices]
+        kind: numeric
+        prompt: |
+          Let $A = \begin{bmatrix} 3 & 2 \\ 4 & 3 \end{bmatrix}$ and $B = \begin{bmatrix} 1 & 1 \\ 0 & 1 \end{bmatrix}$. What is the entry in row 1, column 2 of $A^{-1}B$?
+        answer: 1
+        tolerance: 0.000001
+        hints:
+          - "$\\det A = 1$, so $A^{-1} = \\begin{bmatrix} 3 & -2 \\\\ -4 & 3 \\end{bmatrix}$. Then row 1 of $A^{-1}$ times column 2 of $B$."
+        explanation: $A^{-1} = \begin{bmatrix} 3 & -2 \\ -4 & 3 \end{bmatrix}$ and $A^{-1}B = \begin{bmatrix} 3 & 1 \\ -4 & -1 \end{bmatrix}$, so the entry is $3 \cdot 1 + (-2) \cdot 1 = 1$.
+      - id: ck2-b-kerim
+        covers: [la.kernel-image-affine, la.basis-rank]
+        kind: multi
+        prompt: |
+          Let $\Phi(x) = Mx$ with $M = \begin{bmatrix} 1 & 2 & 0 & 1 \\ 0 & 0 & 1 & 1 \\ 1 & 2 & 1 & 2 \end{bmatrix}$. Which statements are true? (Select all that apply.)
+        options:
+          - {id: dimker1, text: "$\\dim\\ker(\\Phi) = 1$"}
+          - {id: inj, text: "$\\Phi : \\mathbf{R}^4 \\to \\mathbf{R}^3$ is injective."}
+          - {id: inker, text: "$(1, 0, 1, -1) \\in \\ker(\\Phi)$"}
+          - {id: im213, text: "$(2, 1, 3) \\in \\operatorname{Im}(\\Phi)$"}
+          - {id: im111, text: "$(1, 1, 1) \\in \\operatorname{Im}(\\Phi)$"}
+        answer: [inker, im213]
+        hints:
+          - "Row 3 = row 1 + row 2. What does that say about the rank, and about which vectors $b$ the map can reach?"
+        explanation: |
+          Row 3 = row 1 + row 2, so $\operatorname{rk}(M) = 2$ and $\dim\ker = 4 - 2 = 2$, not $1$; a map from $\mathbf{R}^4$ to $\mathbf{R}^3$ is never injective.
+          $M(1, 0, 1, -1) = (0, 0, 0)$. The image satisfies $b_3 = b_1 + b_2$: yes for $(2, 1, 3)$, no for $(1, 1, 1)$.
+      - id: ck2-b-subspace
+        covers: [la.vector-spaces, la.kernel-image-affine]
+        kind: multi
+        prompt: Which of these are subspaces of $\mathbf{R}^3$? (Select all that apply.)
+        options:
+          - {id: line, text: "$\\{x \\mid x_2 = 0 \\text{ and } x_1 = x_3\\}$"}
+          - {id: half, text: "$\\{x \\mid x_3 \\ge 0\\}$"}
+          - {id: shifted, text: "$\\{(1, 0, 0) + \\lambda(0, 1, 0) \\mid \\lambda \\in \\mathbf{R}\\}$"}
+          - {id: diag, text: "$\\{x \\mid x_1 = x_2 = x_3\\}$"}
+        answer: [line, diag]
+        hints:
+          - "Check $0$, sums and multiples. For $x_3 \\ge 0$, try multiplying by $-1$."
+        explanation: |
+          Both $\{x_2 = 0,\ x_1 = x_3\}$ and $\{x_1 = x_2 = x_3\}$ are kernels of matrices: lines through $0$. $\{x_3 \ge 0\}$ isn't closed under
+          multiplying by $-1$. The shifted line misses $0$ (its first entry is always $1$): affine only.
+      - id: ck2-b-change
+        covers: [la.linear-maps]
+        kind: mcq
+        prompt: |
+          $A = \begin{bmatrix} 2 & 0 \\ 1 & 1 \end{bmatrix}$ is the matrix of $\Phi : \mathbf{R}^2 \to \mathbf{R}^2$ in the standard basis. What is its matrix in the basis
+          $\big((1, 0),\ (1, 1)\big)$, used on both sides?
+        options:
+          - {id: right, text: "$\\begin{bmatrix} 1 & 0 \\\\ 1 & 2 \\end{bmatrix}$"}
+          - {id: transposed, text: "$\\begin{bmatrix} 1 & 1 \\\\ 0 & 2 \\end{bmatrix}$"}
+          - {id: as, text: "$\\begin{bmatrix} 2 & 2 \\\\ 1 & 2 \\end{bmatrix}$"}
+          - {id: same, text: "$\\begin{bmatrix} 2 & 0 \\\\ 1 & 1 \\end{bmatrix}$"}
+        answer: right
+        hints:
+          - "Apply $A$ to each new basis vector and write the result in the new basis."
+        explanation: |
+          $A(1, 0) = (2, 1) = 1 \cdot (1, 0) + 1 \cdot (1, 1)$ and $A(1, 1) = (2, 2) = 0 \cdot (1, 0) + 2 \cdot (1, 1)$, so the columns are $(1, 1)$ and $(0, 2)$.
+          The same comes from $S^{-1}AS$ with $S = \begin{bmatrix} 1 & 1 \\ 0 & 1 \end{bmatrix}$. $\begin{bmatrix} 2 & 2 \\ 1 & 2 \end{bmatrix}$ is $AS$ alone.
+      - id: ck2-b-general
+        covers: [la.solving]
+        kind: multi
+        prompt: |
+          Which of these describe the **full** solution set of $x_1 - x_2 + 2x_3 = 1$, $3x_1 - 3x_2 + 7x_3 = 4$? (Select all that apply.)
+        options:
+          - {id: right1, text: "$(-1, 0, 1) + \\lambda(1, 1, 0),\\ \\lambda \\in \\mathbf{R}$"}
+          - {id: right2, text: "$(0, 1, 1) + \\lambda(1, 1, 0),\\ \\lambda \\in \\mathbf{R}$"}
+          - {id: sign, text: "$(-1, 0, 1) + \\lambda(1, -1, 0),\\ \\lambda \\in \\mathbf{R}$"}
+          - {id: wrongp, text: "$(1, 0, 0) + \\lambda(1, 1, 0),\\ \\lambda \\in \\mathbf{R}$"}
+          - {id: unique, text: "Only $(-1, 0, 1)$"}
+        answer: [right1, right2]
+        hints:
+          - "Eliminate: the second equation minus three times the first gives $x_3$. Then check each candidate's point and direction."
+        explanation: |
+          Elimination gives $x_3 = 1$ and $x_1 - x_2 = -1$, so the solutions are $(-1, 0, 1) + \lambda(1, 1, 0)$. The second option is the same line: $(0, 1, 1)$
+          is also a solution. $(1, -1, 0)$ doesn't solve the homogeneous system, $(1, 0, 0)$ fails the second equation, and with a free variable
+          the solution can't be unique.

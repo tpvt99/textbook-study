@@ -1,0 +1,13 @@
+topic: la.ch2-lab
+title: "Lab part 2: low-rank updates"
+playground: |
+  import numpy as np
+  from solution import param_counts, update, changed_outputs_basis, untouched_inputs_basis, can_change
+
+  print(param_counts(4096, 4096, 8))                         # (16777216, 65536)
+  B = np.array([[1.0], [2.0], [0.0]]); A = np.array([[1.0, -1.0, 0.0, 2.0]])
+  dW = update(B, A)
+  print("dW =\n", dW)                                         # rank 1
+  print("outputs it can change:\n", changed_outputs_basis(B, A))       # one column, along (1, 2, 0)
+  print("inputs it leaves alone:", untouched_inputs_basis(B, A).shape)  # (4, 3)
+  print(can_change(B, A, np.array([2.0, 4.0, 0.0])), can_change(B, A, np.array([0.0, 0.0, 1.0])))   # True False

@@ -78,6 +78,8 @@ topics:
   - Topic ids are unique, and every entry in `requires` must exist.
   - The graph must have no cycles. Validation reports the cycle if there is one.
 - A topic is **locked** until every prerequisite has been passed once without help (P8; see §5.3).
+- `kind: lab | checkpoint` (default `lesson`) marks a topic that comes after a chapter (§5.3a). A checkpoint also takes
+  `delay_days` and `retake_days`. Validation rejects any topic that `requires` a lab or checkpoint, so they never block.
 
 ### 4.2 Lessons (`lessons/<topic>.yaml`)
 A lesson is an ordered list of **steps**. Each step has a type:
@@ -146,6 +148,26 @@ A topic's status is one of:
 - → `mastered`
 
 **Mastered** means at least `gate.passes` (default 2) exit-quiz passes on **different calendar days**. A pass is a score ≥ `gate.threshold` (default 0.8) **with no hints used**.
+
+### 5.3a Labs and checkpoints (P1, P2, P3)
+After a foundational chapter there can be two extra topics. **Nothing requires them**, so the next chapter is never held back.
+- A **lab** applies the chapter to a real problem (for Chapter 2 of *Mathematics for ML*: overparameterized linear models and
+  low-rank weight updates). It is an ordinary lesson with code steps; one exit-quiz pass completes it.
+- A **checkpoint** is a set of mixed problems from the whole chapter, without lesson labels (P3, interleaving), taken from
+  memory (P1). It lists every lesson of the chapter in `requires`.
+  - **Delayed (P2).** It opens `delay_days` local calendar days after the *last* prerequisite's first unaided pass (or its
+    "marked as read" at Aware depth). Until then it is `locked` and the API says when it opens.
+  - **Shown on Today** once open, like reviews. It is never the "next lesson".
+  - **Coverage.** Every checkpoint question lists the topics it `covers`. A missed question makes the review cards of those
+    topics due at once.
+  - **Retakes.** The exit quiz has a second, parallel problem set (`retake_questions`, same length, fresh numbers). A failed
+    attempt's retake opens `retake_days` later and uses the other set. Until then the last attempt's set is shown with its
+    answers. One pass completes the checkpoint.
+- **Depth.** Unless set on the topic itself (or by a goal recommendation), a lab or checkpoint takes the deepest depth among
+  its chapter's lessons. A lab counts only at Master; a checkpoint counts at Master and Working. At Aware both are optional,
+  and optional topics are left out of progress counts.
+- These rules live in the browser engine (`engine/engine.js`), like study depth. The Python reference only knows that one
+  pass completes a lab or checkpoint.
 
 ### 5.4 Coding exercises
 - Each exercise is a folder with `starter.py`, `test_solution.py` and a README. Your solution lives in `workspace/<book>/<id>/solution.py`.

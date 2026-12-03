@@ -69,6 +69,17 @@ class Topic(Strict):
     requires: list[Id] = []
     summary: str = ""
     levels: dict[Id, LevelAdvice] = {}   # recommended depth per study goal (field id from books/goals.yaml)
+    # lesson: a normal topic. lab: an applied lesson after a chapter. checkpoint: mixed problems after a chapter.
+    # Labs and checkpoints never block anything (no topic may require them) and one exit-quiz pass completes them.
+    kind: Literal["lesson", "lab", "checkpoint"] = "lesson"
+    delay_days: int = Field(default=0, ge=0, le=30)    # checkpoint: opens this many days after its prerequisites are passed
+    retake_days: int = Field(default=0, ge=0, le=30)   # checkpoint: a failed attempt's fresh retake opens this many days later
+
+    @model_validator(mode="after")
+    def _kind(self) -> "Topic":
+        if self.kind != "checkpoint" and (self.delay_days or self.retake_days):
+            raise ValueError(f"topic {self.id}: delay_days and retake_days are only for checkpoints")
+        return self
 
 
 # --------------------------------------------------------------------------- questions
@@ -84,6 +95,7 @@ class QuestionBase(Strict):
     prompt: str
     hints: list[str] = []
     explanation: str = ""
+    covers: list[Id] = []   # checkpoint questions: the topics a problem draws on (missing it brings their cards back)
 
 
 class MCQ(QuestionBase):
@@ -208,6 +220,14 @@ class CodeStep(StepBase):
 class ExitQuizStep(StepBase):
     type: Literal["exit_quiz"]
     questions: list[Question] = Field(min_length=1)
+    # checkpoints: a second problem set with fresh numbers, served on alternate attempts
+    retake_questions: list[Question] = []
+
+    @model_validator(mode="after")
+    def _retake(self) -> "ExitQuizStep":
+        if self.retake_questions and len(self.retake_questions) != len(self.questions):
+            raise ValueError(f"exit quiz {self.id}: retake_questions must have as many questions as questions")
+        return self
 
 
 Step = Annotated[
@@ -264,6 +284,7 @@ def iter_questions(lesson: Lesson):
                         yield line.question
             case ExitQuizStep():
                 yield from step.questions
+                yield from step.retake_questions
 
 
 # --------------------------------------------------------------------------- cards
@@ -340,6 +361,18 @@ class ContentError(Exception):
 def _read_yaml(path: Path) -> Any:
     with path.open(encoding="utf-8") as f:
         return yaml.safe_load(f)
+
+
+def _ancestors(topics: dict[str, "Topic"], tid: str) -> set[str]:
+    """Every topic ``tid`` builds on, directly or through others (unknown ids are skipped)."""
+    seen: set[str] = set()
+    todo = list(topics[tid].requires)
+    while todo:
+        r = todo.pop()
+        if r in topics and r not in seen:
+            seen.add(r)
+            todo.extend(topics[r].requires)
+    return seen
 
 
 def load_book(root: Path) -> LoadedBook:
@@ -430,6 +463,34 @@ def load_book(root: Path) -> LoadedBook:
         if ex.topic not in topics:
             problems.append(f"{meta_file}: unknown topic {ex.topic!r}")
         exercises[ex.id] = ex
+
+    # labs and checkpoints: nothing may depend on them; a checkpoint's problems each name the topics they cover
+    for t in topics.values():
+        for r in t.requires:
+            if r in topics and topics[r].kind != "lesson":
+                problems.append(f"{graph_file}: topic {t.id!r} requires {r!r}, a {topics[r].kind}; labs and checkpoints must never block")
+    for lesson in lessons.values():
+        t = topics.get(lesson.topic)
+        if t is None:
+            continue
+        quiz = lesson.exit_quiz()
+        if t.kind == "checkpoint":
+            if not quiz.retake_questions:
+                problems.append(f"lesson {lesson.topic}: a checkpoint needs retake_questions (a fresh second problem set)")
+            closure = _ancestors(topics, t.id)
+            for q in [*quiz.questions, *quiz.retake_questions]:
+                if not q.covers:
+                    problems.append(f"lesson {lesson.topic}: checkpoint question {q.id!r} must list the topics it covers")
+                for c in q.covers:
+                    if c not in closure:
+                        problems.append(f"lesson {lesson.topic}: question {q.id!r} covers {c!r}, which the checkpoint doesn't build on")
+        elif quiz.retake_questions:
+            problems.append(f"lesson {lesson.topic}: retake_questions are only for checkpoints")
+    for lesson in lessons.values():
+        for q in iter_questions(lesson):
+            for c in q.covers:
+                if c not in topics:
+                    problems.append(f"lesson {lesson.topic}: question {q.id!r} covers unknown topic {c!r}")
 
     # cross references: lesson code steps -> exercises; question ids unique per book
     seen_q: dict[str, str] = {}

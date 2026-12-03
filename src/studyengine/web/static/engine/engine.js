@@ -169,7 +169,7 @@ function* iterQuestions(lesson) {
     else if (step.type === "widget" && step.question) yield step.question;
     else if (step.type === "worked_example" || step.type === "faded_example") {
       for (const line of step.lines) if (line.question) yield line.question;
-    } else if (step.type === "exit_quiz") yield* step.questions;
+    } else if (step.type === "exit_quiz") { yield* step.questions; yield* (step.retake_questions || []); }
   }
 }
 
@@ -449,11 +449,24 @@ export function createEngine({ library, storage = browserStorage(), now = () => 
     const f = state.profile?.field, a = f && topicById(b, tid)?.levels?.[f];
     return a ? { level: a.level, why: a.why, field: f } : null;
   }
+  const kindOf = (b, tid) => topicById(b, tid)?.kind || "lesson";
+  const RANK = { aware: 0, working: 1, master: 2 };
   function levelOf(slug, tid) {
     const own = state.levels[lkey(slug, tid)];
     if (own && own.level) return { level: own.level, source: "you" };
-    const r = recommended(book(slug), tid);
-    return r ? { level: r.level, source: "goal" } : { level: "master", source: "default" };
+    const b = book(slug), r = recommended(b, tid);
+    if (r) return { level: r.level, source: "goal" };
+    if (kindOf(b, tid) !== "lesson") {   // a lab or checkpoint follows the deepest level among its chapter's lessons
+      const ch = topicById(b, tid).chapter;
+      const lv = b.topics.filter((t) => t.chapter === ch && (t.kind || "lesson") === "lesson").map((t) => levelOf(slug, t.id).level);
+      if (lv.length) return { level: lv.reduce((a, x) => (RANK[x] > RANK[a] ? x : a)), source: "chapter" };
+    }
+    return { level: "master", source: "default" };
+  }
+  // Is the topic part of "done at this depth"? Lessons always are. A lab counts at Master, a checkpoint at Master or Working.
+  function isRequired(b, tid, level) {
+    const k = kindOf(b, tid);
+    return k === "lab" ? level === "master" : k === "checkpoint" ? level !== "aware" : true;
   }
   // Which steps a depth keeps required. Optional steps stay in the lesson; nudge = ask before skipping its question.
   function stepPlan(step, level, path) {
@@ -468,8 +481,44 @@ export function createEngine({ library, storage = browserStorage(), now = () => 
     return { optional, nudge: !optional && asks && (level !== "aware" || t === "prequestion") };
   }
   function studyInfo(slug, tid) {
-    const b = book(slug), lv = levelOf(slug, tid), rec = recommended(b, tid);
-    return { level: lv.level, source: lv.source, recommended: rec, path: state.profile?.path || null };
+    const b = book(slug), lv = levelOf(slug, tid), rec = recommended(b, tid), kind = kindOf(b, tid);
+    const out = { level: lv.level, source: lv.source, recommended: rec, path: state.profile?.path || null };
+    if (kind !== "lesson") {
+      out.kind = kind;
+      out.required = isRequired(b, tid, lv.level);
+      if (kind === "checkpoint") out.checkpoint = checkpointInfo(slug, tid);
+    }
+    return out;
+  }
+
+  // ---- checkpoints: open delay_days after the prerequisites are done; a failed attempt's fresh retake opens retake_days later
+  // When a topic was first done: its first unaided exit pass, or the moment it was marked as read (Aware).
+  function firstDone(slug, tid) {
+    const ts = state.exits.filter((r) => r.book === slug && r.topic === tid && r.passed).map((r) => r.ts);
+    const sk = state.lessons[lkey(slug, tid)]?.skimmed;
+    if (sk != null) ts.push(sk);
+    return ts.length ? Math.min(...ts) : null;
+  }
+  function checkpointInfo(slug, tid) {
+    const b = book(slug), t = topicById(b, tid), z = tz(), today = localDate(now(), z);
+    const done = t.requires.map((r) => firstDone(slug, r));
+    const finished = done.every((x) => x != null) ? Math.max(...done) : null;
+    const opensOn = finished == null ? null : addDays(localDate(finished, z), t.delay_days || 0);
+    const exits = state.exits.filter((r) => r.book === slug && r.topic === tid).sort(byTs);
+    const last = exits[exits.length - 1], everPassed = exits.some((r) => r.passed);
+    const retakeOn = last && !last.passed && !everPassed ? addDays(localDate(last.ts, z), t.retake_days || 0) : null;
+    const retakeOpen = retakeOn == null || today >= retakeOn;
+    const quiz = b.lessons[tid]?.steps.at(-1);
+    const sets = quiz?.retake_questions?.length ? 2 : 1;
+    // after an attempt, keep showing that set (with its results) until the retake opens; then switch to the other set
+    const n = exits.length;
+    const variant = n === 0 ? 0 : (last.passed || !retakeOpen ? (n - 1) : n) % sets;
+    return { opens_on: opensOn, open: opensOn != null && today >= opensOn, retake_on: retakeOn, retake_open: retakeOpen,
+             variant, attempts: n, passed: everPassed };
+  }
+  function quizQuestions(b, slug, tid) {
+    const quiz = b.lessons[tid].steps.at(-1);
+    return kindOf(b, tid) === "checkpoint" && checkpointInfo(slug, tid).variant === 1 ? quiz.retake_questions : quiz.questions;
   }
 
   function statuses(slug) {
@@ -481,11 +530,13 @@ export function createEngine({ library, storage = browserStorage(), now = () => 
     const st = {};
     for (const tid of topoOrder(req)) {
       const p = state.lessons[lkey(slug, tid)], days = passDays(passes[tid] || []).size, level = levelOf(slug, tid).level;
-      const done = level === "master" ? days >= b.book.gate.passes : level === "working" ? days >= 1 : days >= 1 || skimmed(tid);
+      const kind = kindOf(b, tid), needed = kind === "lesson" ? b.book.gate.passes : 1;
+      const done = level === "master" ? days >= needed : level === "working" ? days >= 1 : days >= 1 || skimmed(tid);
       if (done) st[tid] = STATUS.MASTERED;   // "complete at the chosen depth"; the UI names it by depth
       else if (p && p.completed) st[tid] = STATUS.PRACTISING;
       else if (p) st[tid] = STATUS.LEARNING;
-      else if (req[tid].every((r) => (passes[r] || []).length > 0 || skimmed(r))) st[tid] = STATUS.AVAILABLE;
+      else if (req[tid].every((r) => (passes[r] || []).length > 0 || skimmed(r)))
+        st[tid] = kind === "checkpoint" && !checkpointInfo(slug, tid).open ? STATUS.LOCKED : STATUS.AVAILABLE;
       else st[tid] = STATUS.LOCKED;
     }
     return st;
@@ -494,6 +545,8 @@ export function createEngine({ library, storage = browserStorage(), now = () => 
   function requireOpen(b, slug, topic) {
     if (!topicById(b, topic)) throw notFound(`unknown topic ${JSON.stringify(topic)}`);
     if (statuses(slug)[topic] === STATUS.LOCKED) {
+      if (kindOf(b, topic) === "checkpoint" && checkpointInfo(slug, topic).opens_on)
+        throw forbidden(`topic ${JSON.stringify(topic)} opens on ${checkpointInfo(slug, topic).opens_on}`);
       const missing = topicById(b, topic).requires.filter((r) => !state.exits.some((x) => x.book === slug && x.topic === r && x.passed)
         && !state.lessons[lkey(slug, r)]?.skimmed);
       throw forbidden(`topic ${JSON.stringify(topic)} is locked; first pass: ${missing.join(", ") || "its prerequisites"}`);
@@ -519,7 +572,12 @@ export function createEngine({ library, storage = browserStorage(), now = () => 
     const st = statuses(slug), b = book(slug);
     const order = topoOrder(requiresOf(b));
     for (const wanted of [STATUS.LEARNING, STATUS.AVAILABLE]) {
-      for (const tid of order) if (st[tid] === wanted && b.lessons[tid]) return tid;
+      for (const tid of order) {
+        if (st[tid] !== wanted || !b.lessons[tid]) continue;
+        const k = kindOf(b, tid);
+        if (k === "checkpoint" || (k === "lab" && !isRequired(b, tid, levelOf(slug, tid).level))) continue;
+        return tid;
+      }
     }
     return null;
   }
@@ -547,7 +605,7 @@ export function createEngine({ library, storage = browserStorage(), now = () => 
       return { id: t.id, title: t.title, chapter: t.chapter, sections: t.sections, pages: t.pages, requires: t.requires,
         summary: t.summary, status: st[tid], depth: dep[tid], has_lesson: !!lesson, minutes: lesson ? lesson.minutes : null,
         step: p ? p.step_index : 0, steps: lesson ? lesson.steps.length : 0, pass_days: passDays(passes).size,
-        passes_needed: b.book.gate.passes, study: studyInfo(slug, tid) };
+        passes_needed: kindOf(b, tid) === "lesson" ? b.book.gate.passes : 1, study: studyInfo(slug, tid) };
     });
     return { book: { slug, title: b.book.title, chapters: b.book.chapters, pdf_page_offset: b.book.pdf_page_offset, homepage: b.book.homepage },
       topics: nodes };
@@ -568,7 +626,12 @@ export function createEngine({ library, storage = browserStorage(), now = () => 
       }
     }
     const t = topicById(b, topic);
-    return { lesson: publicLesson(lesson), topic: { id: t.id, title: t.title, pages: t.pages, sections: t.sections },
+    let served = lesson;
+    if (kindOf(b, topic) === "checkpoint") {   // only this attempt's problem set is sent
+      const quiz = lesson.steps.at(-1);
+      served = { ...lesson, steps: [...lesson.steps.slice(0, -1), { ...quiz, questions: quizQuestions(b, slug, topic), retake_questions: [] }] };
+    }
+    return { lesson: publicLesson(served), topic: { id: t.id, title: t.title, pages: t.pages, sections: t.sections },
       pdf_page_offset: b.book.pdf_page_offset, progress: { step_index: p ? p.step_index : 0, completed: !!(p && p.completed) },
       attempts, status: statuses(slug)[topic],
       study: { ...studyInfo(slug, topic), skimmed: !!(p && p.skimmed),
@@ -662,7 +725,10 @@ export function createEngine({ library, storage = browserStorage(), now = () => 
     const b = book(slug);
     if (!b.lessons[topic]) throw notFound(topic);
     requireOpen(b, slug, topic);
-    const quiz = b.lessons[topic].steps[b.lessons[topic].steps.length - 1];
+    const isCheckpoint = kindOf(b, topic) === "checkpoint";
+    if (isCheckpoint && !checkpointInfo(slug, topic).retake_open)
+      throw forbidden(`the fresh retake of ${JSON.stringify(topic)} opens on ${checkpointInfo(slug, topic).retake_on}`);
+    const quiz = { questions: quizQuestions(b, slug, topic) };
     const answers = body?.answers || {};
     const expected = quiz.questions.map((q) => q.id);
     const given = Object.keys(answers);
@@ -699,12 +765,20 @@ export function createEngine({ library, storage = browserStorage(), now = () => 
         introduced++;
       }
     }
+    // a checkpoint problem you missed brings the review cards of the topics it covers back now
+    let revisit = [];
+    if (isCheckpoint) {
+      revisit = [...new Set(graded.filter(([, g]) => !g.correct).flatMap(([q]) => q.covers || []))].sort();
+      for (const row of Object.values(state.cards)) if (row.book === slug && revisit.includes(row.topic) && row.card.due > t) row.card = { ...row.card, due: t };
+    }
     save();
     const st = statuses(slug);
     const days = passDays(state.exits.filter((r) => r.book === slug && r.topic === topic && r.passed).map((r) => r.ts)).size;
-    return { score, passed, hints_used: totalHints, threshold: b.book.gate.threshold, results, status: st[topic], pass_days: days,
-      passes_needed: b.book.gate.passes, cards_introduced: introduced, first_completion: firstCompletion,
+    const out = { score, passed, hints_used: totalHints, threshold: b.book.gate.threshold, results, status: st[topic], pass_days: days,
+      passes_needed: kindOf(b, topic) === "lesson" ? b.book.gate.passes : 1, cards_introduced: introduced, first_completion: firstCompletion,
       unlocked: b.topics.filter((x) => x.requires.includes(topic) && st[x.id] === STATUS.AVAILABLE).map((x) => x.id) };
+    if (isCheckpoint) out.checkpoint = { revisit, revisit_titles: revisit.map((id) => topicById(b, id).title), ...checkpointInfo(slug, topic) };
+    return out;
   };
 
   H["GET /api/review/queue"] = () => {
@@ -940,7 +1014,8 @@ export function createEngine({ library, storage = browserStorage(), now = () => 
     }
     if (qid) {
       const [, q] = findQuestion(b, qid);
-      const inExit = lesson.steps[lesson.steps.length - 1].questions.some((x) => x.id === qid);
+      const last = lesson.steps[lesson.steps.length - 1];
+      const inExit = [...last.questions, ...(last.retake_questions || [])].some((x) => x.id === qid);
       lines.push("\n" + (inExit ? "This question is in the exit quiz: no help with it.\n" : "") + questionBlock(slug, q, { reveal: !inExit }));
     }
     return lines.join("\n");

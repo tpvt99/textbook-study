@@ -37,7 +37,10 @@ def topic_statuses(book: LoadedBook, store: Store, tz: tzinfo) -> dict[str, Stat
     requires = {t.id: t.requires for t in book.topics.values()}
     status: dict[str, Status] = {}
     for tid in topo_order(requires):  # prerequisites are decided first
-        if len(pass_days(passes.get(tid, []), tz)) >= book.book.gate.passes:
+        # labs and checkpoints are complete after one pass. (Their timing and study depth live in the
+        # browser engine, engine/engine.js, like the depth levels; the convex book that the parity test uses has none.)
+        needed = book.book.gate.passes if book.topics[tid].kind == "lesson" else 1
+        if len(pass_days(passes.get(tid, []), tz)) >= needed:
             status[tid] = Status.MASTERED
             continue
         p = progress.get(tid)

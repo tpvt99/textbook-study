@@ -133,7 +133,7 @@ class StudyService:
                 "minutes": b.lessons[tid].minutes if tid in b.lessons else None,
                 "step": progress[tid]["step_index"] if tid in progress else 0,
                 "steps": len(b.lessons[tid].steps) if tid in b.lessons else 0,
-                "pass_days": len(pass_days(passes, tz)), "passes_needed": b.book.gate.passes,
+                "pass_days": len(pass_days(passes, tz)), "passes_needed": b.book.gate.passes if t.kind == "lesson" else 1,
             })
         return {"book": {"slug": slug, "title": b.book.title, "chapters": [c.model_dump() for c in b.book.chapters],
                          "pdf_page_offset": b.book.pdf_page_offset, "homepage": b.book.homepage},
