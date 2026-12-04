@@ -1592,7 +1592,65 @@ function lowrank(container, params) {
   draw();
 }
 
-const WIDGETS = { lowrank, svd2, eigdecomp2, eig2, det2, compress2, rot2, segment, "convexity-tester": convexityTester, hull, cone, hyperplane, relint, "norm-ball": normBall, ellipsoid, polyhedron, psd2, columns, rowops, span2, linmap2, inner2, fninner, proj2 };
+// ---------------------------------------------------------------- chol2: y = L z turns uncorrelated points into points with covariance L L^T
+const CHOL2_Z = [[0.242, 0.496], [-0.061, -0.879], [-0.260, -0.989], [0.307, 1.706], [-0.301, -0.556], [0.781, 0.545], [0.357, -0.939], [0.209, 0.958],
+  [-1.240, -0.334], [-1.854, -1.282], [-1.788, -0.056], [-1.155, 0.512], [0.414, -0.076], [-2.532, -0.384], [0.188, 0.282], [-1.445, -0.351], [-0.837, -0.757],
+  [1.410, -0.832], [0.205, 1.179], [-0.402, 0.040], [0.363, 0.218], [-1.109, 0.283], [1.738, -1.705], [1.188, 0.254], [-0.466, 2.501], [1.081, -1.277],
+  [0.323, 0.816], [0.033, 0.950], [0.168, 0.927], [1.826, -0.693], [0.465, -0.399], [0.381, -1.239], [-0.397, -0.059], [1.231, 1.447], [-1.217, -0.727],
+  [0.954, -2.196], [-0.269, 0.052], [1.626, 0.903], [-0.120, -0.269], [-0.035, 1.931]];   // 40 points, mean 0, covariance I
+
+function chol2(container, params) {
+  let l11 = params.l11 ?? 1, l21 = params.l21 ?? 0, l22 = params.l22 ?? 1, showz = params.showz ?? true;
+  const svg = board(container, "Forty points z with covariance I, and their images y = L z for a lower-triangular L, with the principal directions of L L transpose");
+  const defs = el("defs", {}, svg);
+  const mk = (id, color) => { const m = el("marker", { id, viewBox: "0 0 10 10", refX: 9, refY: 5, markerWidth: 7, markerHeight: 7, orient: "auto" }, defs);
+    el("path", { d: "M0,0 L10,5 L0,10 Z", fill: color }, m); };
+  mk("ch-1", "var(--e2)"); mk("ch-2", "var(--e3)");
+  const ell = el("path", { fill: "none", stroke: "var(--graphite)", "stroke-width": 1.5, "stroke-dasharray": "5 5" }, svg);
+  const zs = el("g", { fill: "var(--graphite)", opacity: 0.3 }, svg), ys = el("g", { fill: "var(--ink)" }, svg);
+  const zd = CHOL2_Z.map((p) => el("circle", { r: 3 }, zs)), yd = CHOL2_Z.map((p) => el("circle", { r: 3.5 }, ys));
+  const a1 = el("line", { stroke: "var(--e2)", "stroke-width": 3, "marker-end": "url(#ch-1)" }, svg);
+  const a2 = el("line", { stroke: "var(--e3)", "stroke-width": 3, "marker-end": "url(#ch-2)" }, svg);
+  const ctl = controls(container);
+  const sl = (name, lab, min, max) => `<label>${lab} = <output data-o="${name}"></output><input data-s="${name}" type="range" min="${min}" max="${max}" step="0.1"></label>`;
+  ctl.innerHTML = sl("l11", "l₁₁", 0.3, 2) + sl("l21", "l₂₁", -1.5, 1.5) + sl("l22", "l₂₂", 0.3, 2)
+    + `<label><input type="checkbox" data-s="showz"> show the points z</label>`;
+  const inp = (n) => ctl.querySelector(`[data-s=${n}]`);
+  inp("l11").value = l11; inp("l21").value = l21; inp("l22").value = l22; inp("showz").checked = showz;
+  const ro = readout(container);
+  const seg = (n, P, Q) => { const S = toPx(P), T = toPx(Q); n.setAttribute("x1", S[0]); n.setAttribute("y1", S[1]); n.setAttribute("x2", T[0]); n.setAttribute("y2", T[1]); };
+  const f = (v) => { const r = Math.round(v * 100) / 100; return String(Math.abs(r) < 0.005 ? 0 : r).replace("-", "−"); };
+  const draw = () => {
+    const L = (p) => [l11 * p[0], l21 * p[0] + l22 * p[1]];
+    const a = l11 * l11, b = l11 * l21, c = l21 * l21 + l22 * l22;           // Sigma = L L^T = [a b; b c]
+    const m = (a + c) / 2, r = Math.hypot((a - c) / 2, b), lam1 = m + r, lam2 = Math.max(m - r, 0);
+    let v1 = Math.abs(b) > 1e-12 ? [b, lam1 - a] : a >= c ? [1, 0] : [0, 1];
+    const nv = Math.hypot(...v1); v1 = [v1[0] / nv, v1[1] / nv]; if (v1[0] < 0) v1 = [-v1[0], -v1[1]];
+    const v2 = [-v1[1], v1[0]];
+    CHOL2_Z.forEach((p, i) => { const [zx, zy] = toPx(p), [yx, yy] = toPx(L(p));
+      zd[i].setAttribute("cx", zx); zd[i].setAttribute("cy", zy); yd[i].setAttribute("cx", yx); yd[i].setAttribute("cy", yy); });
+    zs.setAttribute("display", showz ? "inline" : "none");
+    let d = ""; for (let k = 0; k <= 96; k++) { const t = 2 * Math.PI * k / 96, P = toPx(L([2 * Math.cos(t), 2 * Math.sin(t)])); d += (k ? " L" : "M") + P[0].toFixed(1) + "," + P[1].toFixed(1); }
+    ell.setAttribute("d", d + " Z");
+    const s1 = 2 * Math.sqrt(lam1), s2 = 2 * Math.sqrt(lam2);
+    seg(a1, [0, 0], [s1 * v1[0], s1 * v1[1]]); seg(a2, [0, 0], [s2 * v2[0], s2 * v2[1]]);
+    a1.setAttribute("display", s1 > 0.5 ? "inline" : "none"); a2.setAttribute("display", s2 > 0.5 ? "inline" : "none");   // too short to read
+    const Y = CHOL2_Z.map(L), N = Y.length, mx = Y.reduce((t, p) => t + p[0], 0) / N, my = Y.reduce((t, p) => t + p[1], 0) / N;
+    const cxx = Y.reduce((t, p) => t + (p[0] - mx) ** 2, 0) / N, cxy = Y.reduce((t, p) => t + (p[0] - mx) * (p[1] - my), 0) / N, cyy = Y.reduce((t, p) => t + (p[1] - my) ** 2, 0) / N;
+    ["l11", "l21", "l22"].forEach((n) => { ctl.querySelector(`[data-o=${n}]`).textContent = f({ l11, l21, l22 }[n]); });
+    const ang = Math.atan2(v1[1], v1[0]) * 180 / Math.PI;
+    ro.textContent = `L = [${f(l11)} 0; ${f(l21)} ${f(l22)}], Σ = LLᵀ = [${f(a)} ${f(b)}; ${f(b)} ${f(c)}]. Covariance of the 40 dark points: [${f(cxx)} ${f(cxy)}; ${f(cxy)} ${f(cyy)}]. `
+      + `Eigenvalues of Σ: λ₁ = ${f(lam1)}, λ₂ = ${f(lam2)} (variances along the arrows); `
+      + (lam1 - lam2 < 1e-9 ? "they are equal, so the spread is the same in every direction." : `the largest spread is at ${f(ang)}°.`);
+    ro.dataset.sigma = `${f(a)},${f(b)},${f(c)}`; ro.dataset.cov = `${f(cxx)},${f(cxy)},${f(cyy)}`;
+    ro.dataset.eig = `${f(lam1)},${f(lam2)}`; ro.dataset.angle = f(ang); ro.dataset.showz = String(showz);
+  };
+  ["l11", "l21", "l22"].forEach((n) => inp(n).addEventListener("input", () => { const v = +inp(n).value; if (n === "l11") l11 = v; else if (n === "l21") l21 = v; else l22 = v; draw(); }));
+  inp("showz").addEventListener("change", () => { showz = inp("showz").checked; draw(); });
+  draw();
+}
+
+const WIDGETS = { chol2, lowrank, svd2, eigdecomp2, eig2, det2, compress2, rot2, segment, "convexity-tester": convexityTester, hull, cone, hyperplane, relint, "norm-ball": normBall, ellipsoid, polyhedron, psd2, columns, rowops, span2, linmap2, inner2, fninner, proj2 };
 
 export function mountWidget(container, name, params = {}) {
   const fn = WIDGETS[name];

@@ -1,0 +1,28 @@
+topic: md.ch4-lab
+title: "Lab: covariance, whitening and completion"
+playground: |
+  import numpy as np
+  from solution import covariance, principal_directions, compress, compression_error, whiten, color, complete
+
+  P = np.array([[-3, -1], [-1, -1], [1, 0], [3, 2]], dtype=float)       # the Chapter 3 points
+  lam, V = principal_directions(P)
+  print("variances along v1, v2:", np.round(lam, 4))                     # [6.3016 0.1984] = sigma_i^2 / N
+  print("best direction (deg):", round(np.degrees(np.arctan(V[1, 0] / V[0, 0])), 1))   # 27.5
+  print("error with k = 1:", round(compression_error(P, 1), 4))          # 0.7934
+
+  rng = np.random.default_rng(0)
+  Z = rng.normal(size=(5000, 2))
+  Y = color(Z, [1.0, -2.0], [[4.0, 2.0], [2.0, 2.0]])
+  print("covariance of the colored data:\n", np.round(covariance(Y), 2))  # close to [[4 2] [2 2]]
+  print("covariance after whitening:\n", np.round(covariance(whiten(Y)), 6) + 0.0)   # exactly I
+
+  F = np.array([[2, 0], [2, 1], [1, 0], [0, 2], [1, 2], [0, 1]], dtype=float)
+  G = np.array([[2, 0], [2, 1], [1, 2], [0, 2], [1, 1]], dtype=float)
+  R = F @ G.T                                                             # 6 movies x 5 viewers, rank 2
+  known = np.ones(R.shape, dtype=bool)
+  holes = [(0, 3), (2, 4), (3, 0), (4, 1), (5, 2)]
+  for h in holes:
+      known[h] = False
+  for k in (1, 2, 3):
+      X = complete(np.where(known, R, 0.0), known, k)
+      print("k =", k, "predictions:", [round(float(X[h]), 2) + 0.0 for h in holes])

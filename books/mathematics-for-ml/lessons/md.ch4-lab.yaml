@@ -1,0 +1,320 @@
+topic: md.ch4-lab
+title: "Lab: spread, correlated data and missing ratings"
+minutes: 65
+objectives:
+  - Find the direction in which centered data spread the most, and how much is lost by compressing onto it, from the SVD of the data matrix or the eigendecomposition of its covariance.
+  - Turn uncorrelated data into data with a chosen covariance with a Cholesky factor, and undo it (whitening).
+  - Predict missing entries of a ratings matrix with a low-rank approximation, and see what the choice of rank does.
+
+steps:
+  # ------------------------------------------------------------------ 1. guess first
+  - id: pre
+    type: prequestion
+    title: Before we start, a guess
+    question:
+      id: lab4-pre
+      kind: mcq
+      prompt: |
+        In the Chapter 3 lab, four centered points were compressed onto a line, and the best direction was found by turning a slider (about $27.5°$).
+        Which object from Chapter 4 gives that direction exactly?
+      options:
+        - {id: v1, text: "The first right-singular vector $v_1$ of the data matrix $X$ (one row per point)."}
+        - {id: u1, text: "The first left-singular vector $u_1$ of $X$."}
+        - {id: mean, text: "The mean of the points."}
+        - {id: chol, text: "The first column of the Cholesky factor of $X^\\top X$."}
+      answer: v1
+      hints:
+        - "The kept part of the data is $\\sum_i (b^\\top x_i)^2 = \\|Xb\\|^2$. Which unit vector $b$ makes $\\|Xb\\|$ largest?"
+      explanation: |
+        The kept part is $\|Xb\|^2$, and the unit vector that $X$ stretches most is $v_1$, with $\|Xv_1\| = \sigma_1 = \|X\|_2$. So the best line is spanned by $v_1$.
+        $u_1$ lives in $\mathbf{R}^N$, one entry per point; the mean of centered points is $0$. Part 1 works this out.
+
+  # ------------------------------------------------------------------ 2. spread
+  - id: spread
+    type: read
+    title: "Part 1: the directions of largest spread"
+    pages: [111, 112]
+    notes:
+      - "Centered data $X$ ($N \\times D$, one row per point). Kept part along a unit $b$: $\\|Xb\\|^2$, largest for $b = v_1$, where it is $\\sigma_1^2$."
+      - "Keeping $k$ directions $v_1, \\dots, v_k$ loses $\\sigma_{k+1}^2 + \\dots + \\sigma_D^2$. Covariance $C = \\tfrac1N X^\\top X = V\\operatorname{diag}(\\sigma_i^2/N)V^\\top$: same directions, eigenvalues $\\lambda_i = \\sigma_i^2/N$."
+    body: |
+      Put $N$ centered data points $x_1, \dots, x_N \in \mathbf{R}^D$ (their average is $0$) as the **rows** of a data matrix $X \in \mathbf{R}^{N \times D}$. Compressing onto the line
+      spanned by a unit vector $b$ keeps the codes $b^\top x_i$, which are the entries of $Xb$. So
+
+      $$\text{kept} = \sum_i (b^\top x_i)^2 = \|Xb\|^2,$$
+      $$\text{lost} = \sum_i \|x_i\|^2 - \|Xb\|^2 .$$
+
+      **The best line.** By the theorem on the spectral norm, $\|Xb\| \le \sigma_1$ for every unit vector $b$, with equality at $b = v_1$, the first right-singular vector of $X$.
+      So $v_1$ is the direction of largest spread, the kept part is $\sigma_1^2$, and the lost part is $\sigma_2^2 + \dots + \sigma_D^2$
+      (since $\sum_i \|x_i\|^2$, the sum of all squared entries of $X$, is $\sum_j \|Xv_j\|^2 = \sum_j \sigma_j^2$: write each $x_i$ in the orthonormal basis $v_1, \dots, v_D$ and use Pythagoras).
+
+      **More than one direction.** Keeping the coordinates along $v_1, \dots, v_k$, the part of $x_i$ that is lost is its component along $v_{k+1}, \dots, v_D$. Summed over the points, by Pythagoras,
+      $$\begin{aligned} \text{lost} &= \sum_{l > k}\sum_i (v_l^\top x_i)^2 = \sum_{l > k}\|Xv_l\|^2 \\ &= \sigma_{k+1}^2 + \dots + \sigma_D^2 . \end{aligned}$$
+      (Chapter 10 shows that no other $k$-dimensional subspace loses less. This is **principal component analysis**.)
+
+      **The covariance view.** Statistics describes the spread of centered data by the (sample) **covariance matrix**
+      $$C = \frac1N X^\top X = \frac1N\sum_i x_ix_i^\top \in \mathbf{R}^{D \times D}.$$
+      Its entry $C_{jj}$ is the average of the squared $j$-th coordinates (the variance of feature $j$), and $C_{jl}$ measures how features $j$ and $l$ vary together. With $X = U\Sigma V^\top$,
+      $C = V\operatorname{diag}(\sigma_1^2, \dots, \sigma_D^2)V^\top / N$: an orthogonal eigendecomposition, as the spectral theorem promises for the symmetric matrix $C$. So:
+
+      - the eigenvectors of $C$ are the directions $v_i$, and the eigenvalue $\lambda_i = \sigma_i^2/N$ is the **variance along $v_i$**, the average squared code;
+      - the total variance $\sum_j C_{jj} = \operatorname{tr}(C) = \lambda_1 + \dots + \lambda_D$ (the trace is the sum of the eigenvalues), and keeping $k$ directions keeps
+        $\lambda_1 + \dots + \lambda_k$ of it.
+
+      Either route works: the SVD of $X$, or the eigendecomposition of $X^\top X$ (or of $C$). For hand calculations the $2 \times 2$ matrix $X^\top X$ is easier.
+
+  - id: spread-worked
+    type: worked_example
+    title: "Worked example: the Chapter 3 points, exactly"
+    problem: |
+      The centered points $(-3, -1)$, $(-1, -1)$, $(1, 0)$, $(3, 2)$ from the Chapter 3 lab. Find the best direction and the smallest possible reconstruction error.
+    lines:
+      - text: "$X^\\top X = \\sum_i x_ix_i^\\top$. Its diagonal entries are $9 + 1 + 1 + 9 = 20$ and $1 + 1 + 0 + 4 = 6$, the off-diagonal one is $3 + 1 + 0 + 6 = 10$: $X^\\top X = \\begin{bmatrix} 20 & 10 \\\\ 10 & 6 \\end{bmatrix}$."
+      - text: "Characteristic polynomial $\\lambda^2 - 26\\lambda + 20 = 0$ (trace $26$, determinant $120 - 100 = 20$), so $\\lambda = 13 \\pm \\sqrt{149}$: $\\sigma_1^2 \\approx 25.21$ and $\\sigma_2^2 \\approx 0.79$."
+        why: Check that $\sigma_1^2 + \sigma_2^2 = 26 = \sum_i\|x_i\|^2$. Which fact about the trace is that?
+      - text: "Eigenvector for $\\lambda_1$: $(20 - \\lambda_1)b_1 + 10b_2 = 0$ gives $b \\propto (10, \\lambda_1 - 20) \\approx (10, 5.21)$, at an angle $\\arctan(0.521) \\approx 27.5°$."
+      - text: "The smallest reconstruction error is $\\sigma_2^2 = 13 - \\sqrt{149} \\approx 0.79$, exactly what the slider found. ∎"
+
+  - id: spread-q
+    type: question
+    title: Your turn
+    question:
+      id: lab4-lost
+      kind: numeric
+      prompt: |
+        Four centered points $(3, 1)$, $(1, 3)$, $(-1, -3)$, $(-3, -1)$ are compressed onto the best line through the origin. What is the reconstruction error?
+      answer: 8
+      tolerance: 0.000001
+      hints:
+        - "Compute $X^\\top X$. The error of the best line is its smaller eigenvalue."
+      explanation: |
+        $X^\top X = \begin{bmatrix} 20 & 12 \\ 12 & 20 \end{bmatrix}$, with eigenvalues $32$ (eigenvector $(1, 1)$) and $8$ (eigenvector $(1, -1)$). The best line is spanned by $(1, 1)$, it keeps $32$ of
+        the total $40$, and loses $8$. The covariance matrix $C = \tfrac14 X^\top X$ has eigenvalues $8$ and $2$: the variances along the two directions.
+
+  # ------------------------------------------------------------------ 3. correlated data
+  - id: correlated
+    type: read
+    title: "Part 2: making and removing correlation with Cholesky"
+    pages: [114, 115]
+    notes:
+      - "If centered $z_i$ have covariance $I$, then $y_i = Lz_i$ have covariance $LL^\\top$. Choose $L$ = the Cholesky factor of the covariance you want."
+      - "Whitening undoes it: with $C = LL^\\top$ the data's covariance, $z_i = L^{-1}(x_i - \\bar x)$ (solved by forward substitution) has covariance $I$."
+    body: |
+      The book notes (p. 115) that the Cholesky factor of a covariance matrix is how you generate samples with that covariance. Here is why, using only matrix algebra.
+
+      **Making correlation.** Suppose centered points $z_1, \dots, z_N \in \mathbf{R}^D$ have covariance $\frac1N\sum_i z_iz_i^\top = I$: unit variance in every coordinate, no correlation.
+      Map each one by a matrix $L$: $y_i = Lz_i$. These are centered too. Since $(Lz_i)(Lz_i)^\top = L\,z_iz_i^\top L^\top$, pulling $L$ and $L^\top$ out of the average gives their covariance
+
+      $$\frac1N\sum_i (Lz_i)(Lz_i)^\top = L\,I\,L^\top = LL^\top .$$
+
+      So to make data with a given symmetric positive definite covariance $\Sigma$, take the Cholesky factorization $\Sigma = LL^\top$ and put $y_i = \mu + Lz_i$ (adding a mean $\mu$ moves
+      the cloud without changing its covariance). The principal directions of the new cloud are the eigenvectors of $\Sigma$.
+      (Any $L$ with $LL^\top = \Sigma$ works; the Cholesky factor is the cheapest to compute.)
+
+      **Removing correlation (whitening).** Run it backwards. Given data $x_i$ with mean $\bar x$ and covariance $C = LL^\top$ (Cholesky), put
+      $$z_i = L^{-1}(x_i - \bar x).$$
+      By the same computation, the $z_i$ have covariance $L^{-1}CL^{-\top} = L^{-1}LL^\top L^{-\top} = I$. No inverse is needed: $Lz_i = x_i - \bar x$ is a triangular system, solved
+      top to bottom by forward substitution. Whitening puts all features on the same footing (unit variance, uncorrelated) before a method that measures distances. The same
+      linear change of variables is what the book (p. 115) points to for computing gradients in deep generative models such as variational autoencoders.
+
+  - id: correlated-worked
+    type: worked_example
+    title: "Worked example: there and back"
+    problem: Generate a point with covariance $\Sigma = \begin{bmatrix} 4 & 2 \\ 2 & 2 \end{bmatrix}$ from $z = (1, -1)$, then whiten it back.
+    lines:
+      - text: "Cholesky: $l_{11} = \\sqrt4 = 2$, $l_{21} = 2/2 = 1$, $l_{22} = \\sqrt{2 - 1^2} = 1$, so $L = \\begin{bmatrix} 2 & 0 \\\\ 1 & 1 \\end{bmatrix}$."
+      - text: "$y = Lz = (2 \\cdot 1,\\ 1 \\cdot 1 + 1 \\cdot (-1)) = (2, 0)$."
+      - text: "Back: solve $Lz = (2, 0)$ top to bottom: $2z_1 = 2$ gives $z_1 = 1$; then $z_1 + z_2 = 0$ gives $z_2 = -1$. ∎"
+        why: Why does forward substitution work here without ever computing $L^{-1}$?
+
+  - id: chol-widget
+    type: widget
+    title: Shape a cloud of points
+    widget: chol2
+    params: {l11: 1, l21: 0, l22: 1, showz: true}
+    task: |
+      The faint points $z_i$ have covariance exactly $I$ (40 points). The dark points are $y_i = Lz_i$ for the lower-triangular $L$ set by the sliders. The dashed ellipse is the image of the
+      circle of radius $2$, and the two arrows are the eigenvectors of $\Sigma = LL^\top$, scaled by $2\sqrt{\lambda_i}$. Compare $LL^\top$ with the covariance of the dark points in the
+      readout. Then set $l_{11} = 2$, $l_{21} = 1$, $l_{22} = 1$.
+    question:
+      id: lab4-widget-sigma
+      kind: mcq
+      prompt: With $L = \begin{bmatrix} 2 & 0 \\ 1 & 1 \end{bmatrix}$, what is the covariance of the points $y_i = Lz_i$?
+      options:
+        - {id: right, text: "$\\begin{bmatrix} 4 & 2 \\\\ 2 & 2 \\end{bmatrix}$"}
+        - {id: ltl, text: "$\\begin{bmatrix} 5 & 1 \\\\ 1 & 1 \\end{bmatrix}$"}
+        - {id: squares, text: "$\\begin{bmatrix} 4 & 0 \\\\ 1 & 1 \\end{bmatrix}$"}
+        - {id: l, text: "$\\begin{bmatrix} 2 & 1 \\\\ 1 & 1 \\end{bmatrix}$"}
+      answer: right
+      hints:
+        - "$LL^\\top$, not $L^\\top L$."
+      explanation: |
+        $LL^\top = \begin{bmatrix} 2 & 0 \\ 1 & 1 \end{bmatrix}\begin{bmatrix} 2 & 1 \\ 0 & 1 \end{bmatrix} = \begin{bmatrix} 4 & 2 \\ 2 & 2 \end{bmatrix}$, the matrix of the worked example.
+        - $\begin{bmatrix} 5 & 1 \\ 1 & 1 \end{bmatrix} = L^\top L$, the other order.
+        - Squaring entries isn't matrix multiplication, and a covariance matrix is always symmetric.
+        - $\begin{bmatrix} 2 & 1 \\ 1 & 1 \end{bmatrix}$ just symmetrizes $L$.
+
+  - id: whiten-q
+    type: question
+    title: Whiten a point
+    question:
+      id: lab4-whiten
+      kind: numeric
+      prompt: |
+        Data have covariance $C = \begin{bmatrix} 9 & 6 \\ 6 & 5 \end{bmatrix}$. A point differs from the mean by $x - \bar x = (3, 4)$. Whitening with the Cholesky factor of $C$ gives $z = (z_1, z_2)$. What is $z_2$?
+      answer: 2
+      tolerance: 0.000001
+      hints:
+        - "First $L$: $l_{11} = 3$, $l_{21} = 6/3$, $l_{22} = \\sqrt{5 - l_{21}^2}$. Then solve $Lz = (3, 4)$ from the top."
+      explanation: |
+        $L = \begin{bmatrix} 3 & 0 \\ 2 & 1 \end{bmatrix}$. Forward substitution: $3z_1 = 3$ gives $z_1 = 1$, and $2z_1 + z_2 = 4$ gives $z_2 = 2$. So $z = (1, 2)$.
+        Dividing each coordinate by its standard deviation, $(3/3, 4/\sqrt5)$, would ignore the correlation between the two features.
+
+  # ------------------------------------------------------------------ 4. missing ratings
+  - id: completion
+    type: read
+    title: "Part 3: predicting missing ratings"
+    pages: [130, 133]
+    notes:
+      - "If tastes are few, the ratings matrix is (close to) low rank, and the known entries pin down the missing ones."
+      - "Fill in, truncate to rank $k$, reset the known entries, repeat. $k$ too small can't fit the data; $k$ too large leaves the missing entries undetermined."
+    body: |
+      The SVD lessons showed that ratings with a few underlying tastes form a matrix of (nearly) low rank. Real ratings tables are mostly **empty**: each viewer rates a few movies.
+      Low rank is what lets you predict the empty entries.
+
+      **The smallest case.** In a rank-1 matrix every row is a multiple of every other row. If you know $\begin{bmatrix} 2 & 4 \\ 3 & ? \end{bmatrix}$ has rank $1$, the second row is
+      $1.5$ times the first, so $? = 6$. Three known entries determine the fourth.
+
+      **A simple algorithm.** Given the known ratings and a rank $k$:
+
+      1. Fill every missing entry with the average of the known ratings.
+      2. Replace the whole matrix by its rank-$k$ approximation $\hat A(k)$ (the best one, by Eckart–Young).
+      3. Put the known ratings back in their places, keeping the new values only in the missing places.
+      4. Repeat steps 2–3 until nothing changes.
+
+      This simple method usually works when enough ratings are known, but it comes with no guarantee: from a bad starting fill it can get stuck.
+
+      **An example.** Six movies (rows) and five viewers (columns), built from two tastes, so the full table has rank $2$. Five ratings are hidden (marked $\cdot$):
+
+      $$\begin{bmatrix} 4 & 4 & 2 & \cdot & 2 \\ 4 & 5 & 4 & 2 & 3 \\ 2 & 2 & 1 & 0 & \cdot \\ \cdot & 2 & 4 & 4 & 2 \\ 2 & \cdot & 5 & 4 & 3 \\ 0 & 1 & \cdot & 2 & 1 \end{bmatrix}$$
+
+      The hidden values are $0, 1, 0, 4, 2$ (in reading order). The algorithm predicts:
+
+      | rank $k$ | predictions | |
+      |---|---|---|
+      | $1$ | $2.77,\ 0.93,\ 2.76,\ 4.44,\ 1.15$ | too simple: one taste can't explain the table |
+      | $2$ | $0,\ 1,\ 0,\ 4,\ 2$ | exactly right |
+      | $3$ | $2.10,\ 1,\ 0,\ 4,\ 2$ | too flexible: the first value is no longer pinned down |
+
+      Too small a rank can't fit the known ratings. Too large a rank has so much freedom that some missing entries could be almost anything, and the algorithm settles on one of
+      those possibilities. Real data also carry noise, so $\hat A(k)$ won't match the known ratings exactly. Choosing $k$ by holding back some known ratings and checking the
+      predictions on them is the topic of Chapter 8.
+
+  - id: completion-q
+    type: question
+    title: A rank-1 table
+    question:
+      id: lab4-rank1
+      kind: numeric
+      prompt: |
+        A ratings table is known to have rank $1$: $\begin{bmatrix} 2 & 4 & 6 \\ 1 & ? & 3 \end{bmatrix}$. What is the missing entry?
+      answer: 2
+      tolerance: 0.000001
+      hints:
+        - "In a rank-1 matrix, the second row is a multiple of the first. Which multiple?"
+      explanation: |
+        The known entries of row 2 are half of row 1 ($1 = 2/2$, $3 = 6/2$), so the second row is $\tfrac12(2, 4, 6) = (1, 2, 3)$ and $? = 2$.
+        Equivalently, every $2 \times 2$ determinant must vanish: $2 \cdot ? - 4 \cdot 1 = 0$.
+
+  - id: rank-choice-q
+    type: question
+    title: Choosing the rank
+    question:
+      id: lab4-rank-choice
+      kind: multi
+      prompt: In the six-movie example, which statements are true? (Select all that apply.)
+      options:
+        - {id: two, text: "The rank-2 predictions are exact because the full table has rank $2$ and enough ratings are known."}
+        - {id: one, text: "With $k = 1$ the predictions are off because a single taste can't describe all the viewers."}
+        - {id: bigger, text: "A larger $k$ always gives better predictions, because $\\hat A(k)$ is closer to the data."}
+        - {id: three, text: "With $k = 3$ the known ratings no longer determine every missing entry."}
+        - {id: mean, text: "Filling every missing entry with the average rating would be just as good."}
+      answer: [two, one, three]
+      hints:
+        - "Count unknowns: the more freedom a rank-$k$ matrix has, the more known entries it takes to pin it down."
+      explanation: |
+        - **True:** the $25$ known ratings pin down the rank-2 table, and the algorithm, started from the average, finds it.
+        - **True:** the movies split into space and drama, and viewers like them in different mixes; one layer can only scale one pattern.
+        - **False:** $k = 3$ fits the known ratings at least as well, yet predicts $2.10$ instead of $0$. Closer to the *known* data isn't the same as better predictions.
+        - **True:** that is exactly what happened to the first hidden value.
+        - **False:** the average of the known ratings is $2.6$ for every movie and viewer, ignoring all structure.
+
+  # ------------------------------------------------------------------ 5. code
+  - id: code
+    type: code
+    title: "Code it: covariance, whitening and completion"
+    exercise: md06-data
+    intro: |
+      Compute covariance matrices and principal directions, compress data onto $k$ directions, whiten and re-color data with Cholesky factors, and fill in a ratings table with
+      the low-rank algorithm.
+
+  # ------------------------------------------------------------------ 6. exit quiz
+  - id: exit
+    type: exit_quiz
+    title: Exit quiz
+    questions:
+      - id: lab4-exit-lost
+        kind: numeric
+        prompt: Centered 2D data have $X^\top X = \begin{bmatrix} 5 & 2 \\ 2 & 2 \end{bmatrix}$. What is the reconstruction error of the best line through the origin?
+        answer: 1
+        tolerance: 0.000001
+        hints:
+          - "The smaller eigenvalue of $X^\\top X$."
+        explanation: Trace $7$, determinant $6$, so the eigenvalues are $6$ and $1$. The best line keeps $6$ and loses $1$.
+      - id: lab4-exit-spread
+        kind: mcq
+        prompt: A covariance matrix has eigenvalues $9$ and $1$. Along its first eigenvector, what is the standard deviation (the square root of the variance) of the data?
+        options:
+          - {id: right, text: "$3$"}
+          - {id: var, text: "$9$"}
+          - {id: ratio, text: "$9/10$"}
+          - {id: total, text: "$\\sqrt{10}$"}
+        answer: right
+        hints:
+          - "The eigenvalue is the variance along its eigenvector."
+        explanation: The variance along $v_1$ is $\lambda_1 = 9$, so the standard deviation is $3$. ($9/10$ is the share of the total variance kept by one direction.)
+      - id: lab4-exit-color
+        kind: numeric
+        prompt: |
+          $\Sigma = \begin{bmatrix} 1 & 2 \\ 2 & 13 \end{bmatrix}$ and $z = (1, 1)$. With $L$ the Cholesky factor of $\Sigma$, what is the second coordinate of $y = Lz$?
+        answer: 5
+        tolerance: 0.000001
+        hints:
+          - "$l_{11} = 1$, $l_{21} = 2$, $l_{22} = \\sqrt{13 - 4}$."
+        explanation: $L = \begin{bmatrix} 1 & 0 \\ 2 & 3 \end{bmatrix}$, so $y = (1, 2 + 3) = (1, 5)$.
+      - id: lab4-exit-rank1
+        kind: numeric
+        prompt: The table $\begin{bmatrix} 3 & 6 \\ 1 & ? \end{bmatrix}$ has rank $1$. What is the missing entry?
+        answer: 2
+        tolerance: 0.000001
+        hints:
+          - "The second row is a multiple of the first."
+        explanation: The second row is $\tfrac13$ of the first, so $? = 6/3 = 2$. (Equivalently, $3 \cdot ? - 6 \cdot 1 = 0$.)
+      - id: lab4-exit-facts
+        kind: multi
+        prompt: Which statements are true? (Select all that apply.)
+        options:
+          - {id: eig, text: "The eigenvectors of the covariance matrix of centered data are the right-singular vectors of the data matrix."}
+          - {id: whiten, text: "After whitening, the data have covariance $I$."}
+          - {id: any-l, text: "To give data the covariance $\\Sigma$, the factor $L$ must be the Cholesky factor; no other matrix works."}
+          - {id: trace, text: "The total variance is the trace of the covariance matrix, the sum of its eigenvalues."}
+          - {id: rank, text: "Completing a ratings table with a larger rank always predicts better."}
+        answer: [eig, whiten, trace]
+        hints:
+          - "Think of $C = \\tfrac1N X^\\top X$, and of the $k = 3$ example."
+        explanation: |
+          - **True:** $C = \tfrac1N X^\top X = V\operatorname{diag}(\sigma_i^2/N)V^\top$.
+          - **True:** $L^{-1}CL^{-\top} = I$.
+          - **False:** any $L$ with $LL^\top = \Sigma$ works (for example $LQ$ for an orthogonal $Q$); Cholesky is just the cheapest.
+          - **True:** the diagonal entries are the variances of the features, and the trace is the sum of the eigenvalues.
+          - **False:** in the example, $k = 3$ predicted worse than $k = 2$.

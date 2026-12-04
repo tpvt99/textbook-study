@@ -50,6 +50,13 @@ topics:
      summary: "The SVD, its geometric picture, and how to compute it."}
   - {id: md.approx, title: "Low-rank matrix approximation", chapter: 4, sections: ["4.6", "4.7"], pages: [129, 135], requires: [md.svd, ag.norms-inner],
      summary: "Best rank-k approximations with the SVD; how the decompositions relate."}
+  - {id: md.ch4-lab, title: "Lab: spread, correlated data and missing ratings", chapter: 4, sections: ["4.3", "4.5", "4.6"], pages: [111, 133],
+     kind: lab, requires: [md.approx],
+     summary: "The directions in which data spread most, making and removing correlation with Cholesky factors, and predicting missing ratings with a low-rank approximation."}
+  - {id: md.ch4-checkpoint, title: "Chapter 4 checkpoint", chapter: 4, sections: ["4.1–4.7"], pages: [99, 135],
+     kind: checkpoint, delay_days: 3, retake_days: 2,
+     requires: [md.det-trace, md.eigen, md.cholesky-diag, md.svd, md.approx],
+     summary: "Six mixed problems from the whole chapter, by hand and without labels. It opens 3 days after you finish Chapter 4: the gap is what makes it work."}
   # ---------------------------------------------------------------- Chapter 5: Vector Calculus
   - {id: vc.univariate, title: "Derivatives of one variable and Taylor series", chapter: 5, sections: ["5.1"], pages: [141, 146],
      summary: "Difference quotients, derivatives, Taylor polynomials and differentiation rules."}

@@ -1,0 +1,200 @@
+topic: md.ch4-checkpoint
+title: Chapter 4 checkpoint
+minutes: 30
+objectives:
+  - Recall Chapter 4's methods after a gap, without notes.
+  - Recognize which tool a problem needs when nobody tells you.
+
+steps:
+  - id: how
+    type: read
+    title: How to take this checkpoint
+    notes:
+      - "Struggling to recall is not a sign it isn't working. That effort is what strengthens the memory."
+    body: |
+      Six problems from the whole of Chapter 4, in mixed order and without labels: part of the task is recognizing which method
+      each one needs. Is it a determinant rule, an eigenspace, a Cholesky factor, a diagonalization, a singular value, a best approximation?
+
+      - Use **paper and pencil**. No notes, no lessons, no code: the point is to find out what you can do from memory.
+      - Give each answer a confidence rating honestly. A confident mistake is the most useful thing this checkpoint can find.
+      - A pass needs 80%, as with an exit quiz. One pass completes the checkpoint.
+      - **If you miss a problem**, the review cards of the topics behind it come due straight away. If you don't pass, a fresh
+        set of problems with new numbers opens two days later. Spend the gap on those cards rather than redoing these problems.
+
+  - id: exit
+    type: exit_quiz
+    title: Checkpoint problems
+    questions:
+      # ---- set A
+      - id: ck4-a-svd
+        covers: [md.svd]
+        kind: numeric
+        prompt: What is the smallest singular value of $A = \begin{bmatrix} 1 & 1 \\ 1 & -1 \\ 1 & 1 \end{bmatrix}$? (Three decimals.)
+        answer: 1.41421
+        tolerance: 0.001
+        hints:
+          - "The singular values are the square roots of the eigenvalues of $A^\\top A$."
+        explanation: |
+          $A^\top A = \begin{bmatrix} 3 & 1 \\ 1 & 3 \end{bmatrix}$, with eigenvalues $4$ and $2$ (trace $6$, determinant $8$). So $\sigma_1 = 2$ and $\sigma_2 = \sqrt2 \approx 1.414$.
+          Answering $2$ forgets the square root of the smaller eigenvalue.
+      - id: ck4-a-det
+        covers: [md.det-trace]
+        kind: numeric
+        prompt: |
+          $A = \begin{bmatrix} 1 & 2 & 0 & 1 \\ 2 & 5 & 1 & 2 \\ 0 & 1 & 3 & 1 \\ 1 & 2 & 0 & 3 \end{bmatrix}$. What is $\det(3A^{-1})$?
+        answer: 20.25
+        tolerance: 0.000001
+        hints:
+          - "Find $\\det A$ by row operations that add multiples of rows (they don't change it). Then use $\\det(cB) = c^n\\det B$ and $\\det(A^{-1}) = 1/\\det A$."
+        explanation: |
+          Subtract $2 \times$ row 1 from row 2 and row 1 from row 4: rows $(0, 1, 1, 0)$ and $(0, 0, 0, 2)$. Subtract the new row 2 from row 3: $(0, 0, 2, 1)$. The result is upper triangular
+          with diagonal $1, 1, 2, 2$, so $\det A = 4$. For a $4 \times 4$ matrix, $\det(3A^{-1}) = 3^4/\det A = 81/4 = 20.25$. ($3/4$ forgets that the factor $3$ multiplies all four rows.)
+      - id: ck4-a-approx
+        covers: [md.approx, md.svd, md.det-trace]
+        kind: multi
+        prompt: $A \in \mathbf{R}^{4 \times 4}$ has the singular values $6, 4, 1, 0$. Which statements are true? (Select all that apply.)
+        options:
+          - {id: rank, text: "$\\operatorname{rk}(A) = 3$."}
+          - {id: norm, text: "$\\|A\\|_2 = 6$."}
+          - {id: best, text: "$\\|A - B\\|_2 \\ge 4$ for every matrix $B$ of rank $1$."}
+          - {id: det, text: "$|\\det A| = 24$."}
+          - {id: inv, text: "$A$ is invertible."}
+        answer: [rank, norm, best]
+        hints:
+          - "Count the nonzero singular values. For the determinant: $|\\det A| = |\\det U|\\,\\det\\Sigma\\,|\\det V^\\top|$."
+        explanation: |
+          - **True:** three nonzero singular values.
+          - **True:** the spectral norm is $\sigma_1$.
+          - **True:** Eckart–Young: the best rank-1 approximation has error $\sigma_2 = 4$.
+          - **False:** $|\det A| = 6 \cdot 4 \cdot 1 \cdot 0 = 0$; $24$ leaves out the zero.
+          - **False:** $\det A = 0$.
+      - id: ck4-a-chol
+        covers: [md.cholesky-diag]
+        kind: numeric
+        prompt: |
+          Let $A = \begin{bmatrix} 4 & -2 & 2 \\ -2 & 10 & -7 \\ 2 & -7 & 9 \end{bmatrix} = LL^\top$ be the Cholesky factorization. What is the entry $l_{32}$ of $L$?
+        answer: -2
+        tolerance: 0.000001
+        hints:
+          - "First column: $l_{11} = \\sqrt{a_{11}}$, $l_{i1} = a_{i1}/l_{11}$. Then $l_{22} = \\sqrt{a_{22} - l_{21}^2}$ and $l_{32} = (a_{32} - l_{31}l_{21})/l_{22}$."
+        explanation: |
+          $l_{11} = 2$, $l_{21} = -1$, $l_{31} = 1$, $l_{22} = \sqrt{10 - 1} = 3$, so $l_{32} = (-7 - 1 \cdot (-1))/3 = -2$. Then $l_{33} = \sqrt{9 - 1 - 4} = 2$.
+          Getting $-8/3$ means $l_{31}l_{21}$ was added instead of subtracted.
+      - id: ck4-a-eig
+        covers: [md.eigen]
+        kind: multi
+        prompt: $A = \begin{bmatrix} 2 & 1 & 0 \\ 0 & 2 & 0 \\ 0 & 0 & 2 \end{bmatrix}$. Which statements are true? (Select all that apply.)
+        options:
+          - {id: only, text: "$2$ is the only eigenvalue of $A$."}
+          - {id: dim, text: "The eigenspace $E_2$ has dimension $3$."}
+          - {id: diag, text: "$A$ is diagonalizable."}
+          - {id: det, text: "$\\det A = 8$."}
+          - {id: vec, text: "$e_1$ is an eigenvector of $A$."}
+        answer: [only, det, vec]
+        hints:
+          - "$A$ is triangular. For $E_2$, find the kernel of $A - 2I$."
+        explanation: |
+          - **True:** $A$ is triangular with diagonal $2, 2, 2$.
+          - **False:** $A - 2I$ has rank $1$, so $\dim E_2 = 3 - 1 = 2$: $E_2 = \operatorname{span}[e_1, e_3]$.
+          - **False:** two independent eigenvectors in $\mathbf{R}^3$ are not a basis, so $A$ is defective.
+          - **True:** the product of the diagonal entries.
+          - **True:** $Ae_1 = 2e_1$.
+      - id: ck4-a-power
+        covers: [md.cholesky-diag, md.eigen]
+        kind: numeric
+        prompt: For $A = \begin{bmatrix} 1 & 2 \\ 2 & 1 \end{bmatrix}$, what is the entry $(A^5)_{12}$ (row $1$, column $2$)?
+        answer: 122
+        tolerance: 0.000001
+        hints:
+          - "Diagonalize: eigenvalues $3$ and $-1$, eigenvectors $(1, 1)$ and $(1, -1)$. Then $A^5 = PD^5P^{-1}$."
+        explanation: |
+          $A = PDP^\top$ with $P = \tfrac{1}{\sqrt2}\begin{bmatrix} 1 & 1 \\ 1 & -1 \end{bmatrix}$ and $D = \operatorname{diag}(3, -1)$. Then
+          $A^5 = \tfrac12\begin{bmatrix} 3^5 + (-1)^5 & 3^5 - (-1)^5 \\ 3^5 - (-1)^5 & 3^5 + (-1)^5 \end{bmatrix} = \begin{bmatrix} 121 & 122 \\ 122 & 121 \end{bmatrix}$.
+          $(-1)^5 = -1$ is the sign to watch: using $+1$ gives $121$.
+    retake_questions:
+      # ---- set B: same skills, fresh numbers
+      - id: ck4-b-svd
+        covers: [md.svd]
+        kind: numeric
+        prompt: What is the smallest singular value of $A = \begin{bmatrix} 1 & 1 \\ 2 & -2 \\ 1 & 1 \end{bmatrix}$? (Three decimals.)
+        answer: 2
+        tolerance: 0.001
+        hints:
+          - "The singular values are the square roots of the eigenvalues of $A^\\top A$."
+        explanation: |
+          $A^\top A = \begin{bmatrix} 6 & -2 \\ -2 & 6 \end{bmatrix}$, with eigenvalues $8$ and $4$ (trace $12$, determinant $32$). So $\sigma_1 = 2\sqrt2$ and $\sigma_2 = 2$.
+          Answering $4$ forgets the square root.
+      - id: ck4-b-det
+        covers: [md.det-trace]
+        kind: numeric
+        prompt: |
+          $A = \begin{bmatrix} 1 & 1 & 2 & 0 \\ 2 & 3 & 4 & 1 \\ 1 & 2 & 5 & 3 \\ 0 & 1 & 2 & 4 \end{bmatrix}$. What is $\det(2A^{-1})$?
+        answer: 3.2
+        tolerance: 0.000001
+        hints:
+          - "Find $\\det A$ by row operations that add multiples of rows (they don't change it). Then use $\\det(cB) = c^n\\det B$ and $\\det(A^{-1}) = 1/\\det A$."
+        explanation: |
+          Subtract $2 \times$ row 1 from row 2 and row 1 from row 3: $(0, 1, 0, 1)$ and $(0, 1, 3, 3)$. Subtract the new row 2 from rows 3 and 4: $(0, 0, 3, 2)$ and $(0, 0, 2, 3)$. Finally subtract
+          $\tfrac23$ of row 3 from row 4: $(0, 0, 0, \tfrac53)$. The diagonal is $1, 1, 3, \tfrac53$, so $\det A = 5$ and $\det(2A^{-1}) = 2^4/5 = 3.2$.
+      - id: ck4-b-approx
+        covers: [md.approx, md.svd, md.det-trace]
+        kind: multi
+        prompt: $A \in \mathbf{R}^{4 \times 4}$ has the singular values $5, 3, 2, 0$. Which statements are true? (Select all that apply.)
+        options:
+          - {id: rank, text: "$\\operatorname{rk}(A) = 3$."}
+          - {id: norm, text: "$\\|A\\|_2 = 5$."}
+          - {id: best, text: "$\\|A - B\\|_2 \\ge 2$ for every matrix $B$ of rank $2$."}
+          - {id: det, text: "$|\\det A| = 30$."}
+          - {id: inv, text: "$A$ is invertible."}
+        answer: [rank, norm, best]
+        hints:
+          - "Count the nonzero singular values. For the determinant: $|\\det A| = |\\det U|\\,\\det\\Sigma\\,|\\det V^\\top|$."
+        explanation: |
+          - **True:** three nonzero singular values.
+          - **True:** the spectral norm is $\sigma_1$.
+          - **True:** Eckart–Young: the best rank-2 approximation has error $\sigma_3 = 2$.
+          - **False:** $|\det A| = 5 \cdot 3 \cdot 2 \cdot 0 = 0$; $30$ leaves out the zero.
+          - **False:** $\det A = 0$.
+      - id: ck4-b-chol
+        covers: [md.cholesky-diag]
+        kind: numeric
+        prompt: |
+          Let $A = \begin{bmatrix} 9 & 3 & -3 \\ 3 & 5 & 1 \\ -3 & 1 & 6 \end{bmatrix} = LL^\top$ be the Cholesky factorization. What is the entry $l_{32}$ of $L$?
+        answer: 1
+        tolerance: 0.000001
+        hints:
+          - "First column: $l_{11} = \\sqrt{a_{11}}$, $l_{i1} = a_{i1}/l_{11}$. Then $l_{22} = \\sqrt{a_{22} - l_{21}^2}$ and $l_{32} = (a_{32} - l_{31}l_{21})/l_{22}$."
+        explanation: |
+          $l_{11} = 3$, $l_{21} = 1$, $l_{31} = -1$, $l_{22} = \sqrt{5 - 1} = 2$, so $l_{32} = (1 - (-1) \cdot 1)/2 = 1$. Then $l_{33} = \sqrt{6 - 1 - 1} = 2$.
+          Getting $0$ means $l_{31}l_{21}$ was added instead of subtracted.
+      - id: ck4-b-eig
+        covers: [md.eigen]
+        kind: multi
+        prompt: $A = \begin{bmatrix} 3 & 0 & 0 \\ 0 & 3 & 1 \\ 0 & 0 & 3 \end{bmatrix}$. Which statements are true? (Select all that apply.)
+        options:
+          - {id: only, text: "$3$ is the only eigenvalue of $A$."}
+          - {id: dim, text: "The eigenspace $E_3$ has dimension $3$."}
+          - {id: diag, text: "$A$ is diagonalizable."}
+          - {id: det, text: "$\\det A = 27$."}
+          - {id: vec, text: "$e_2$ is an eigenvector of $A$."}
+        answer: [only, det, vec]
+        hints:
+          - "$A$ is triangular. For $E_3$, find the kernel of $A - 3I$."
+        explanation: |
+          - **True:** $A$ is triangular with diagonal $3, 3, 3$.
+          - **False:** $A - 3I$ has rank $1$, so $\dim E_3 = 3 - 1 = 2$: $E_3 = \operatorname{span}[e_1, e_2]$.
+          - **False:** two independent eigenvectors in $\mathbf{R}^3$ are not a basis, so $A$ is defective.
+          - **True:** the product of the diagonal entries.
+          - **True:** $Ae_2 = 3e_2$.
+      - id: ck4-b-power
+        covers: [md.cholesky-diag, md.eigen]
+        kind: numeric
+        prompt: For $A = \begin{bmatrix} 2 & 1 \\ 1 & 2 \end{bmatrix}$, what is the entry $(A^4)_{12}$ (row $1$, column $2$)?
+        answer: 40
+        tolerance: 0.000001
+        hints:
+          - "Diagonalize: eigenvalues $3$ and $1$, eigenvectors $(1, 1)$ and $(1, -1)$. Then $A^4 = PD^4P^{-1}$."
+        explanation: |
+          $A = PDP^\top$ with $P = \tfrac{1}{\sqrt2}\begin{bmatrix} 1 & 1 \\ 1 & -1 \end{bmatrix}$ and $D = \operatorname{diag}(3, 1)$. Then
+          $A^4 = \tfrac12\begin{bmatrix} 3^4 + 1 & 3^4 - 1 \\ 3^4 - 1 & 3^4 + 1 \end{bmatrix} = \begin{bmatrix} 41 & 40 \\ 40 & 41 \end{bmatrix}$.
+          Raising the entries of $A$ to the 4th power instead gives $1$, a common slip.

@@ -284,3 +284,27 @@ cards:
     back: |
       $\begin{bmatrix} 1 & 1 \\ 0 & 1 \end{bmatrix}$ (invertible, defective); $\begin{bmatrix} 1 & 0 \\ 0 & 0 \end{bmatrix}$ (diagonal, singular). Exactly the symmetric matrices.
       Normal matrices such as the rotation by $90°$ need complex numbers.
+
+  - id: lab4.spread
+    topic: md.ch4-lab
+    kind: why
+    front: For centered data $X$ (one row per point), which unit direction $b$ keeps the most when you compress onto a line, and how much is lost when you keep $k$ directions?
+    back: |
+      The kept part is $\|Xb\|^2 \le \sigma_1^2$, with equality at $b = v_1$ (the spectral norm theorem). Keeping $v_1, \dots, v_k$ loses $\sigma_{k+1}^2 + \dots + \sigma_D^2$.
+      The covariance $C = \tfrac1N X^\top X$ has the same eigenvectors, with eigenvalues $\sigma_i^2/N$: the variances along them.
+
+  - id: lab4.cholesky
+    topic: md.ch4-lab
+    kind: why
+    front: How do you turn uncorrelated data into data with covariance $\Sigma$, and back?
+    back: |
+      If the $z_i$ have covariance $I$, then $y_i = \mu + Lz_i$ has covariance $LL^\top$; take $\Sigma = LL^\top$ (Cholesky). Back (whitening): with the data's covariance $C = LL^\top$,
+      solve $Lz_i = x_i - \bar x$ by forward substitution; the $z_i$ have covariance $L^{-1}CL^{-\top} = I$.
+
+  - id: lab4.completion
+    topic: md.ch4-lab
+    kind: why
+    front: How can a low-rank approximation predict missing ratings, and what goes wrong if the rank is too small or too large?
+    back: |
+      Fill the gaps with the average, then repeat: replace by $\hat A(k)$, put the known ratings back. Too small a $k$ can't fit the known ratings; too large a $k$ leaves some missing
+      entries undetermined, so the predictions can be far off.

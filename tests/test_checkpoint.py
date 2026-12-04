@@ -632,3 +632,262 @@ def test_compress2_widget(tmp_path):
             assert r == ["28", "0.8"], r
         finally:
             b.close()
+
+
+# ---------------------------------------------------------------- Chapter 4 lab and checkpoint
+
+CH4 = ["md.det-trace", "md.eigen", "md.cholesky-diag", "md.svd", "md.approx"]
+
+
+def test_chapter_4_shape():
+    lab, cp = B.topics["md.ch4-lab"], B.topics["md.ch4-checkpoint"]
+    assert lab.kind == "lab" and cp.kind == "checkpoint" and cp.delay_days == 3 and cp.retake_days == 2
+    ch4_lessons = sorted(t.id for t in B.topics.values() if t.chapter == 4 and t.kind == "lesson")
+    assert sorted(cp.requires) == ch4_lessons == sorted(CH4), "the checkpoint waits for every Chapter 4 lesson"
+    assert not any(r in ("md.ch4-lab", "md.ch4-checkpoint") for t in B.topics.values() for r in t.requires)
+    quiz = lesson("md.ch4-checkpoint").exit_quiz()
+    for qs in (quiz.questions, quiz.retake_questions):
+        assert len(qs) == 6 and set().union(*(q.covers for q in qs)) == set(CH4), "each set touches every lesson"
+    for a, b in zip(quiz.questions, quiz.retake_questions):
+        assert a.covers == b.covers and a.kind == b.kind, "the two sets are parallel, problem by problem"
+        assert a.id.startswith("ck4-a-") and b.id.startswith("ck4-b-") and a.id[6:] == b.id[6:]
+        if a.kind == "multi":
+            assert [o.id for o in a.options] == [o.id for o in b.options] and a.answer == b.answer
+    order = [q.covers[0] for q in quiz.questions]
+    assert order != sorted(order, key=CH4.index), "mixed, not in lesson order"
+
+
+def _row_reduce_det(M):
+    """Determinant by adding multiples of rows only (no swaps, no scaling), in exact fractions."""
+    A = [[Fraction(x) for x in row] for row in M]
+    n = len(A)
+    for j in range(n):
+        assert A[j][j] != 0, "no row swaps needed"
+        for i in range(j + 1, n):
+            f = A[i][j] / A[j][j]
+            A[i] = [a - f * b for a, b in zip(A[i], A[j])]
+    d = Fraction(1)
+    for j in range(n):
+        d *= A[j][j]
+    return d, [A[j][j] for j in range(n)]
+
+
+def test_ch4_checkpoint_answer_keys():
+    Q = qmap("md.ch4-checkpoint")
+    sv = lambda M: np.linalg.svd(np.asarray(M, float), compute_uv=False)
+    for qid, M, want in [("ck4-a-svd", [[1, 1], [1, -1], [1, 1]], [2, np.sqrt(2)]), ("ck4-b-svd", [[1, 1], [2, -2], [1, 1]], [2 * np.sqrt(2), 2])]:
+        assert np.allclose(sv(M), want) and np.isclose(sv(M)[-1], Q[qid].answer, atol=1e-4)
+    assert np.allclose(np.array([[1, 1], [1, -1], [1, 1]]).T @ np.array([[1, 1], [1, -1], [1, 1]]), [[3, 1], [1, 3]])
+    assert np.allclose(np.array([[1, 1], [2, -2], [1, 1]]).T @ np.array([[1, 1], [2, -2], [1, 1]]), [[6, -2], [-2, 6]])
+    for qid, M, c, diag in [("ck4-a-det", [[1, 2, 0, 1], [2, 5, 1, 2], [0, 1, 3, 1], [1, 2, 0, 3]], 3, [1, 1, 2, 2]),
+                            ("ck4-b-det", [[1, 1, 2, 0], [2, 3, 4, 1], [1, 2, 5, 3], [0, 1, 2, 4]], 2, [1, 1, 3, Fraction(5, 3)])]:
+        d, piv = _row_reduce_det(M)
+        assert piv == diag and np.isclose(float(d), np.linalg.det(M))
+        assert np.isclose(np.linalg.det(c * np.linalg.inv(M)), Q[qid].answer) and np.isclose(c ** 4 / float(d), Q[qid].answer)
+    for qid, s, k in [("ck4-a-approx", [6, 4, 1, 0], 1), ("ck4-b-approx", [5, 3, 2, 0], 2)]:
+        rng = np.random.default_rng(3)
+        U, _ = np.linalg.qr(rng.normal(size=(4, 4))); V, _ = np.linalg.qr(rng.normal(size=(4, 4)))
+        A = U @ np.diag(s) @ V.T
+        claims = {"rank": np.linalg.matrix_rank(A) == 3, "norm": np.isclose(np.linalg.norm(A, 2), s[0]),
+                  "best": np.isclose(np.linalg.norm(A - (U[:, :k] * s[:k]) @ V[:, :k].T, 2), s[k]) and all(
+                      np.linalg.norm(A - rng.normal(size=(4, k)) @ rng.normal(size=(k, 4)), 2) >= s[k] - 1e-9 for _ in range(200)),
+                  "det": np.isclose(abs(np.linalg.det(A)), np.prod(s[:3])), "inv": abs(np.linalg.det(A)) > 1e-9}
+        assert {c for c, ok in claims.items() if ok} == set(Q[qid].answer)
+    for qid, M, want in [("ck4-a-chol", [[4, -2, 2], [-2, 10, -7], [2, -7, 9]], [[2, 0, 0], [-1, 3, 0], [1, -2, 2]]),
+                         ("ck4-b-chol", [[9, 3, -3], [3, 5, 1], [-3, 1, 6]], [[3, 0, 0], [1, 2, 0], [-1, 1, 2]])]:
+        L = np.linalg.cholesky(M)
+        assert np.allclose(L, want) and np.isclose(L[2, 1], Q[qid].answer)
+        wrong = (M[2][1] + L[2, 0] * L[1, 0]) / L[1, 1]
+        assert np.isclose(wrong, {"ck4-a-chol": -8 / 3, "ck4-b-chol": 0}[qid])
+    for qid, M, lam, vec in [("ck4-a-eig", [[2, 1, 0], [0, 2, 0], [0, 0, 2]], 2, [1, 0, 0]), ("ck4-b-eig", [[3, 0, 0], [0, 3, 1], [0, 0, 3]], 3, [0, 1, 0])]:
+        M = np.array(M, float)
+        geo = 3 - np.linalg.matrix_rank(M - lam * np.eye(3))
+        claims = {"only": np.allclose(np.linalg.eigvals(M), lam), "dim": geo == 3, "diag": geo == 3,
+                  "det": np.isclose(np.linalg.det(M), lam ** 3), "vec": np.allclose(M @ vec, lam * np.array(vec))}
+        assert geo == 2 and {c for c, ok in claims.items() if ok} == set(Q[qid].answer)
+    for qid, M, n in [("ck4-a-power", [[1, 2], [2, 1]], 5), ("ck4-b-power", [[2, 1], [1, 2]], 4)]:
+        M = np.array(M, float)
+        w, P = np.linalg.eigh(M)
+        assert np.allclose(P @ np.diag(w ** n) @ P.T, np.linalg.matrix_power(M, n))
+        assert np.isclose(np.linalg.matrix_power(M, n)[0, 1], Q[qid].answer)
+    assert np.allclose(sorted(np.linalg.eigvalsh([[1, 2], [2, 1]])), [-1, 3]) and np.isclose(0.5 * (3 ** 5 - 1), 121)
+
+
+def _ch4_table():
+    F = np.array([[2, 0], [2, 1], [1, 0], [0, 2], [1, 2], [0, 1]], float)
+    G = np.array([[2, 0], [2, 1], [1, 2], [0, 2], [1, 1]], float)
+    R = F @ G.T
+    known = np.ones(R.shape, bool)
+    holes = [(0, 3), (2, 4), (3, 0), (4, 1), (5, 2)]
+    for h in holes:
+        known[h] = False
+    return R, known, holes
+
+
+def _impute(R, known, k, iters=3000, start=None):
+    X = np.where(known, R, R[known].mean() if start is None else start)
+    for _ in range(iters):
+        U, s, Vt = np.linalg.svd(X)
+        X = np.where(known, R, (U[:, :k] * s[:k]) @ Vt[:k])
+    return X
+
+
+def test_ch4_lab_answer_keys():
+    from studyengine.content import iter_questions
+    Q = {qq.id: qq for qq in iter_questions(lesson("md.ch4-lab"))}
+    # Part 1: spread
+    P = np.array([[-3, -1], [-1, -1], [1, 0], [3, 2.]])
+    S = P.T @ P
+    assert np.allclose(S, [[20, 10], [10, 6]]) and np.isclose(np.trace(S), 26) and np.isclose(np.linalg.det(S), 20)
+    s2 = np.linalg.svd(P, compute_uv=False) ** 2
+    assert np.allclose(s2, [13 + np.sqrt(149), 13 - np.sqrt(149)]) and np.isclose(s2[0], 25.21, atol=0.005) and np.isclose(s2[1], 0.79, atol=0.005)
+    v1 = np.linalg.svd(P)[2][0]
+    assert np.isclose(abs(np.degrees(np.arctan(v1[1] / v1[0]))), 27.5, atol=0.05)
+    assert np.isclose(np.degrees(np.arctan((s2[0] - 20) / 10)), 27.5, atol=0.05)
+    rng = np.random.default_rng(16)
+    bs = rng.normal(size=(500, 2)); bs /= np.linalg.norm(bs, axis=1, keepdims=True)
+    assert np.all(np.linalg.norm(P @ bs.T, axis=0) ** 2 <= s2[0] + 1e-9), "no unit vector keeps more than sigma_1^2"
+    assert Q["lab4-pre"].answer == "v1"
+    X4 = np.array([[3, 1], [1, 3], [-1, -3], [-3, -1.]])
+    assert np.allclose(X4.mean(0), 0) and np.allclose(X4.T @ X4, [[20, 12], [12, 20]])
+    assert np.isclose(np.linalg.eigvalsh(X4.T @ X4)[0], Q["lab4-lost"].answer) and np.allclose(np.linalg.eigvalsh(X4.T @ X4 / 4), [2, 8])
+    for _ in range(5):                                         # k directions lose the remaining sigma^2; covariance eigenvalues sigma^2 / N
+        X = rng.normal(size=(30, 4)); X -= X.mean(0)
+        U, sv, Vt = np.linalg.svd(X, full_matrices=False)
+        for k in range(5):
+            Vk = Vt[:k].T
+            assert np.isclose(np.sum((X - X @ Vk @ Vk.T) ** 2), np.sum(sv[k:] ** 2))
+        C = X.T @ X / 30
+        assert np.allclose(np.sort(np.linalg.eigvalsh(C))[::-1], sv ** 2 / 30) and np.isclose(np.trace(C), np.sum(sv ** 2) / 30)
+    # Part 2: Cholesky
+    L = np.linalg.cholesky([[4, 2], [2, 2]])
+    assert np.allclose(L, [[2, 0], [1, 1]]) and np.allclose(L @ [1, -1], [2, 0]) and np.allclose(np.linalg.solve(L, [2, 0]), [1, -1])
+    so = {"right": [[4, 2], [2, 2]], "ltl": [[5, 1], [1, 1]], "squares": [[4, 0], [1, 1]], "l": [[2, 1], [1, 1]]}
+    assert [k for k, v in so.items() if np.allclose(v, L @ L.T)] == [Q["lab4-widget-sigma"].answer] and np.allclose(L.T @ L, so["ltl"])
+    Lw = np.linalg.cholesky([[9, 6], [6, 5]])
+    assert np.allclose(Lw, [[3, 0], [2, 1]]) and np.allclose(np.linalg.solve(Lw, [3, 4]), [1, 2]) and Q["lab4-whiten"].answer == 2
+    for _ in range(5):                                         # covariance of L z is L C_z L^T; whitening gives I; any LQ works
+        Z = rng.normal(size=(40, 2)); Z -= Z.mean(0)
+        Cz = Z.T @ Z / 40
+        Lr = np.tril(rng.normal(size=(2, 2))); Y = Z @ Lr.T
+        assert np.allclose(Y.T @ Y / 40, Lr @ Cz @ Lr.T)
+        Lc = np.linalg.cholesky(Y.T @ Y / 40); W = np.linalg.solve(Lc, Y.T).T
+        assert np.allclose(W.T @ W / 40, np.eye(2))
+        Qo, _ = np.linalg.qr(rng.normal(size=(2, 2)))
+        assert np.allclose((Lc @ Qo) @ (Lc @ Qo).T, Lc @ Lc.T)
+    # Part 3: completion
+    R, known, holes = _ch4_table()
+    assert np.linalg.matrix_rank(R) == 2 and known.sum() == 25 and np.isclose(R[known].mean(), 2.6)
+    assert [R[h] for h in holes] == [0, 1, 0, 4, 2]
+    shown = {1: [2.77, 0.93, 2.76, 4.44, 1.15], 2: [0, 1, 0, 4, 2], 3: [2.10, 1, 0, 4, 2]}
+    for k, want in shown.items():
+        X = _impute(R, known, k)
+        assert np.allclose([X[h] for h in holes], want, atol=0.005), k
+        if k > 1:
+            U, s, Vt = np.linalg.svd(X)
+            assert np.allclose(((U[:, :k] * s[:k]) @ Vt[:k])[known], R[known]), "k = 2, 3 fit the known ratings exactly"
+    starts = [_impute(R, known, 3, start=rng.uniform(-5, 10, R.shape))[0, 3] for _ in range(3)]
+    assert max(starts) - min(starts) > 1, "with k = 3 the first hidden value is not pinned down"
+    def known_entries(p):
+        return ((p[:12].reshape(6, 2)) @ (p[12:].reshape(5, 2)).T)[known]
+    p0 = np.r_[np.array([[2, 0], [2, 1], [1, 0], [0, 2], [1, 2], [0, 1.]]).ravel(), np.array([[2, 0], [2, 1], [1, 2], [0, 2], [1, 1.]]).ravel()]
+    J = np.array([(known_entries(p0 + 1e-6 * e) - known_entries(p0 - 1e-6 * e)) / 2e-6 for e in np.eye(22)]).T
+    assert np.linalg.matrix_rank(J, 1e-8) == 2 * (6 + 5 - 2), "the known ratings pin down the rank-2 table (locally)"
+    assert np.allclose(np.array([[2, 4], [3, 6]]) @ [2, -1], 0)
+    assert np.linalg.matrix_rank([[2, 4, 6], [1, Q["lab4-rank1"].answer, 3]]) == 1 and np.linalg.matrix_rank([[2, 4, 6], [1, 2.5, 3]]) == 2
+    assert set(Q["lab4-rank-choice"].answer) == {"two", "one", "three"}
+    # exit quiz
+    assert np.allclose(np.linalg.eigvalsh([[5, 2], [2, 2]]), [1, 6]) and Q["lab4-exit-lost"].answer == 1
+    assert Q["lab4-exit-spread"].answer == "right"
+    Le = np.linalg.cholesky([[1, 2], [2, 13]])
+    assert np.allclose(Le, [[1, 0], [2, 3]]) and np.isclose((Le @ [1, 1])[1], Q["lab4-exit-color"].answer)
+    assert np.linalg.matrix_rank([[3, 6], [1, Q["lab4-exit-rank1"].answer]]) == 1
+    assert set(Q["lab4-exit-facts"].answer) == {"eig", "whiten", "trace"}
+
+
+MISTAKES4 = {
+    "covariance without centering": ("    Xc = X - X.mean(axis=0)\n    return Xc.T @ Xc / X.shape[0]", "    return X.T @ X / X.shape[0]"),
+    "covariance with N - 1": ("    return Xc.T @ Xc / X.shape[0]", "    return Xc.T @ Xc / (X.shape[0] - 1)"),
+    "directions not re-sorted": ("    order = np.argsort(lam)[::-1]", "    order = np.arange(len(lam))"),
+    "directions as rows": ("    return lam[order], V[:, order]", "    return lam[order], V[:, order].T"),
+    "compress keeps the wrong directions": ("    Vk = V[:, :k]", "    Vk = V[:, V.shape[1] - k:]"),
+    "compress forgets the mean": ("    return mu + (X - mu) @ Vk @ Vk.T", "    return X @ Vk @ Vk.T"),
+    "error is the kept part": ("    return float(np.sum((X - compress(X, k)) ** 2))", "    return float(np.sum((compress(X, k) - X.mean(axis=0)) ** 2))"),
+    "whiten with the transpose": ("    return np.linalg.solve(L, (X - X.mean(axis=0)).T).T", "    return np.linalg.solve(L.T, (X - X.mean(axis=0)).T).T"),
+    "whiten by standard deviations": ("    return np.linalg.solve(L, (X - X.mean(axis=0)).T).T",
+                                      "    return (X - X.mean(axis=0)) / np.sqrt(np.diag(covariance(X)))"),
+    "whiten with a symmetric square root": ("    L = np.linalg.cholesky(covariance(X))\n    return np.linalg.solve(L, (X - X.mean(axis=0)).T).T",
+                                            "    w, P = np.linalg.eigh(covariance(X))\n    return (X - X.mean(axis=0)) @ P @ np.diag(w ** -0.5) @ P.T"),
+    "color with L^T": ("    return np.asarray(mean, dtype=float) + np.asarray(Z, dtype=float) @ L.T", "    return np.asarray(mean, dtype=float) + np.asarray(Z, dtype=float) @ L"),
+    "color forgets the mean": ("    return np.asarray(mean, dtype=float) + np.asarray(Z, dtype=float) @ L.T", "    return np.asarray(Z, dtype=float) @ L.T"),
+    "completion starts from zeros": ("    X = np.where(known, R, R[known].mean())", "    X = np.where(known, R, 0.0)"),
+    "completion starts from the given values": ("    X = np.where(known, R, R[known].mean())", "    X = R.copy()"),
+    "completion forgets the known entries": ("        Y = np.where(known, R, (U[:, :k] * s[:k]) @ Vt[:k])", "        Y = (U[:, :k] * s[:k]) @ Vt[:k]"),
+    "completion runs one round": ("        if change <= tol:\n            break", "        break"),
+    "completion keeps k + 1 layers": ("        Y = np.where(known, R, (U[:, :k] * s[:k]) @ Vt[:k])", "        Y = np.where(known, R, (U[:, :k + 1] * s[:k + 1]) @ Vt[:k + 1])"),
+}
+
+
+@pytest.mark.parametrize("label", MISTAKES4)
+def test_md06_rejects_mistake(tmp_path, label):
+    ref = (EXDIR / "md06-data" / "solution_reference.py").read_text()
+    old, new = MISTAKES4[label]
+    assert ref.count(old) == 1, label
+    (tmp_path / "solution.py").write_text(ref.replace(old, new))
+    with np.errstate(all="ignore"):
+        assert not ex.run(B.exercises["md06-data"], tmp_path).all_passed, f"tests accepted a wrong solution ({label})"
+
+
+def test_md06_reference_starter_and_example(tmp_path):
+    d, e = EXDIR / "md06-data", B.exercises["md06-data"]
+    for name, ok in [("solution_reference.py", True), ("starter.py", False)]:
+        w = tmp_path / name
+        w.mkdir()
+        (w / "solution.py").write_text((d / name).read_text())
+        r = ex.run(e, w)
+        assert r.all_passed == ok and (ok or r.passed == 0)
+    w = tmp_path / "ex"
+    w.mkdir()
+    (w / "solution.py").write_text((d / "solution_reference.py").read_text())
+    (w / "example.py").write_text(yaml.safe_load((d / "exercise.yaml").read_text())["playground"])
+    out = subprocess.run([sys.executable, "example.py"], cwd=w, capture_output=True, text=True, check=True).stdout
+    for s in ["variances along v1, v2: [6.3016 0.1984]", "best direction (deg): 27.5", "error with k = 1: 0.7934",
+              "[[4.05 1.97]\n [1.97 1.93]]", "covariance after whitening:\n [[1. 0.]\n [0. 1.]]",
+              "k = 1 predictions: [2.77, 0.93, 2.76, 4.44, 1.15]", "k = 2 predictions: [0.0, 1.0, 0.0, 4.0, 2.0]",
+              "k = 3 predictions: [2.1, 1.0, 0.0, 4.0, 2.0]"]:
+        assert s in out, (s, out)
+
+
+@pytest.mark.skipif(CHROME is None, reason="needs Chrome")
+def test_chol2_widget(tmp_path):
+    out = build(REPO, tmp_path / "dist", [MML])
+    with StaticServer(out) as srv:
+        b = Browser(srv.url + "/t")
+        try:
+            def mount(params):
+                return b.js(f"""(async () => {{ const w = await import('/static/widgets.js'); document.body.innerHTML = '';
+                    const d = document.createElement('div'); document.body.append(d);
+                    w.mountWidget(d, 'chol2', {json.dumps(params)}); const r = d.querySelector('.readout');
+                    return {{ ...r.dataset, text: r.textContent }}; }})()""")
+            num = lambda t: np.array([float(x.replace("−", "-")) for x in t.split(",")])
+            for l11, l21, l22 in [(1, 0, 1), (2, 1, 1), (0.5, -1.2, 0.6), (1.5, 0.7, 0.3)]:
+                L = np.array([[l11, 0], [l21, l22]])
+                S = L @ L.T
+                r = mount({"l11": l11, "l21": l21, "l22": l22, "showz": True})
+                assert np.allclose(num(r["sigma"]), [S[0, 0], S[0, 1], S[1, 1]], atol=0.006)
+                assert np.allclose(num(r["cov"]), num(r["sigma"]), atol=0.011), "the 40 points have covariance L L^T"
+                w, V = np.linalg.eigh(S)
+                assert np.allclose(num(r["eig"]), w[::-1], atol=0.006)
+                if w[1] - w[0] > 1e-9:                             # tied eigenvalues: every direction is a principal direction
+                    v1 = V[:, 1] * np.sign(V[0, 1] or 1)
+                    assert np.isclose(float(r["angle"].replace("−", "-")), np.degrees(np.arctan2(v1[1], v1[0])), atol=0.01)
+                else:
+                    assert "same in every direction" in r["text"]
+            r = mount({"l11": 2, "l21": 1, "l22": 1, "showz": False})
+            assert r["sigma"] == "4,2,2" and r["eig"] == "5.24,0.76" and r["angle"] == "31.72" and r["showz"] == "false"
+            r = b.js("""(() => { const s = document.querySelector('[data-s=l21]'); s.value = '-1'; s.dispatchEvent(new Event('input'));
+                const c = document.querySelector('[data-s=showz]'); c.checked = true; c.dispatchEvent(new Event('change'));
+                const r = document.querySelector('.readout'); return [r.dataset.sigma, r.dataset.showz]; })()""")
+            assert r == ["4,−2,2", "true"], r
+        finally:
+            b.close()
