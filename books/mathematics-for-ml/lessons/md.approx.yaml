@@ -1,0 +1,427 @@
+topic: md.approx
+title: Low-rank matrix approximation
+minutes: 75
+objectives:
+  - "Write any matrix as a sum of rank-1 matrices $\\sigma_i u_i v_i^\\top$, and truncate the sum to a rank-$k$ approximation $\\hat A(k)$."
+  - "Define the spectral norm $\\|A\\|_2$ and show that it equals $\\sigma_1$."
+  - "State the Eckart–Young theorem: $\\hat A(k)$ is the best rank-$k$ approximation, with error $\\sigma_{k+1}$, and explain why."
+  - "Place a matrix in the family tree of Chapter 4: which decompositions and properties apply to it."
+
+steps:
+  # ------------------------------------------------------------------ 1. guess first
+  - id: pre
+    type: prequestion
+    title: Before we start, a guess
+    question:
+      id: ap-pre-storage
+      kind: mcq
+      prompt: |
+        A grayscale image is a $100 \times 80$ matrix $A$ ($8000$ numbers). You replace it by $\sigma_1u_1v_1^\top + \dots + \sigma_5u_5v_5^\top$, the first five terms of its SVD.
+        How many numbers do you need to store?
+      options:
+        - {id: right, text: "$905$"}
+        - {id: full, text: "$8000$"}
+        - {id: five, text: "$500$"}
+        - {id: times, text: "$40\\,000$"}
+      answer: right
+      hints:
+        - "Each term needs one number $\\sigma_i$, one vector $u_i \\in \\mathbf{R}^{100}$ and one vector $v_i \\in \\mathbf{R}^{80}$."
+      explanation: |
+        Each term is stored as $\sigma_i$, $u_i$ and $v_i$: $1 + 100 + 80 = 181$ numbers, so five terms need $5 \cdot 181 = 905$, about $11\%$ of the image.
+        You never store the $100 \times 80$ matrices $u_iv_i^\top$ themselves; that would be $5 \cdot 8000 = 40\,000$ numbers. This lesson shows that these five terms are
+        the **best** possible approximation of rank $5$, and how far off it is.
+
+  # ------------------------------------------------------------------ 2. sum of rank-1 matrices
+  - id: sum
+    type: read
+    title: A matrix is a sum of rank-1 matrices
+    pages: [129, 131]
+    notes:
+      - "$A = U\\Sigma V^\\top = \\sum_{i=1}^{r} \\sigma_i u_i v_i^\\top$, where $r = \\operatorname{rk}(A)$ and each $u_iv_i^\\top$ has rank $1$."
+      - "Truncating after $k$ terms gives the rank-$k$ approximation $\\hat A(k) = \\sum_{i=1}^{k} \\sigma_i u_i v_i^\\top$ (the truncated SVD), stored in $k(m + n + 1)$ numbers."
+    body: |
+      **Column times row.** A product of matrices can be written as a sum of "column times row" products: if $B$ has columns $b_1, \dots, b_p$ and $C$ has rows $c_1^\top, \dots, c_p^\top$, then
+      $$BC = b_1c_1^\top + b_2c_2^\top + \dots + b_pc_p^\top .$$
+      (Check one entry: $(BC)_{jl} = \sum_i B_{ji}C_{il}$, and $B_{ji}C_{il}$ is exactly the $(j, l)$ entry of $b_ic_i^\top$.)
+
+      Apply this to $A = (U\Sigma)V^\top$. Since $\Sigma$ is diagonal, the $i$-th column of $U\Sigma$ is $\sigma_iu_i$ (or zero, beyond the diagonal), and the $i$-th row of $V^\top$ is $v_i^\top$.
+      Terms with $\sigma_i = 0$ disappear, so for $A$ of rank $r$:
+
+      $$A = \sum_{i=1}^{r} \sigma_i\, u_i v_i^\top .$$
+
+      Each **outer product** $u_iv_i^\top$ is an $m \times n$ matrix of rank $1$: every column is a multiple of $u_i$. So the SVD splits $A$ into $r$ simple layers, ordered by
+      importance $\sigma_1 \ge \sigma_2 \ge \dots$, each weighted by its singular value.
+
+      **Truncating.** Stopping after $k < r$ terms gives the **rank-$k$ approximation**
+
+      $$\hat A(k) = \sum_{i=1}^{k} \sigma_i\, u_i v_i^\top , \qquad \operatorname{rk}\hat A(k) = k .$$
+
+      This is also called the **truncated SVD**. To store it, keep $\sigma_i$, $u_i$ and $v_i$ for $i \le k$: $k(m + n + 1)$ numbers instead of $mn$.
+      The book's example is a $1432 \times 1910$ photo: $2\,735\,120$ numbers, while the rank-$5$ approximation needs $5 \cdot (1432 + 1910 + 1) = 16\,715$, about $0.6\%$, and
+      already shows the shapes clearly.
+
+  - id: sum-worked
+    type: worked_example
+    title: "Worked example: the two layers of a 2 × 2 matrix"
+    problem: |
+      In the previous lesson, $A = \begin{bmatrix} 3 & 0 \\ 4 & 5 \end{bmatrix}$ had $\sigma_1 = 3\sqrt5$, $\sigma_2 = \sqrt5$, $u_1 = \tfrac{1}{\sqrt{10}}(1, 3)$, $u_2 = \tfrac{1}{\sqrt{10}}(3, -1)$,
+      $v_1 = \tfrac{1}{\sqrt2}(1, 1)$, $v_2 = \tfrac{1}{\sqrt2}(1, -1)$. Write $A$ as a sum of rank-1 matrices and find $\hat A(1)$.
+    lines:
+      - text: "$\\sigma_1u_1v_1^\\top = 3\\sqrt5 \\cdot \\tfrac{1}{\\sqrt{20}}\\begin{bmatrix} 1 & 1 \\\\ 3 & 3 \\end{bmatrix} = \\tfrac32\\begin{bmatrix} 1 & 1 \\\\ 3 & 3 \\end{bmatrix} = \\begin{bmatrix} 1.5 & 1.5 \\\\ 4.5 & 4.5 \\end{bmatrix}$."
+        why: "$\\tfrac{1}{\\sqrt{10}} \\cdot \\tfrac{1}{\\sqrt2} = \\tfrac{1}{\\sqrt{20}}$, and $\\tfrac{3\\sqrt5}{\\sqrt{20}} = \\tfrac{3\\sqrt5}{2\\sqrt5}$. Why are both columns the same?"
+      - text: "$\\sigma_2u_2v_2^\\top = \\sqrt5 \\cdot \\tfrac{1}{\\sqrt{20}}\\begin{bmatrix} 3 & -3 \\\\ -1 & 1 \\end{bmatrix} = \\begin{bmatrix} 1.5 & -1.5 \\\\ -0.5 & 0.5 \\end{bmatrix}$."
+      - text: "Their sum is $\\begin{bmatrix} 3 & 0 \\\\ 4 & 5 \\end{bmatrix} = A$, as promised."
+      - text: "$\\hat A(1) = \\begin{bmatrix} 1.5 & 1.5 \\\\ 4.5 & 4.5 \\end{bmatrix}$, a rank-1 matrix. What it misses is the second layer, $A - \\hat A(1) = \\sigma_2u_2v_2^\\top$. ∎"
+        why: The error is a rank-1 matrix with a single nonzero singular value. Which one?
+
+  - id: storage-q
+    type: question
+    title: How much do you save?
+    question:
+      id: ap-storage
+      kind: numeric
+      prompt: An image is a $1000 \times 800$ matrix. How many numbers does its rank-$20$ approximation $\hat A(20)$ need, stored as singular values and singular vectors?
+      answer: 36020
+      tolerance: 0.5
+      hints:
+        - "$k(m + n + 1)$."
+      explanation: |
+        $20 \cdot (1000 + 800 + 1) = 36\,020$ numbers, about $4.5\%$ of the $800\,000$ pixels. Storing $\hat A(20)$ as a full matrix would save nothing: it is still $1000 \times 800$.
+
+  # ------------------------------------------------------------------ 3. widget
+  - id: lowrank-widget
+    type: widget
+    title: An image, layer by layer
+    widget: lowrank
+    params: {k: 1, mode: approx}
+    task: |
+      The picture is a $32 \times 32$ matrix with entries between $0$ (black) and $1$ (white). Move the slider to add rank-1 layers one at a time; the bars below are the singular values,
+      filled for the layers you keep. Switch the view to see the $k$-th layer $\sigma_ku_kv_k^\top$ alone, or the error $A - \hat A(k)$ (gray is $0$).
+      Which shapes come first? Increase $k$ until the error is exactly zero.
+    question:
+      id: ap-widget-rank
+      kind: numeric
+      prompt: For which smallest $k$ is $\hat A(k) = A$ exactly? (That is the rank of the image.)
+      answer: 13
+      tolerance: 0
+      hints:
+        - "Watch the error readout: $\\|A - \\hat A(k)\\|_2 = \\sigma_{k+1}$. When does it become $0$?"
+      explanation: |
+        $\sigma_{14} = 0$, so the error vanishes at $k = 13$: the image has rank $13$, and $\hat A(13) = A$. The house, made of rectangles, needs only a few layers (a matrix that is one
+        constant on a rectangle and $0$ elsewhere has rank $1$); the round sun and the slanted roof need many more. Note that $\sigma_1 \approx 21.6$ is far bigger than $\sigma_2 \approx 3.76$: most of the
+        picture is one layer, the light sky above the dark ground.
+
+  # ------------------------------------------------------------------ 4. spectral norm
+  - id: norm
+    type: read
+    title: The spectral norm
+    pages: [131, 131]
+    notes:
+      - "$\\|A\\|_2 = \\max_{x \\ne 0} \\|Ax\\|_2 / \\|x\\|_2$: the largest factor by which $A$ stretches a vector."
+      - "Theorem: $\\|A\\|_2 = \\sigma_1$, reached at $x = v_1$."
+    body: |
+      To say how good an approximation is, we need to measure the size of the error matrix $A - \hat A(k)$. Vector norms measure vectors; the **spectral norm** measures a matrix by what it
+      does to vectors:
+
+      > **Definition (spectral norm).** For $A \in \mathbf{R}^{m \times n}$,
+      > $$\|A\|_2 = \max_{x \ne 0} \frac{\|Ax\|_2}{\|x\|_2} .$$
+
+      It is the largest factor by which $A$ can stretch a vector. Since $\|A(cx)\|_2 / \|cx\|_2 = \|Ax\|_2 / \|x\|_2$, it is enough to look at unit vectors:
+      $\|A\|_2 = \max_{\|x\|_2 = 1}\|Ax\|_2$. In the picture of the previous lesson, that is the longest semi-axis of the ellipse $A$ makes from the unit circle:
+
+      > **Theorem.** $\|A\|_2 = \sigma_1$, the largest singular value of $A$.
+
+      You prove it below. Two consequences: directly from the definition, $\|Ax\|_2 \le \|A\|_2\,\|x\|_2$ for every $x$, an inequality we use for Eckart–Young.
+      And the spectral norm is **not** the largest entry: $\begin{bmatrix} 1 & 1 \\ 1 & 1 \end{bmatrix}$ has entries $1$ but maps $(1, 1)/\sqrt2$ to $(2, 2)/\sqrt2$, of length $2$.
+
+  - id: norm-q
+    type: question
+    title: The norm of a rank-1 matrix
+    question:
+      id: ap-norm-rank1
+      kind: numeric
+      prompt: |
+        What is $\|A\|_2$ for the rank-1 matrix $A = xy^\top$ with $x = (1, 2, 2)$ and $y = (3, 4)$?
+      answer: 15
+      tolerance: 0.000001
+      hints:
+        - "Write $A = \\|x\\|\\|y\\| \\cdot \\tfrac{x}{\\|x\\|}\\tfrac{y^\\top}{\\|y\\|}$. That's an SVD with one term."
+      explanation: |
+        $\|x\| = 3$ and $\|y\| = 5$, so $A = 15\, u_1v_1^\top$ with unit vectors $u_1 = x/3$, $v_1 = y/5$: one singular value, $\sigma_1 = 15 = \|A\|_2$.
+        Directly: $Az = x(y^\top z)$, and $|y^\top z| \le \|y\|\|z\|$ (Cauchy–Schwarz), so $\|Az\| \le \|x\|\|y\|\|z\|$, with equality for $z = y$.
+
+  - id: norm-proof
+    type: question
+    title: "Prove it yourself: the spectral norm is σ₁"
+    question:
+      id: ap-norm-proof
+      kind: proof
+      prompt: |
+        Let $A \in \mathbf{R}^{m \times n}$ have the SVD $A = U\Sigma V^\top$, with right-singular vectors $v_1, \dots, v_n$ and singular values $\sigma_1 \ge \sigma_2 \ge \dots$
+        (put $\sigma_i = 0$ for $i > \min(m, n)$). Prove that $\|A\|_2 = \sigma_1$.
+      rubric:
+        - "Expands a unit vector $x = \\sum_i c_iv_i$ in the orthonormal basis, with $\\sum_i c_i^2 = 1$."
+        - "Uses $Av_i = \\sigma_iu_i$ and the orthonormality of the $u_i$ to get $\\|Ax\\|^2 = \\sum_i \\sigma_i^2c_i^2$."
+        - "Bounds this by $\\sigma_1^2\\sum_i c_i^2 = \\sigma_1^2$, and shows the bound is reached at $x = v_1$."
+      model_answer: |
+        Let $\|x\|_2 = 1$. The $v_i$ are an orthonormal basis of $\mathbf{R}^n$, so $x = \sum_i c_iv_i$ with $\sum_i c_i^2 = \|x\|^2 = 1$. Then
+
+        $$Ax = \sum_i c_i\,Av_i = \sum_i c_i\sigma_i\,u_i ,$$
+
+        and since the $u_i$ (with $\sigma_i > 0$) are orthonormal, $\|Ax\|^2 = \sum_i \sigma_i^2c_i^2 \le \sigma_1^2\sum_i c_i^2 = \sigma_1^2$. So $\|Ax\| \le \sigma_1$ for every unit vector.
+        For $x = v_1$, $\|Av_1\| = \|\sigma_1u_1\| = \sigma_1$, so the maximum is reached: $\|A\|_2 = \sigma_1$. ∎
+      hints:
+        - "Expand $x$ in the basis $v_1, \\dots, v_n$, and use Pythagoras for the orthonormal $u_i$."
+      explanation: |
+        The same computation shows more: $\|Ax\|$ is as large as possible along $v_1$, and on the span of $v_1, \dots, v_{k+1}$ every $x$ satisfies $\|Ax\| \ge \sigma_{k+1}\|x\|$ (there, $c_i = 0$ for $i > k + 1$). The Eckart–Young proof needs exactly that.
+
+  # ------------------------------------------------------------------ 5. Eckart-Young
+  - id: eckart
+    type: read
+    title: The Eckart–Young theorem
+    pages: [131, 132]
+    notes:
+      - "Eckart–Young: among all matrices $B$ of rank $k$, $\\hat A(k)$ minimizes $\\|A - B\\|_2$, and $\\|A - \\hat A(k)\\|_2 = \\sigma_{k+1}$."
+      - "Error: $A - \\hat A(k) = \\sum_{i > k}\\sigma_iu_iv_i^\\top$ has largest singular value $\\sigma_{k+1}$. Optimality: a dimension argument with $\\ker B$ and $\\operatorname{span}(v_1, \\dots, v_{k+1})$."
+    body: |
+      > **Theorem (Eckart–Young).** Let $A \in \mathbf{R}^{m \times n}$ have rank $r$ and let $k < r$. Then
+      > $$\|A - \hat A(k)\|_2 = \sigma_{k+1},$$
+      > and every $B \in \mathbf{R}^{m \times n}$ with $\operatorname{rk}(B) \le k$ satisfies
+      > $$\|A - B\|_2 \ge \sigma_{k+1} .$$
+
+      So the truncated SVD is the **best** rank-$k$ approximation in the spectral norm, and its error is exactly the first singular value you threw away.
+
+      **The error.** $A - \hat A(k) = \sum_{i=k+1}^{r} \sigma_iu_iv_i^\top$. That is already an SVD (same orthonormal vectors), with singular values $\sigma_{k+1} \ge \dots \ge \sigma_r$.
+      By the theorem on the spectral norm, its norm is the largest of them, $\sigma_{k+1}$.
+
+      **Nothing does better.** That needs an argument about all other rank-$k$ matrices $B$; you complete it in the next step. The idea: $B$ has a big kernel, of dimension at least $n - k$,
+      where $A - B$ acts like $A$. But $A$ stretches every vector of the $(k + 1)$-dimensional space $\operatorname{span}(v_1, \dots, v_{k+1})$ by at least $\sigma_{k+1}$. Two subspaces of
+      $\mathbf{R}^n$ with dimensions adding up to more than $n$ must share a nonzero vector, and on that vector $A - B$ stretches by at least $\sigma_{k+1}$.
+
+      Low-rank approximation is a form of **lossy compression**, and it shows up across machine learning: compressing images, removing noise (noise spreads over many small
+      singular values, while the signal sits in a few large ones), and dimensionality reduction with principal component analysis in Chapter 10.
+
+  - id: eckart-faded
+    type: faded_example
+    title: "Your turn, with scaffolding: why nothing beats the truncated SVD"
+    problem: |
+      Let $B \in \mathbf{R}^{m \times n}$ have $\operatorname{rk}(B) \le k$. Show that $\|A - B\|_2 \ge \sigma_{k+1}$.
+    lines:
+      - text: "By rank–nullity, $\\dim\\ker B = n - \\operatorname{rk}B \\ge n - k$."
+      - text: "Let $W = \\operatorname{span}(v_1, \\dots, v_{k+1})$, of dimension $k + 1$. For $x = \\sum_{i \\le k+1} c_iv_i \\in W$: $\\|Ax\\|^2 = \\sum_{i \\le k+1}\\sigma_i^2c_i^2 \\ge \\sigma_{k+1}^2\\|x\\|^2$."
+      - text: "Next, we need a nonzero $x$ in both $\\ker B$ and $W$."
+        question:
+          id: ap-faded-dim
+          kind: mcq
+          prompt: Why does such an $x$ exist?
+          options:
+            - {id: right, text: "$(n - k) + (k + 1) > n$, and two subspaces of $\\mathbf{R}^n$ whose dimensions add up to more than $n$ intersect in more than $\\{0\\}$."}
+            - {id: orth, text: "$\\ker B$ is orthogonal to $W$."}
+            - {id: same, text: "$\\ker B = \\ker A$, and $W \\subseteq \\ker A$."}
+            - {id: always, text: "Any two subspaces of $\\mathbf{R}^n$ share a nonzero vector."}
+          answer: right
+          hints:
+            - "Put a basis of $\\ker B$ and a basis of $W$ together. How many vectors is that, and can they be independent in $\\mathbf{R}^n$?"
+          explanation: |
+            Together the two bases have at least $(n - k) + (k + 1) = n + 1$ vectors in $\mathbf{R}^n$, so they are dependent: some combination $\sum a_jb_j + \sum c_iv_i = 0$ has a nonzero coefficient.
+            Then $x = \sum c_iv_i = -\sum a_jb_j$ lies in both spaces, and $x \ne 0$ (otherwise both bases would have to be dependent on their own).
+            - Orthogonal subspaces meet only in $0$, the opposite of what we need, and nothing makes them orthogonal.
+            - $B$ is an arbitrary matrix; its kernel has nothing to do with $\ker A$, and $W$ is not in $\ker A$ ($Av_1 = \sigma_1 u_1 \ne 0$).
+            - Two lines through $0$ in $\mathbf{R}^3$ usually meet only at $0$; the dimension count is what matters.
+      - text: "For that $x$: $Bx = 0$, so $\\|(A - B)x\\| = \\|Ax\\| \\ge \\sigma_{k+1}\\|x\\|$. Dividing by $\\|x\\| > 0$, $\\|A - B\\|_2 \\ge \\sigma_{k+1}$. ∎"
+        why: Which definition gives the last step?
+
+  - id: eckart-q
+    type: question
+    title: How large is the error?
+    question:
+      id: ap-error
+      kind: mcq
+      prompt: $A$ has the singular values $10, 6, 3, 1$. What is the smallest possible $\|A - B\|_2$ over all matrices $B$ of rank $2$?
+      options:
+        - {id: right, text: "$3$"}
+        - {id: last, text: "$1$"}
+        - {id: sum, text: "$4$"}
+        - {id: kept, text: "$6$"}
+      answer: right
+      hints:
+        - "Eckart–Young: the best rank-$2$ approximation is $\\hat A(2)$, and its error is the first singular value you drop."
+      explanation: |
+        The best $B$ is $\hat A(2) = 10\,u_1v_1^\top + 6\,u_2v_2^\top$, and $\|A - \hat A(2)\|_2 = \sigma_3 = 3$.
+        - $1$ is $\sigma_4$; the spectral norm of the leftover sees the **largest** remaining singular value.
+        - $3 + 1$ adds the leftovers, but the spectral norm of $3u_3v_3^\top + 1u_4v_4^\top$ is $3$ (its own SVD).
+        - $6 = \sigma_2$ would be the error of $\hat A(1)$.
+
+  # ------------------------------------------------------------------ 6. ratings
+  - id: ratings
+    type: read
+    title: Back to the movie ratings
+    pages: [132, 133]
+    notes:
+      - "$\\hat A(1)$ captures the strongest taste only; $\\hat A(2)$ is close to the data, with error $\\sigma_3$."
+      - "A small $\\sigma_3$ means the data shows essentially two tastes: the space of movie types and viewer types is two-dimensional."
+    body: |
+      In the previous lesson, the ratings matrix (rows: Space 1, Space 2, Drama 1, Drama 2; columns: viewers P, Q, R)
+
+      $$A = \begin{bmatrix} 5 & 4 & 0 \\ 4 & 5 & 1 \\ 0 & 1 & 4 \\ 0 & 0 & 5 \end{bmatrix}$$
+
+      had singular values $\sigma_1 \approx 9.14$ ("space"), $\sigma_2 \approx 6.34$ ("drama") and $\sigma_3 \approx 1.09$. Its approximations, rounded to two decimals:
+
+      $$\hat A(1) \approx \begin{bmatrix} 4.21 & 4.35 & 1.35 \\ 4.37 & 4.51 & 1.40 \\ 1.07 & 1.10 & 0.34 \\ 0.74 & 0.76 & 0.24 \end{bmatrix},$$
+
+      $$\hat A(2) \approx \begin{bmatrix} 4.52 & 4.48 & -0.06 \\ 4.45 & 4.55 & 1.06 \\ 0.25 & 0.75 & 4.03 \\ -0.31 & 0.31 & 4.96 \end{bmatrix}.$$
+
+      - $\hat A(1)$ gets P's and Q's space ratings roughly right, but completely misses R, the drama fan: it predicts R rates Drama 2 at $0.24$ instead of $5$. One layer only knows one taste.
+      - $\hat A(2)$ adds the drama layer and is close to $A$ everywhere: $\|A - \hat A(2)\|_2 = \sigma_3 \approx 1.09$, against $\|A\|_2 = \sigma_1 \approx 9.14$.
+      - Since $\sigma_3$ is small, the third layer adds little: the data shows two tastes, space and drama. Movies and viewers are both well described by two coordinates.
+
+  - id: ratings-q
+    type: question
+    title: Reading the approximations
+    question:
+      id: ap-ratings
+      kind: mcq
+      prompt: |
+        $\hat A(1)$ predicts that viewer R rates Drama 2 at about $0.24$, but R gave it $5$. Why does the rank-1 approximation get this so wrong?
+      options:
+        - {id: right, text: "R's taste is the drama pattern, which is the second layer $\\sigma_2u_2v_2^\\top$, and $\\hat A(1)$ drops it."}
+        - {id: noise, text: "The rating $5$ is noise, and $\\hat A(1)$ removed it."}
+        - {id: small, text: "$\\sigma_1$ is too small to reach $5$."}
+        - {id: rank, text: "A rank-1 matrix cannot have entries larger than $1$."}
+      answer: right
+      hints:
+        - "In the previous lesson, which singular vectors described viewer R?"
+      explanation: |
+        $v_1$ is the "space fan" (mostly P and Q), so $\hat A(1) = \sigma_1u_1v_1^\top$ rates every movie as a space fan would, scaled by how much each viewer resembles one. R barely does.
+        R is described by $v_2$, the drama fan, and that layer only enters at $k = 2$, where the prediction becomes $4.96$.
+        - The $5$ is part of a consistent pattern (Drama 1 and Drama 2 are both rated highly by R), the opposite of noise.
+        - $\hat A(1)$ does have entries above $4$, in the space block.
+        - A rank-1 matrix $\sigma_1u_1v_1^\top$ can have arbitrarily large entries.
+
+  # ------------------------------------------------------------------ 7. phylogeny
+  - id: phylogeny
+    type: read
+    title: The family tree of matrices
+    pages: [133, 135]
+    notes:
+      - "All real matrices have an SVD. Square matrices have a determinant and a trace; invertible ones ($\\det \\ne 0$) have an inverse; non-defective ones have an eigendecomposition."
+      - "Inside the non-defective branch: normal ($A^\\top A = AA^\\top$) ⊃ symmetric (real eigenvalues, orthonormal eigenvectors) ⊃ positive definite (eigenvalues $> 0$, Cholesky) and diagonal ⊃ identity. Orthogonal matrices are normal and invertible."
+    body: |
+      Chapter 4 met many kinds of matrices. The book collects them in a "phylogeny", a family tree in which each kind is a special case of the one above it, and the tools that work for it:
+
+      - **All real $m \times n$ matrices:** the **SVD** always exists (so does the pseudo-inverse $A^+ = V\Sigma^+U^\top$, where $\Sigma^+$ is $n \times m$ with $1/\sigma_i$ for the nonzero $\sigma_i$; $x = A^+b$ is the shortest least-squares solution of $Ax = b$).
+        - **Square, $n \times n$:** determinant and trace are defined. Two independent questions:
+          - **Invertible?** Yes exactly when $\det A \ne 0$ (**regular** matrices); otherwise **singular**.
+          - **Diagonalizable?** If there is a basis of eigenvectors, $A$ is **non-defective** and $A = PDP^{-1}$; otherwise it is **defective**, like $\begin{bmatrix} 1 & 1 \\ 0 & 1 \end{bmatrix}$.
+            - **Normal:** $A^\top A = AA^\top$.
+              - **Orthogonal:** $A^\top A = AA^\top = I$, so $A^{-1} = A^\top$. Always invertible. Rotations are orthogonal.
+              - **Symmetric:** $A = A^\top$. Real eigenvalues and an orthonormal basis of eigenvectors (spectral theorem).
+                - **Positive definite:** $x^\top Ax > 0$ for $x \ne 0$. Eigenvalues $> 0$, so invertible; a unique **Cholesky** factorization $A = LL^\top$.
+                - **Diagonal:** closed under addition and multiplication. Special case: the **identity** $I$.
+
+      **The two questions really are independent.** $\begin{bmatrix} 1 & 1 \\ 0 & 1 \end{bmatrix}$ is invertible ($\det = 1$) but defective. $\begin{bmatrix} 1 & 0 \\ 0 & 0 \end{bmatrix}$ is
+      diagonal, so diagonalizable, but singular.
+
+      **One caution about the tree.** Normal matrices are diagonalizable over the **complex** numbers, not always over the real numbers. The rotation by $90°$,
+      $\begin{bmatrix} 0 & -1 \\ 1 & 0 \end{bmatrix}$, is orthogonal, hence normal, but has eigenvalues $\pm i$ and no real eigenvector (the book makes the same point about rotations).
+      Over the real numbers, the matrices that can be diagonalized with an orthogonal $P$ are exactly the symmetric ones.
+
+  - id: phylogeny-q
+    type: question
+    title: Placing matrices in the tree
+    question:
+      id: ap-tree
+      kind: multi
+      prompt: Which statements are true? (Select all that apply.)
+      options:
+        - {id: orth-inv, text: "Every orthogonal matrix is invertible."}
+        - {id: inv-diag, text: "Every invertible matrix is diagonalizable."}
+        - {id: pd-chol, text: "Every positive definite matrix has a Cholesky factorization."}
+        - {id: sym-inv, text: "Every symmetric matrix is invertible."}
+        - {id: diag-sym, text: "Every diagonal matrix is symmetric."}
+      answer: [orth-inv, pd-chol, diag-sym]
+      hints:
+        - "Test each claim on $\\begin{bmatrix} 1 & 1 \\\\ 0 & 1 \\end{bmatrix}$ and on $\\begin{bmatrix} 1 & 0 \\\\ 0 & 0 \\end{bmatrix}$."
+      explanation: |
+        - **True:** $A^{-1} = A^\top$.
+        - **False:** $\begin{bmatrix} 1 & 1 \\ 0 & 1 \end{bmatrix}$ is invertible but defective.
+        - **True:** that's the Cholesky theorem.
+        - **False:** $\begin{bmatrix} 1 & 0 \\ 0 & 0 \end{bmatrix}$ is symmetric with $\det = 0$.
+        - **True:** a diagonal matrix equals its transpose.
+
+  # ------------------------------------------------------------------ 8. code
+  - id: code
+    type: code
+    title: "Code it: low-rank approximation"
+    exercise: md05-approx
+    intro: |
+      Truncate the SVD, measure the error with the spectral norm (computed by power iteration, without the SVD), choose the rank for a given accuracy, and sort matrices into the family tree.
+
+  # ------------------------------------------------------------------ 9. exit quiz
+  - id: exit
+    type: exit_quiz
+    title: Exit quiz
+    questions:
+      - id: ap-exit-error
+        kind: numeric
+        prompt: For $A = \operatorname{diag}(7, 4, 1)$, what is $\|A - \hat A(1)\|_2$?
+        answer: 4
+        tolerance: 0.000001
+        hints:
+          - "The singular values of a diagonal matrix with nonnegative entries are its diagonal entries."
+        explanation: $\hat A(1) = \operatorname{diag}(7, 0, 0)$, so $A - \hat A(1) = \operatorname{diag}(0, 4, 1)$, whose spectral norm is $\sigma_2 = 4$.
+      - id: ap-exit-storage
+        kind: numeric
+        prompt: How many numbers does the rank-$3$ approximation of a $50 \times 40$ matrix need, stored as singular values and vectors?
+        answer: 273
+        tolerance: 0.5
+        hints:
+          - "$k(m + n + 1)$."
+        explanation: $3 \cdot (50 + 40 + 1) = 273$, against $2000$ entries.
+      - id: ap-exit-norm
+        kind: mcq
+        prompt: What is the spectral norm of $\begin{bmatrix} 2 & 0 \\ 0 & -5 \end{bmatrix}$?
+        options:
+          - {id: right, text: "$5$"}
+          - {id: first, text: "$2$"}
+          - {id: neg, text: "$-5$"}
+          - {id: frob, text: "$\\sqrt{29}$"}
+        answer: right
+        hints:
+          - "Which unit vector is stretched most?"
+        explanation: |
+          $e_2 \mapsto (0, -5)$ has length $5$, and no unit vector is stretched more: $\sigma_1 = 5$. A norm is never negative, and $\sqrt{4 + 25}$ adds up both stretches, which no single vector gets.
+      - id: ap-exit-tree
+        kind: mcq
+        prompt: Which matrix is invertible but has no real eigendecomposition?
+        options:
+          - {id: right, text: "$\\begin{bmatrix} 0 & -1 \\\\ 1 & 0 \\end{bmatrix}$"}
+          - {id: proj, text: "$\\begin{bmatrix} 1 & 0 \\\\ 0 & 0 \\end{bmatrix}$"}
+          - {id: sym, text: "$\\begin{bmatrix} 2 & 1 \\\\ 1 & 2 \\end{bmatrix}$"}
+          - {id: nil, text: "$\\begin{bmatrix} 0 & 1 \\\\ 0 & 0 \\end{bmatrix}$"}
+        answer: right
+        hints:
+          - "Check $\\det$ for invertibility, then look for real eigenvectors."
+        explanation: |
+          The rotation by $90°$ has $\det = 1$ but eigenvalues $\pm i$: no real eigenvectors.
+          - $\operatorname{diag}(1, 0)$ is diagonalizable but singular.
+          - $\begin{bmatrix} 2 & 1 \\ 1 & 2 \end{bmatrix}$ is symmetric, invertible ($\det = 3$) and diagonalizable.
+          - $\begin{bmatrix} 0 & 1 \\ 0 & 0 \end{bmatrix}$ is neither invertible nor diagonalizable.
+      - id: ap-exit-facts
+        kind: multi
+        prompt: Let $A$ have rank $r$ and $k < r$. Which statements are true? (Select all that apply.)
+        options:
+          - {id: rank, text: "$\\hat A(k)$ has rank $k$."}
+          - {id: best, text: "No matrix of rank $k$ is closer to $A$ in the spectral norm than $\\hat A(k)$."}
+          - {id: entry, text: "$\\|A\\|_2$ is the largest absolute entry of $A$."}
+          - {id: orth-normal, text: "Every orthogonal matrix is normal."}
+          - {id: normal-sym, text: "Every normal matrix is symmetric."}
+        answer: [rank, best, orth-normal]
+        hints:
+          - "Remember $\\begin{bmatrix} 1 & 1 \\\\ 1 & 1 \\end{bmatrix}$, and the rotation by $90°$."
+        explanation: |
+          - **True:** it is a sum of $k$ rank-1 terms with orthonormal $u_i$ and $v_i$.
+          - **True:** that is Eckart–Young.
+          - **False:** $\begin{bmatrix} 1 & 1 \\ 1 & 1 \end{bmatrix}$ has largest entry $1$ but $\|A\|_2 = 2$.
+          - **True:** $A^\top A = AA^\top = I$.
+          - **False:** the rotation by $90°$ is normal (orthogonal) but not symmetric.

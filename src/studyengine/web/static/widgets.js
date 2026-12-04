@@ -1499,7 +1499,100 @@ function svd2(container, params) {
   draw();
 }
 
-const WIDGETS = { svd2, eigdecomp2, eig2, det2, compress2, rot2, segment, "convexity-tester": convexityTester, hull, cone, hyperplane, relint, "norm-ball": normBall, ellipsoid, polyhedron, psd2, columns, rowops, span2, linmap2, inner2, fninner, proj2 };
+// ---------------------------------------------------------------- lowrank: an image as a sum of rank-1 layers sigma_i u_i v_i^T
+function lowrankImage() {                         // 32 x 32 grayscale picture, 0 = black, 1 = white (rank 13)
+  const N = 32, A = [];
+  for (let i = 0; i < N; i++) {
+    const row = [];
+    for (let j = 0; j < N; j++) {
+      let v = i < 22 ? 0.85 : 0.35;                                         // sky, ground
+      if ((i - 6) ** 2 + (j - 24) ** 2 <= 16) v = 1.0;                       // sun
+      if (i >= 8 && i <= 13 && Math.abs(j - 11.5) <= i - 7.5) v = 0.5;       // roof
+      if (i >= 14 && i < 24 && j >= 6 && j <= 17) v = 0.15;                  // house
+      if (i >= 18 && i < 24 && j >= 10 && j <= 12) v = 0.6;                  // door
+      if (i >= 16 && i <= 18 && j >= 14 && j <= 16) v = 0.95;                // window
+      row.push(v);
+    }
+    A.push(row);
+  }
+  return A;
+}
+
+function jacobiSVD(A) {                           // one-sided Jacobi: rotate column pairs of A until they are orthogonal
+  const m = A.length, n = A[0].length, W = A.map((r) => r.slice());
+  const V = Array.from({ length: n }, (_, i) => Array.from({ length: n }, (_, j) => (i === j ? 1 : 0)));
+  for (let sweep = 0; sweep < 60; sweep++) {
+    let off = 0;
+    for (let p = 0; p < n - 1; p++) for (let q = p + 1; q < n; q++) {
+      let a = 0, b = 0, g = 0;
+      for (let i = 0; i < m; i++) { a += W[i][p] ** 2; b += W[i][q] ** 2; g += W[i][p] * W[i][q]; }
+      if (Math.abs(g) <= 1e-15 * Math.sqrt(a * b) || g === 0) continue;
+      off = Math.max(off, Math.abs(g) / Math.sqrt(a * b));
+      const z = (b - a) / (2 * g), t = (z >= 0 ? 1 : -1) / (Math.abs(z) + Math.sqrt(1 + z * z)), c = 1 / Math.sqrt(1 + t * t), s = c * t;
+      for (let i = 0; i < m; i++) { const x = W[i][p], y = W[i][q]; W[i][p] = c * x - s * y; W[i][q] = s * x + c * y; }
+      for (let i = 0; i < n; i++) { const x = V[i][p], y = V[i][q]; V[i][p] = c * x - s * y; V[i][q] = s * x + c * y; }
+    }
+    if (off < 1e-14) break;
+  }
+  const sig = Array.from({ length: n }, (_, j) => Math.sqrt(W.reduce((acc, r) => acc + r[j] ** 2, 0)));
+  const order = sig.map((_, j) => j).sort((x, y) => sig[y] - sig[x]);
+  const s = order.map((j) => sig[j]), top = s[0] || 1;
+  return { s: s.map((v) => (v > 1e-9 * top ? v : 0)),
+           us: order.map((j) => W.map((r) => r[j])),        // sigma_j u_j (unnormalized columns)
+           vs: order.map((j) => V.map((r) => r[j])) };       // v_j
+}
+
+function lowrank(container, params) {
+  const A = lowrankImage(), N = A.length, { s, us, vs } = jacobiSVD(A);
+  let k = params.k ?? 1, mode = params.mode || "approx";
+  const KMAX = 16, CELL = 9, X0 = (SIZE - N * CELL) / 2, Y0 = 4;
+  const svg = el("svg", { viewBox: `0 0 ${SIZE} ${SIZE}`, role: "img", "aria-label": "A 32 by 32 grayscale image rebuilt from its first k singular-value layers, with a bar chart of the singular values" });
+  container.appendChild(svg);
+  const cells = [];
+  for (let i = 0; i < N; i++) { const row = []; for (let j = 0; j < N; j++) row.push(el("rect", { x: X0 + j * CELL, y: Y0 + i * CELL, width: CELL, height: CELL, "shape-rendering": "crispEdges" }, svg)); cells.push(row); }
+  el("rect", { x: X0, y: Y0, width: N * CELL, height: N * CELL, fill: "none", stroke: "var(--graphite)", "stroke-width": 1 }, svg);
+  const BX = 40, BW = (SIZE - 2 * BX) / KMAX, BY = 425, BH = 100, bars = [];
+  for (let i = 0; i < KMAX; i++) {
+    const h = (s[i] / s[0]) * BH;
+    bars.push(el("rect", { x: BX + i * BW + 2, y: BY - Math.max(h, 0.5), width: BW - 4, height: Math.max(h, 0.5), "stroke-width": 1.5 }, svg));
+  }
+  el("line", { x1: BX, y1: BY, x2: SIZE - BX, y2: BY, stroke: "var(--graphite)" }, svg);
+  const cap = el("text", { x: BX, y: BY - BH - 6, class: "lbl", fill: "var(--graphite)" }, svg); cap.textContent = "singular values σ₁, …, σ₁₆";
+  const ctl = controls(container);
+  ctl.innerHTML = `<label>k = <output></output><input type="range" min="0" max="${KMAX}" step="1"></label>
+    <div style="display:flex;gap:.4rem;flex-wrap:wrap"><button type="button" class="btn secondary" data-mode="approx">Â(k)</button>
+    <button type="button" class="btn secondary" data-mode="layer">layer σₖuₖvₖᵀ</button><button type="button" class="btn secondary" data-mode="error">error A − Â(k)</button></div>`;
+  const rng = ctl.querySelector("input"); rng.value = k;
+  const ro = readout(container);
+  const f = (v, d = 2) => { const r = Math.round(v * 10 ** d) / 10 ** d; return String(Math.abs(r) < 0.5 * 10 ** -d ? 0 : r).replace("-", "−"); };
+  const approx = (kk) => A.map((_, i) => A[0].map((_, j) => { let t = 0; for (let l = 0; l < kk; l++) t += us[l][i] * vs[l][j]; return t; }));
+  const gray = (v) => { const g = Math.round(255 * Math.max(0, Math.min(1, v))); return `rgb(${g},${g},${g})`; };
+  const draw = () => {
+    const Ak = approx(k);
+    for (let i = 0; i < N; i++) for (let j = 0; j < N; j++) {
+      const v = mode === "approx" ? Ak[i][j] : mode === "layer" ? (k ? 0.5 + us[k - 1][i] * vs[k - 1][j] : 0.5) : 0.5 + A[i][j] - Ak[i][j];
+      cells[i][j].setAttribute("fill", gray(v));
+    }
+    bars.forEach((b, i) => { b.setAttribute("fill", i < k ? "var(--e2)" : "none"); b.setAttribute("stroke", i === k ? "var(--outside)" : i < k ? "var(--e2)" : "var(--graphite)"); });
+    ctl.querySelector("output").textContent = String(k);
+    ctl.querySelectorAll("button").forEach((b) => { const on = b.dataset.mode === mode; b.setAttribute("aria-pressed", String(on)); b.className = on ? "btn" : "btn secondary"; });
+    const err = k < s.length ? s[k] : 0, store = k * (N + N + 1);
+    const sub = (x) => String(x).replace(/\d/g, (d) => "₀₁₂₃₄₅₆₇₈₉"[d]), K = sub(k), K1 = sub(k + 1);
+    const view = { approx: `Showing Â(${k}).`, layer: k ? `Showing the layer σ${K}u${K}v${K}ᵀ alone (gray is 0).` : "k = 0: no layer.", error: `Showing the error A − Â(${k}) (gray is 0).` }[mode];
+    ro.textContent = `k = ${k}: storing k(m + n + 1) = ${store} numbers instead of mn = ${N * N} (${Math.round((100 * store) / (N * N))}%). `
+      + (err > 0 ? `Error ‖A − Â(k)‖₂ = σ${K1} = ${err.toFixed(2)}, that is ${((100 * err) / s[0]).toFixed(1)}% of ‖A‖₂ = σ₁ = ${s[0].toFixed(2)}. `
+                 : `σ${K1} = 0: Â(${k}) = A exactly, error 0. `) + view;
+    ro.dataset.k = String(k); ro.dataset.mode = mode; ro.dataset.err = f(err, 4); ro.dataset.store = String(store);
+    ro.dataset.sigma = s.slice(0, KMAX).map((v) => f(v, 4)).join(",");
+    ro.dataset.image = A.map((r) => r.map((v) => f(v, 2)).join(",")).join(";");
+    ro.dataset.recon = Ak.map((r) => r.map((v) => f(v, 4)).join(",")).join(";");
+  };
+  rng.addEventListener("input", () => { k = +rng.value; draw(); });
+  ctl.querySelectorAll("button").forEach((b) => b.addEventListener("click", () => { mode = b.dataset.mode; draw(); }));
+  draw();
+}
+
+const WIDGETS = { lowrank, svd2, eigdecomp2, eig2, det2, compress2, rot2, segment, "convexity-tester": convexityTester, hull, cone, hyperplane, relint, "norm-ball": normBall, ellipsoid, polyhedron, psd2, columns, rowops, span2, linmap2, inner2, fninner, proj2 };
 
 export function mountWidget(container, name, params = {}) {
   const fn = WIDGETS[name];

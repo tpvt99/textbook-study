@@ -240,3 +240,47 @@ cards:
     back: |
       $u_1$ is a stereotypical movie (a pattern of ratings over movies), $v_1$ a stereotypical viewer (a mix of viewers), and $\sigma_1$ the strength of that pattern:
       $Av_1 = \sigma_1u_1$. Small trailing singular values mean the data is close to low rank.
+
+  - id: ap.rank-one-sum
+    topic: md.approx
+    kind: recall
+    front: Write $A$ (rank $r$) as a sum of rank-1 matrices using its SVD. What is the rank-$k$ approximation $\hat A(k)$, and how many numbers does it take to store?
+    back: |
+      $A = \sum_{i=1}^{r}\sigma_iu_iv_i^\top$ (column-times-row expansion of $(U\Sigma)V^\top$). $\hat A(k) = \sum_{i=1}^{k}\sigma_iu_iv_i^\top$ has rank $k$ and needs $k(m + n + 1)$ numbers instead of $mn$.
+
+  - id: ap.spectral-norm
+    topic: md.approx
+    kind: recall
+    front: Define the spectral norm $\|A\|_2$. What does it equal?
+    back: |
+      $\|A\|_2 = \max_{x \ne 0}\|Ax\|_2/\|x\|_2$, the largest stretch factor of $A$. It equals $\sigma_1$, reached at $x = v_1$. It is not the largest entry: $\left\|\begin{bmatrix} 1 & 1 \\ 1 & 1 \end{bmatrix}\right\|_2 = 2$.
+
+  - id: ap.spectral-proof
+    topic: md.approx
+    kind: proof
+    front: Prove $\|A\|_2 = \sigma_1$.
+    back: |
+      For a unit vector $x = \sum c_iv_i$ ($\sum c_i^2 = 1$): $Ax = \sum c_i\sigma_iu_i$, so $\|Ax\|^2 = \sum\sigma_i^2c_i^2 \le \sigma_1^2$. Equality at $x = v_1$.
+
+  - id: ap.eckart-young
+    topic: md.approx
+    kind: recall
+    front: State the Eckart–Young theorem.
+    back: |
+      For $k < \operatorname{rk}A$: $\|A - \hat A(k)\|_2 = \sigma_{k+1}$, and $\|A - B\|_2 \ge \sigma_{k+1}$ for every $B$ of rank $\le k$. The truncated SVD is the best rank-$k$ approximation in the spectral norm.
+
+  - id: ap.eckart-why
+    topic: md.approx
+    kind: proof
+    front: Why can no matrix $B$ of rank $\le k$ satisfy $\|A - B\|_2 < \sigma_{k+1}$?
+    back: |
+      $\dim\ker B \ge n - k$ and $W = \operatorname{span}(v_1, \dots, v_{k+1})$ has dimension $k + 1$; $(n - k) + (k + 1) > n$, so some $x \ne 0$ lies in both.
+      Then $\|(A - B)x\| = \|Ax\| \ge \sigma_{k+1}\|x\|$.
+
+  - id: ap.phylogeny
+    topic: md.approx
+    kind: why
+    front: Give a matrix that is invertible but not diagonalizable, and one that is diagonalizable but not invertible. Which kind of matrix can always be diagonalized with an orthogonal $P$ over the reals?
+    back: |
+      $\begin{bmatrix} 1 & 1 \\ 0 & 1 \end{bmatrix}$ (invertible, defective); $\begin{bmatrix} 1 & 0 \\ 0 & 0 \end{bmatrix}$ (diagonal, singular). Exactly the symmetric matrices.
+      Normal matrices such as the rotation by $90°$ need complex numbers.

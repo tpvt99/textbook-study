@@ -1,0 +1,23 @@
+topic: md.approx
+title: Low-rank matrix approximation
+playground: |
+  import numpy as np
+  from solution import rank_k_approx, spectral_norm, smallest_rank, classify
+
+  A = np.array([[3.0, 0.0], [4.0, 5.0]])
+  print("A(1):\n", np.round(rank_k_approx(A, 1), 4))                       # [[1.5 1.5] [4.5 4.5]]
+  print("||A - A(1)||_2 =", round(spectral_norm(A - rank_k_approx(A, 1)), 4))   # sqrt(5) = 2.2361
+  print("||xy^T||_2 =", round(spectral_norm(np.outer([1, 2, 2], [3, 4])), 4))   # 15.0
+  R = np.array([[5, 4, 0], [4, 5, 1], [0, 1, 4], [0, 0, 5]], dtype=float)
+  print("ratings A(2):\n", np.round(rank_k_approx(R, 2), 2))
+  print("error of A(2):", round(spectral_norm(R - rank_k_approx(R, 2)), 4))      # sigma_3 = 1.092
+  print("rank for 15% error:", smallest_rank(R, 0.15))                          # 2
+
+  # denoising: a rank-2 signal plus small noise
+  rng = np.random.default_rng(0)
+  S = rng.normal(size=(40, 2)) @ rng.normal(size=(2, 30))
+  N = S + 0.1 * rng.normal(size=S.shape)
+  print("noisy error:", round(spectral_norm(N - S), 3), " after rank-2 truncation:", round(spectral_norm(rank_k_approx(N, 2) - S), 3))
+
+  for M in ([[0, -1], [1, 0]], [[2, 1], [1, 2]], [[1, 1], [0, 1]], [[1, 0], [0, 0]], np.eye(2), [[1, 2, 3]]):
+      print(np.asarray(M).tolist(), sorted(classify(M)))

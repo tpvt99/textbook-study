@@ -2064,3 +2064,186 @@ def test_svd2_widget(tmp_path):
             assert r == ["0", "0.5,0", "Ae₁ (0.50, 0.00)"], r
         finally:
             b.close()
+
+
+# ---------------------------------------------------------------- md.approx
+
+def _lowrank_image():
+    A = np.zeros((32, 32))
+    for i in range(32):
+        for j in range(32):
+            v = 0.85 if i < 22 else 0.35
+            if (i - 6) ** 2 + (j - 24) ** 2 <= 16: v = 1.0
+            if 8 <= i <= 13 and abs(j - 11.5) <= i - 7.5: v = 0.5
+            if 14 <= i < 24 and 6 <= j <= 17: v = 0.15
+            if 18 <= i < 24 and 10 <= j <= 12: v = 0.6
+            if 16 <= i <= 18 and 14 <= j <= 16: v = 0.95
+            A[i, j] = v
+    return A
+
+
+def _trunc(A, k):
+    U, s, Vt = np.linalg.svd(np.asarray(A, float))
+    return (U[:, :k] * s[:k]) @ Vt[:k]
+
+
+def test_ap_answer_keys():
+    rng = np.random.default_rng(15)
+    n2 = lambda M: np.linalg.norm(np.asarray(M, float), 2)
+    # prequestion and storage
+    po = {"right": 5 * (100 + 80 + 1), "full": 8000, "five": 500, "times": 40000}
+    assert [k for k, v in po.items() if v == 905] == [q("ap-pre-storage").answer]
+    assert 20 * (1000 + 800 + 1) == q("ap-storage").answer and 1432 * 1910 == 2735120 and 5 * (1432 + 1910 + 1) == 16715
+    assert 16715 / 2735120 < 0.0062
+    # column-times-row expansion and the worked example
+    B, C = rng.normal(size=(4, 3)), rng.normal(size=(3, 5))
+    assert np.allclose(B @ C, sum(np.outer(B[:, i], C[i]) for i in range(3)))
+    A = np.array([[3, 0], [4, 5]], float)
+    u1, u2 = np.array([1, 3]) / 10 ** .5, np.array([3, -1]) / 10 ** .5
+    v1, v2 = np.array([1, 1]) / 2 ** .5, np.array([1, -1]) / 2 ** .5
+    L1, L2 = 45 ** .5 * np.outer(u1, v1), 5 ** .5 * np.outer(u2, v2)
+    assert np.allclose(L1, [[1.5, 1.5], [4.5, 4.5]]) and np.allclose(L2, [[1.5, -1.5], [-0.5, 0.5]]) and np.allclose(L1 + L2, A)
+    assert np.allclose(_trunc(A, 1), L1) and np.isclose(n2(A - L1), 5 ** .5)
+    # widget image
+    I = _lowrank_image()
+    s = np.linalg.svd(I, compute_uv=False)
+    assert np.linalg.matrix_rank(I) == q("ap-widget-rank").answer == 13 and s[13] < 1e-10 * s[0] and s[12] > 1e-3
+    assert np.allclose(_trunc(I, 13), I) and not np.allclose(_trunc(I, 12), I)
+    assert np.isclose(s[0], 21.56, atol=0.005) and np.isclose(s[1], 3.76, atol=0.005)
+    # spectral norm
+    assert np.isclose(n2(np.outer([1, 2, 2], [3, 4])), q("ap-norm-rank1").answer) and np.isclose(n2([[1, 1], [1, 1]]), 2)
+    for _ in range(5):
+        M = rng.normal(size=(4, 3)); x = rng.normal(size=3)
+        assert np.linalg.norm(M @ x) <= n2(M) * np.linalg.norm(x) + 1e-12
+        U, sv, Vt = np.linalg.svd(M)
+        W = Vt[:2].T @ rng.normal(size=2)                                  # span(v1, v2): stretched by at least sigma_2
+        assert np.linalg.norm(M @ W) >= sv[1] * np.linalg.norm(W) - 1e-12
+    # Eckart-Young
+    for _ in range(4):
+        m, n = rng.integers(3, 7, size=2); M = rng.normal(size=(m, n)); sv = np.linalg.svd(M, compute_uv=False)
+        for k in range(1, min(m, n)):
+            assert np.isclose(n2(M - _trunc(M, k)), sv[k])
+            for _ in range(20):
+                Bk = rng.normal(size=(m, k)) @ rng.normal(size=(k, n))
+                assert n2(M - Bk) >= sv[k] - 1e-9
+                St = np.vstack([np.linalg.svd(Bk)[2][k:], np.linalg.svd(M)[2][: k + 1]])   # basis of ker B, then v_1..v_{k+1}
+                assert np.linalg.matrix_rank(Bk) == k and len(St) == n + 1 and np.linalg.matrix_rank(St) < len(St)   # dependent: they intersect
+    assert q("ap-faded-dim").answer == "right"
+    D = np.diag([10., 6, 3, 1])
+    eo = {"right": 3, "last": 1, "sum": 4, "kept": 6}
+    assert [k for k, v in eo.items() if np.isclose(v, n2(D - _trunc(D, 2)))] == [q("ap-error").answer]
+    assert np.isclose(n2(np.diag([0, 0, 3., 1])), 3)
+    # ratings
+    R = np.array([[5, 4, 0], [4, 5, 1], [0, 1, 4], [0, 0, 5]], float)
+    R1 = np.array([[4.21, 4.35, 1.35], [4.37, 4.51, 1.40], [1.07, 1.10, 0.34], [0.74, 0.76, 0.24]])
+    R2 = np.array([[4.52, 4.48, -0.06], [4.45, 4.55, 1.06], [0.25, 0.75, 4.03], [-0.31, 0.31, 4.96]])
+    assert np.allclose(_trunc(R, 1), R1, atol=0.006) and np.allclose(_trunc(R, 2), R2, atol=0.006)
+    assert np.isclose(n2(R - _trunc(R, 2)), 1.09, atol=0.005) and np.isclose(n2(R), 9.14, atol=0.005)
+    assert q("ap-ratings").answer == "right"
+    # phylogeny
+    J, P = np.array([[1, 1], [0, 1.]]), np.array([[1, 0], [0, 0.]])
+    rot = np.array([[0, -1], [1, 0.]])
+    assert np.linalg.det(J) == 1 and np.linalg.matrix_rank(J - np.eye(2)) == 1                  # one eigenvector only: defective
+    assert np.linalg.det(P) == 0
+    assert np.allclose(rot.T @ rot, np.eye(2)) and np.allclose(rot.T @ rot, rot @ rot.T) and np.allclose(np.sort_complex(np.linalg.eigvals(rot)), [-1j, 1j])
+    assert set(q("ap-tree").answer) == {"orth-inv", "pd-chol", "diag-sym"}
+    for _ in range(3):
+        Ap = rng.normal(size=(3, 3)); Ap = Ap @ Ap.T + 0.1 * np.eye(3)
+        np.linalg.cholesky(Ap)
+    # pseudo-inverse claim: A+ b is the shortest least-squares solution
+    Lr = rng.normal(size=(5, 2)) @ rng.normal(size=(2, 4)); b = rng.normal(size=5)
+    U, sv, Vt = np.linalg.svd(Lr); Sp = np.zeros((4, 5)); Sp[:2, :2] = np.diag(1 / sv[:2])
+    assert np.allclose(Vt.T @ Sp @ U.T @ b, np.linalg.lstsq(Lr, b, rcond=None)[0])
+    # exit quiz
+    assert np.isclose(n2(np.diag([7., 4, 1]) - _trunc(np.diag([7., 4, 1]), 1)), q("ap-exit-error").answer)
+    assert 3 * (50 + 40 + 1) == q("ap-exit-storage").answer
+    no = {"right": 5, "first": 2, "neg": -5, "frob": 29 ** .5}
+    assert [k for k, v in no.items() if np.isclose(v, n2([[2, 0], [0, -5]]))] == [q("ap-exit-norm").answer]
+    def inv_not_real_diag(M):
+        M = np.asarray(M, float); w, V = np.linalg.eig(M)
+        real_diag = np.allclose(w.imag, 0) and np.linalg.matrix_rank(V.real, tol=1e-8) == len(M)
+        return abs(np.linalg.det(M)) > 1e-12 and not real_diag
+    to = {"right": rot, "proj": P, "sym": [[2, 1], [1, 2]], "nil": [[0, 1], [0, 0]]}
+    assert [k for k, v in to.items() if inv_not_real_diag(v)] == [q("ap-exit-tree").answer]
+    assert set(q("ap-exit-facts").answer) == {"rank", "best", "orth-normal"}
+
+
+MISTAKES_AP = {
+    "keeps k + 1 terms": ("    k = min(k, len(s))\n", "    k = min(k + 1, len(s))\n"),
+    "keeps the smallest terms": ("    return (U[:, :k] * s[:k]) @ Vt[:k]", "    return (U[:, len(s) - k:len(s)] * s[len(s) - k:]) @ Vt[len(s) - k:len(s)]"),
+    "forgets the singular values": ("    return (U[:, :k] * s[:k]) @ Vt[:k]", "    return U[:, :k] @ Vt[:k]"),
+    "returns the eigenvalue of A^T A": ("        new = np.linalg.norm(A @ x)", "        new = np.linalg.norm(A.T @ (A @ x))"),
+    "stops after one step": ("        if abs(new - sigma) <= tol * max(1.0, new):", "        if True:"),
+    "start vector of ones": ("    x = np.random.default_rng(0).normal(size=A.shape[1])", "    x = np.ones(A.shape[1])"),
+    "zero matrix crashes": ("        if ny == 0.0:\n            return 0.0\n", ""),
+    "strict boundary": ("        if s[k] <= rel_err * s[0]:", "        if s[k] < rel_err * s[0]:"),
+    "off by one rank": ("            return k\n    return len(s)", "            return k + 1\n    return len(s)"),
+    "never full rank": ("            return k\n    return len(s)", "            return k\n    return len(s) - 1"),
+    "invertible by determinant": ("    if s[-1] > tol * max(1.0, s[0]):", "    if abs(np.linalg.det(A)) > 0:"),
+    "orthogonal without normal": ("    if close(A.T @ A, A @ A.T):", "    if close(A.T @ A, A @ A.T) and not close(A.T @ A, np.eye(n)):"),
+    "semidefinite counts": ("        if np.linalg.eigvalsh((A + A.T) / 2).min() > tol:", "        if np.linalg.eigvalsh((A + A.T) / 2).min() > -tol:"),
+    "every diagonal is identity": ("        if close(A, np.eye(n)):", "        if True:"),
+    "nonsquare gets labels": ("    if m != n:\n        return set()\n", "    if m != n:\n        return {\"square\"}\n"),
+}
+
+
+@pytest.mark.parametrize("label", MISTAKES_AP)
+def test_md05_rejects_mistake(tmp_path, label):
+    ref = (MMLEX / "md05-approx" / "solution_reference.py").read_text()
+    old, new = MISTAKES_AP[label]
+    assert ref.count(old) == 1, label
+    (tmp_path / "solution.py").write_text(ref.replace(old, new))
+    with np.errstate(all="ignore"):
+        assert not ex.run(LIB.exercises["md05-approx"], tmp_path).all_passed, f"tests accepted a wrong solution ({label})"
+
+
+def test_md05_reference_starter_and_example(tmp_path):
+    d, e = MMLEX / "md05-approx", LIB.exercises["md05-approx"]
+    for name, ok in [("solution_reference.py", True), ("starter.py", False)]:
+        w = tmp_path / name
+        w.mkdir()
+        (w / "solution.py").write_text((d / name).read_text())
+        r = ex.run(e, w)
+        assert r.all_passed == ok and (ok or r.passed == 0)
+    w = tmp_path / "ex"
+    w.mkdir()
+    (w / "solution.py").write_text((d / "solution_reference.py").read_text())
+    (w / "example.py").write_text(yaml.safe_load((d / "exercise.yaml").read_text())["playground"])
+    out = subprocess.run([sys.executable, "example.py"], cwd=w, capture_output=True, text=True, check=True).stdout
+    for s in ["[[1.5 1.5]\n [4.5 4.5]]", "||A - A(1)||_2 = 2.2361", "||xy^T||_2 = 15.0", "[-0.31  0.31  4.96]", "error of A(2): 1.092",
+              "rank for 15% error: 2", "noisy error: 1.156  after rank-2 truncation: 0.736",
+              "[[0, -1], [1, 0]] ['invertible', 'normal', 'orthogonal', 'square']", "[[1, 1], [0, 1]] ['invertible', 'square']", "[[1, 2, 3]] []"]:
+        assert s in out, (s, out)
+
+
+@pytest.mark.skipif(CHROME is None, reason="needs Chrome")
+def test_lowrank_widget(tmp_path):
+    out = build(REPO, tmp_path / "dist", [MML])
+    I = _lowrank_image()
+    s = np.linalg.svd(I, compute_uv=False)
+    with StaticServer(out) as srv:
+        b = Browser(srv.url + "/t")
+        try:
+            def mount(params):
+                return b.js(f"""(async () => {{ const w = await import('/static/widgets.js'); document.body.innerHTML = '';
+                    const d = document.createElement('div'); document.body.append(d);
+                    w.mountWidget(d, 'lowrank', {json.dumps(params)}); const r = d.querySelector('.readout');
+                    return {{ ...r.dataset, text: r.textContent }}; }})()""")
+            parse = lambda t: np.array([[float(x.replace("−", "-")) for x in row.split(",")] for row in t.split(";")])
+            r = mount({"k": 1, "mode": "approx"})
+            assert np.allclose(parse(r["image"]), I), "the JS image matches the Python one"
+            sig = np.array([float(x) for x in r["sigma"].split(",")])
+            assert np.allclose(sig, s[:16], atol=1e-4)
+            for k in (0, 1, 2, 4, 8, 12, 13, 16):
+                r = mount({"k": k, "mode": "approx"})
+                assert np.allclose(parse(r["recon"]), _trunc(I, k), atol=2e-4), k
+                assert np.isclose(float(r["err"]), s[k] if k < 13 else 0, atol=1e-4) and r["store"] == str(65 * k)
+            assert "σ₁₄ = 0: Â(13) = A exactly" in mount({"k": 13, "mode": "approx"})["text"]
+            r = mount({"k": 2, "mode": "layer"})
+            assert "σ₂u₂v₂ᵀ" in r["text"] and "σ₃ = 2.00" in r["text"]
+            r = b.js("""(() => { const g = document.querySelector('.widget-controls input'); g.value = '4'; g.dispatchEvent(new Event('input'));
+                document.querySelector('button[data-mode=error]').click(); const r = document.querySelector('.readout');
+                return [r.dataset.k, r.dataset.mode, document.querySelector('button[data-mode=error]').getAttribute('aria-pressed'), r.dataset.err]; })()""")
+            assert r == ["4", "error", "true", f"{s[4]:.4f}".rstrip("0")], r
+        finally:
+            b.close()
